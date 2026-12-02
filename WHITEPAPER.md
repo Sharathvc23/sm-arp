@@ -131,6 +131,8 @@ A single receipt proves one action. The *aggregate* of an agent's receipts is so
 
 The property that makes this *verifiable* reputation rather than asserted reputation: the score is a **pure function of the receipts**. A registry's admission gate, an insurer, or a downstream agent each recomputes it independently and gets the byte-identical value. Reputation becomes portable — it travels with the agent across communities — corroborated rather than self-claimed, collusion-resistant, and offline-verifiable. That is the difference between "this agent says it is reputable" and "anyone can check."
 
+The IETF Internet-Draft [Portable Evidence, Local Trust](https://datatracker.ietf.org/doc/draft-chandra-portable-evidence-local-trust/) describes how a receiving network uses this signed evidence to make its own admission decision.
+
 ## 9. NANDA Alignment
 
 [Project NANDA](https://projectnanda.org) defines four pillars the open Internet of Agents must solve: **DNS** (discovery), **CA** (decentralized identity), **Orchestration** (routing), and **Attestation** (verifiable evidence). ARP contributes verifiable, per-action, human-facing evidence of what agents do under delegated authority — complementing NANDA's per-*credential* primitives (AgentFacts describes what an agent *is*; KYA attests *who vouches* for it; an ARP receipt records what it *did* for a human).
