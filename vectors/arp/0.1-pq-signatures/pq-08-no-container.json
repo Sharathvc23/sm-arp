@@ -1,0 +1,39 @@
+{
+  "id": "pq-08-no-container",
+  "description": "An ordinary receipt with no post-quantum container. 'auto' accepts it and reports that nothing post-quantum was verified; 'pq-required' MUST reject it.",
+  "spec_ref": "pq-signatures.md §5",
+  "profile": "pq-signatures",
+  "expected_outcome": "verify_pass",
+  "expected_pq": {
+    "auto": {
+      "outcome": "verify_pass",
+      "pq_status": "not-checked",
+      "pq_reason": "no-container"
+    },
+    "pq-required": {
+      "outcome": "pq_signature_fail",
+      "pq_status": "not-checked",
+      "pq_reason": "no-container"
+    }
+  },
+  "verifier_mode": "strict",
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE=",
+    "pq_issuer": "YXJwLXZlY3Rvci1wcS1pc3N1ZXItc2VlZC0zMmJ5ISE="
+  },
+  "receipt": {
+    "version": "arp/0.1",
+    "receipt_id": "a8a8a8a8-a8a8-4a8a-8a8a-a8a8a8a8a8a8",
+    "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+    "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+    "issued_at": "2026-12-04T10:35:00Z",
+    "action": {
+      "category": "message_sent",
+      "human_summary": "Replied to the school about the field trip form.",
+      "outcome": "completed",
+      "counterparty_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp"
+    },
+    "signature": "Y7ahJIF1bihGxHAAniu2smwS+3Nw2Af7ObaAhWGRBuEm5k62mYaWl+VOxA7090JRDOxJWzqUgV2RvEH4DQIiBw=="
+  }
+}

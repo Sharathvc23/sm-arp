@@ -13,6 +13,13 @@ vendoring its own copy, so the receipt envelope cannot drift between an issuer
                       action=build_action(category="data_shared", human_summary="…"))
     assert verify_receipt(r).ok
     IssuerLog("log.sqlite").append(r)
+
+Receipts are signed with Ed25519. With the ``pq`` extra (``pip install
+'sm-arp[pq]'``) a receipt can also carry an ML-DSA (FIPS 204) signature:
+``issue_receipt(..., pq_signer=...)`` adds it, and ``verify_receipt(...,
+pq_policy=...)`` says what a verifier requires of it. A hybrid receipt is still a
+valid ``arp/0.1`` receipt for every existing verifier. See
+``spec/arp/0.1/pq-signatures.md``.
 """
 
 from __future__ import annotations
@@ -21,6 +28,14 @@ from importlib.metadata import PackageNotFoundError as _PackageNotFoundError
 from importlib.metadata import version as _dist_version
 
 from .identity import Identity, did_from_sk, gen_key, pubkey_from_did
+from .pq import (
+    PQ_EXTENSION_KEY,
+    PQ_POLICIES,
+    PQ_PROFILE,
+    PQKeyResolver,
+    PQUnavailableError,
+    pq_available,
+)
 from .receipts import (
     ARP_VERSION,
     DEFAULT_MAX_SKEW_SECONDS,
@@ -38,6 +53,7 @@ from .receipts import (
     issue_receipt,
     new_receipt_id,
     now_iso,
+    pq_signing_input,
     render,
     verify_authority_chain,
     verify_direct_grant,
@@ -72,11 +88,16 @@ __all__ = [
     "KNOWN_CATEGORIES",
     "KNOWN_TOP_LEVEL_MEMBERS",
     "OUTCOMES",
+    "PQ_EXTENSION_KEY",
+    "PQ_POLICIES",
+    "PQ_PROFILE",
     "VERIFIER_MODES",
     "AgencyLog",
     "AppendRefused",
     "Identity",
     "IssuerLog",
+    "PQKeyResolver",
+    "PQUnavailableError",
     "ReceiptLog",
     "VerifyResult",
     "__version__",
@@ -91,6 +112,8 @@ __all__ = [
     "issue_receipt",
     "new_receipt_id",
     "now_iso",
+    "pq_available",
+    "pq_signing_input",
     "pubkey_from_did",
     "render",
     "verify_authority_chain",

@@ -46,6 +46,61 @@ The ARP conformance suite is `conformance/arp/` — it loads the vectors and
 checks a runtime against (1)–(3). It is framework-agnostic: no NANDA-specific
 code paths are exercised.
 
+### 2.1 Optional profile: post-quantum signatures
+
+`pq-signatures.md` specifies an optional extension: a post-quantum signature
+carried in a receipt's `extensions` object, next to the Ed25519 signature. A
+runtime does not have to implement it to be conformant, and criteria (1)–(3)
+above are unchanged by it. `vectors/arp/0.1/` contains no vector of the profile,
+so the default conformance run, its vector count and the `suite_digest` a badge
+pins are the same as without it.
+
+The profile's vectors are in a separate directory,
+`vectors/arp/0.1-pq-signatures/`, and each carries a marker:
+
+```json
+"profile": "pq-signatures"
+```
+
+A vector without a `profile` member belongs to plain `arp/0.1`.
+
+The same receipt is judged differently by a verifier that implements the profile
+and one that does not, so a profile vector states both verdicts:
+
+| Member | Meaning |
+|---|---|
+| `expected_outcome` | The verdict of a verifier that does **not** implement the profile (equivalently, of the policy `classical`). Same values as in the plain corpus. |
+| `expected_pq` | The verdict of a verifier that implements the profile and has a working ML-DSA implementation. An object with one entry per policy, `auto` and `pq-required`, each holding `outcome`, `pq_status` (`verified`, `failed` or `not-checked`) and `pq_reason` (`pq-signatures.md` §5.4). `pq_status` and `pq_reason` are omitted where the Ed25519 signature already fails. |
+| `pq_public_keys` | Optional. `{ "<kid>": "<multibase public key>" }`: the keys the verifier is given out of band. A vector that carries it is verified with a key resolver over exactly these keys; a vector without it is verified with no resolver. |
+| `pq_signing_input_sha256` | Optional. Hex SHA-256 of the ML-DSA signing input (`pq-signatures.md` §4), for implementations debugging canonicalization separately from ML-DSA. |
+| `private_keys.pq_issuer` | The issuer's ML-DSA-65 seed (32 bytes, base64), so a verifier can rebuild or vary the vectors. |
+
+`expected_pq` adds one outcome to those of the plain corpus: `pq_signature_fail`,
+a rejection at the `pq_signature` stage, after the Ed25519 signature verified.
+
+Two rules follow:
+
+1. **Every** `arp/0.1` verifier, whether or not it implements the profile,
+   **MUST** reach `expected_outcome` on every profile vector. Most of these
+   vectors are `verify_pass`: a hybrid receipt is a valid `arp/0.1` receipt, and
+   a forgery that only a post-quantum check can detect is, to a verifier without
+   that check, a valid receipt. This is what makes the extension backward
+   compatible, and it is why these vectors cannot live in the plain corpus with a
+   single expected outcome.
+2. A verifier that **claims the profile** **MUST** also reach `expected_pq` for
+   both policies on every profile vector, and **MUST** report `pq_status` and
+   `pq_reason` as given. A status of `not-checked` reported as `verified` is a
+   conformance failure.
+
+ML-DSA signing is randomized, so these vectors are stored, not regenerated:
+re-running `conformance/arp/_pq_vector_gen.py` produces different, equally valid
+signatures. `conformance/arp/test_arp_v01_pq.py` runs the profile vectors. Its
+checks of rule 1 need no post-quantum code; its checks of rule 2 need the `pq`
+extra.
+
+A conformance badge (§3) attests the plain `arp/0.1` suite. It says nothing about
+the profile.
+
 ## 3. The conformance badge
 
 A conformant ARP runtime ships a **conformance badge** — the signed

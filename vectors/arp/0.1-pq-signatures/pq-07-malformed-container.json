@@ -1,0 +1,45 @@
+{
+  "id": "pq-07-malformed-container",
+  "description": "The container has an empty 'signatures' array. To a verifier that does not implement the profile this is an unrecognised extension, which it MUST NOT fail on; one that does MUST reject it as malformed under 'auto' and 'pq-required'.",
+  "spec_ref": "pq-signatures.md §3, §5; spec.md §12.1",
+  "profile": "pq-signatures",
+  "expected_outcome": "verify_pass",
+  "expected_pq": {
+    "auto": {
+      "outcome": "pq_signature_fail",
+      "pq_status": "failed",
+      "pq_reason": "malformed-container"
+    },
+    "pq-required": {
+      "outcome": "pq_signature_fail",
+      "pq_status": "failed",
+      "pq_reason": "malformed-container"
+    }
+  },
+  "verifier_mode": "strict",
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE=",
+    "pq_issuer": "YXJwLXZlY3Rvci1wcS1pc3N1ZXItc2VlZC0zMmJ5ISE="
+  },
+  "receipt": {
+    "version": "arp/0.1",
+    "receipt_id": "a7a7a7a7-a7a7-4a7a-8a7a-a7a7a7a7a7a7",
+    "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+    "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+    "issued_at": "2026-12-04T10:30:00Z",
+    "action": {
+      "category": "message_sent",
+      "human_summary": "Rescheduled the dentist appointment to Tuesday.",
+      "outcome": "completed",
+      "counterparty_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp"
+    },
+    "extensions": {
+      "stellarminds.ai.hybrid_signatures": {
+        "v": 1,
+        "signatures": []
+      }
+    },
+    "signature": "7LZhtXA4zUtUjYEBBzR7zLXKlFKjzlNctN9+rRvQuWvY5oHM7NDiU2EIibq9itJbOlDcfqBBtr286rGbJDjcCw=="
+  }
+}
