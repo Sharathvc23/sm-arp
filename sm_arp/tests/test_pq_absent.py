@@ -138,6 +138,17 @@ def test_the_harness_reports_the_same_without_the_extra(no_pq: None) -> None:
     required = conf_verify(hybrid, pq_policy="pq-required")
     assert (required.ok, required.stage) == (False, "pq_signature")
     assert conf_verify(hybrid, pq_policy="classical").ok
+    # The harness cannot honour a binding store without the extra, so it rejects
+    # instead of accepting a receipt that a pin might forbid.
+    store = cast(Any, type("Store", (), {"get": lambda self, s: None, "pin": None})())
+    for receipt in (hybrid, load_vector(PQ_VECTOR_PATHS[7])["receipt"]):
+        refused = conf_verify(receipt, pq_binding_store=store)
+        assert (refused.ok, refused.stage, refused.pq_status) == (
+            False,
+            "pq_signature",
+            "not-checked",
+        )
+        assert conf_verify(receipt, pq_policy="classical", pq_binding_store=store).ok
 
 
 # ── defaults that hold with or without the extra ────────────────────────────

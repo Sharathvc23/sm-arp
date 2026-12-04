@@ -70,15 +70,50 @@ and one that does not, so a profile vector states both verdicts:
 | Member | Meaning |
 |---|---|
 | `expected_outcome` | The verdict of a verifier that does **not** implement the profile (equivalently, of the policy `classical`). Same values as in the plain corpus. |
-| `expected_pq` | The verdict of a verifier that implements the profile and has a working ML-DSA implementation. An object with one entry per policy, `auto` and `pq-required`, each holding `outcome`, `pq_status` (`verified`, `failed` or `not-checked`) and `pq_reason` (`pq-signatures.md` §5.4). `pq_status` and `pq_reason` are omitted where the Ed25519 signature already fails. |
-| `pq_public_keys` | Optional. `{ "<kid>": "<multibase public key>" }`: the keys the verifier is given out of band. A vector that carries it is verified with a key resolver over exactly these keys; a vector without it is verified with no resolver. |
+| `expected_pq` | The verdict of a verifier that implements the profile and has a working ML-DSA implementation, in the vector's **base configuration** (below). An object with one entry per policy, `auto` and `pq-required`, each holding `outcome`, `pq_status` (`verified`, `failed` or `not-checked`), `pq_reason` and, where a key was used, `pq_key_source` (`resolver`, `pinned` or `inline`) (`pq-signatures.md` §5.4). `pq_status`, `pq_reason` and `pq_key_source` are omitted where the Ed25519 signature already fails. |
+| `pq_public_keys` | Optional. `{ "<kid>": "<multibase public key>" }`: the keys the verifier **trusts**, as its key resolver holds them. |
+| `pq_variants` | Optional. `{ "<name>": { … } }`: the same receipt judged by a verifier that is configured differently. Each variant states its whole configuration and its own `expected_pq` (below). |
 | `pq_signing_input_sha256` | Optional. Hex SHA-256 of the ML-DSA signing input (`pq-signatures.md` §4), for implementations debugging canonicalization separately from ML-DSA. |
 | `private_keys.pq_issuer` | The issuer's ML-DSA-65 seed (32 bytes, base64), so a verifier can rebuild or vary the vectors. |
 
 `expected_pq` adds one outcome to those of the plain corpus: `pq_signature_fail`,
 a rejection at the `pq_signature` stage, after the Ed25519 signature verified.
 
-Two rules follow:
+**Configurations.** What a verifier that implements the profile reports depends on
+which ML-DSA keys it trusts (`pq-signatures.md` §5.1, §5.2, §6.3). A configuration
+is made of three things, each absent unless stated:
+
+| Member | The verifier is run with |
+|---|---|
+| `pq_public_keys` | a key resolver over exactly these keys. Without it: no resolver. |
+| `pq_pinned_keys` | a binding store that holds exactly these pins, `{ "<issuer_did>": { "alg", "kid", "pub" } }`, before the receipt is verified. Without it: no binding store. |
+| `pq_trust_inline_pub` | `true`: the opt-in that lets a key from the receipt's own `pub` satisfy `pq-required`. Without it: off. |
+
+The **base configuration** of a vector is its top-level `pq_public_keys` if it has
+that member, and nothing else: no binding store, and the receipt's own `pub` not
+trusted. A vector that carries its key in `pub` and has no `pq_public_keys` is
+therefore verified by a verifier with no key of its own. Under `pq-required` such a
+verifier **MUST** reject it, with `pq_status` `not-checked`, `pq_reason`
+`key-untrusted` and `pq_key_source` `inline`. Under `auto` it accepts, and reports
+`pq_key_source` `inline`.
+
+A **variant** restates the verdict for another configuration of the same receipt.
+It holds a `description`, whichever of the three members above it sets, and an
+`expected_pq` of the same shape as the top-level one. It does not inherit the base
+configuration. The variants in the corpus are:
+
+| Variant | Configuration | What it shows |
+|---|---|---|
+| `trusted-key` | resolver holds the issuer's key | the same receipt is accepted under `pq-required` with `pq_key_source` `resolver`; a wrong signature fails whatever the source of the key |
+| `resolver-has-named-key` | resolver holds the key that `kid` names, while `pub` carries another | `key-conflict`: `pub` does not override the resolver |
+| `pinned-key` | binding store has a pin for the receipt's `issuer_did` | the pinned key is a trusted key and a source of the key; a receipt from that issuer without a container is rejected under `auto` as well |
+| `pinned-other-key` | binding store has a pin for the issuer, to a different key | `binding-mismatch` under both policies |
+| `trust-inline-pub` | the opt-in is on | `pq-required` accepts, and the key is still reported as `inline` |
+
+In every configuration the store is only read: a harness **MUST** find it holding
+the same pins after a run as before.
+
+Three rules follow:
 
 1. **Every** `arp/0.1` verifier, whether or not it implements the profile,
    **MUST** reach `expected_outcome` on every profile vector. Most of these
@@ -88,13 +123,20 @@ Two rules follow:
    compatible, and it is why these vectors cannot live in the plain corpus with a
    single expected outcome.
 2. A verifier that **claims the profile** **MUST** also reach `expected_pq` for
-   both policies on every profile vector, and **MUST** report `pq_status` and
-   `pq_reason` as given. A status of `not-checked` reported as `verified` is a
-   conformance failure.
+   both policies on every profile vector, in the base configuration and in every
+   variant, and **MUST** report `pq_status`, `pq_reason` and `pq_key_source` as
+   given (no key source where none is given). A status of `not-checked` reported
+   as `verified`, and a key source of `inline` reported as anything else, are
+   conformance failures.
+3. A verifier that claims the profile and cannot be given a key resolver, a
+   binding store or the opt-in cannot run the variants that need them. It
+   **MUST** say which it did not run; it **MUST NOT** count them as passed.
 
-ML-DSA signing is randomized, so these vectors are stored, not regenerated:
-re-running `conformance/arp/_pq_vector_gen.py` produces different, equally valid
-signatures. `conformance/arp/test_arp_v01_pq.py` runs the profile vectors. Its
+ML-DSA signing is randomized, so the receipts in these vectors are stored, not
+regenerated: signing them again produces different, equally valid signatures.
+`conformance/arp/_pq_vector_gen.py` therefore keeps the receipt of an existing
+vector byte for byte and rewrites only what is stated about it; it re-signs only
+when told to. `conformance/arp/test_arp_v01_pq.py` runs the profile vectors. Its
 checks of rule 1 need no post-quantum code; its checks of rule 2 need the `pq`
 extra.
 

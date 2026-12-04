@@ -71,10 +71,11 @@ A hybrid receipt has, in its `extensions` object, the member
 | `alg` | string | **REQUIRED.** One of `ml-dsa-44`, `ml-dsa-65`, `ml-dsa-87` (the ML-DSA parameter sets of FIPS 204). `ml-dsa-65` is the default and **RECOMMENDED**. Any other value, `ed25519` included, is an unknown `alg`. |
 | `kid` | string | **REQUIRED.** `sha256:` followed by the lowercase hex SHA-256 of the raw public key bytes. |
 | `sig` | string | **REQUIRED.** Standard base64 with padding (RFC 4648 §4) of the raw ML-DSA signature. |
-| `pub` | string | **OPTIONAL.** The public key: multibase (base58btc, leading `z`) of `varint(multicodec) ‖ raw public key`, with multicodec `0x1210` for `ml-dsa-44`, `0x1211` for `ml-dsa-65` and `0x1212` for `ml-dsa-87`. When it is absent the verifier needs the key from elsewhere (§5.1). |
+| `pub` | string | **OPTIONAL.** The public key: multibase (base58btc, leading `z`) of `varint(multicodec) ‖ raw public key`, with multicodec `0x1210` for `ml-dsa-44`, `0x1211` for `ml-dsa-65` and `0x1212` for `ml-dsa-87`. When it is absent the verifier needs the key from elsewhere (§5.1). When it is present it is a convenience, not a credential: a key that only `pub` vouches for does not satisfy `pq-required` (§5.2). |
 
 A verifier **MUST** ignore container and entry members it does not know. They are still
-covered by both signatures. The JSON Schema for the container is
+covered by both signatures. A container is bounded: §5.6 gives the limits, and a
+container outside them is malformed. The JSON Schema for the container is
 `schema/arp/0.1/pq-signatures.schema.json`. It is deliberately not referenced from the
 receipt schema, so that a verifier without this extension keeps accepting any value
 under the key (§2).
@@ -120,29 +121,53 @@ A verifier that implements this extension verifies the Ed25519 signature first, 
 `spec.md` §6.3 requires. That signature **MUST** verify under every policy below. Then,
 for each entry:
 
-1. Take the public key from the entry's `pub`. If `pub` is absent, look the key up by
-   `(alg, kid)` in a **key resolver**, a source of keys the verifier already has: for
-   example the key pinned for the issuer (§6.3) or a verified key binding (§6.2). If
-   there is no key, the entry cannot be checked.
-2. The SHA-256 of the key **MUST** equal `kid`. This applies to a key from `pub` and to a
-   key from the resolver.
+1. Find the public key, in this order:
+   1. **The verifier's key resolver**: a lookup by `(alg, kid)` into keys the verifier
+      already trusts, for example keys from key bindings it verified and recorded (§6.2)
+      or from its own configuration. A verifier that has a resolver **MUST** consult it
+      for every entry, whether or not the entry carries `pub`. A key the resolver
+      returns is the key that is used. If the entry also carries `pub` and `pub` is a
+      different key, the entry fails (reason `key-conflict`): `pub` **MUST NOT**
+      override the resolver.
+   2. Otherwise **the entry's own `pub`**.
+   3. Otherwise, if the entry names the key pinned for the issuer (§6.3) and the pin
+      recorded the key itself, **the pinned key**.
+
+   If none of these gives a key, the entry cannot be checked.
+2. The SHA-256 of the key **MUST** equal `kid`, whichever source the key came from.
 3. Rebuild the signing input of §4 from the received receipt: remove `signature`, remove
    `sig` from every entry, compute `C`, and prefix it as in §4 step 3.
 4. Verify the entry's `sig` over that input with the key.
 
+The verifier records the **key source** of each entry:
+
+- `resolver` — the verifier's resolver returned the key;
+- `pinned` — the key is the one pinned for the issuer (§6.3) and did not come from the
+  resolver;
+- `inline` — only the receipt's own `pub` vouches for the key.
+
+A key whose source is `resolver` or `pinned` is a **trusted key**. A key whose source is
+`inline` is not. Everything in a receipt, `pub` included, was written by whoever made the
+Ed25519 signature, so an in-object key says nothing that the Ed25519 signature does not
+already say.
+
 The outcome for the receipt is one of three states:
 
-- **verified** — no entry failed and at least one entry verified;
-- **failed** — the container is malformed (§3), an entry names an unknown `alg`, a key
-  does not match its `kid`, a signature does not verify, or the verified key is not the
-  one pinned for the issuer (§6.3);
-- **not checked** — none of the above failed, and no entry could be verified because
-  the key or the ML-DSA implementation was not available.
+- **verified** — no entry failed, and at least one entry verified under a key the policy
+  counts (§5.2);
+- **failed** — the container is malformed (§3) or outside the limits of §5.6, an entry
+  names an unknown `alg`, a key does not match its `kid`, `pub` contradicts the
+  resolver, the resolver itself failed (§5.6), a signature does not verify, the
+  verified key is not the one pinned for the issuer, or a binding store is used and
+  `issuer_did` is not in canonical form (§6.3);
+- **not checked** — none of the above failed, and no entry counts as verified: the key
+  or the ML-DSA implementation was not available, or the signature verified only under
+  an in-object key and the policy requires a trusted key (reason `key-untrusted`).
 
 A verifier that implements this extension **MUST** make the checks that need no
-cryptography (the shape of the container, `alg`, `kid` against the key, the length of
-the signature) even when it has no usable ML-DSA implementation. Only step 4 is then
-*not checked*.
+cryptography (the shape and the limits of the container, `alg`, `kid` against the key,
+the length of the signature) even when it has no usable ML-DSA implementation. Only
+step 4 is then *not checked*.
 
 ### 5.2 Policies
 
@@ -151,13 +176,33 @@ never by the receipt. An unknown policy name is an error, not a default.
 
 | Policy | Rule |
 |---|---|
-| `classical` | The container is ignored. This is verification without the extension. |
-| `auto` (default) | If a container is present and can be checked, it **MUST** verify: a *failed* outcome rejects the receipt. If the outcome is *not checked*, or there is no container, the receipt is accepted on its Ed25519 signature, and the verifier **MUST** report that the post-quantum signature was not verified. |
-| `pq-required` | The outcome **MUST** be *verified*. A missing container, a missing key and a missing ML-DSA implementation all reject the receipt. Fail closed. |
+| `classical` | The container is ignored. This is verification without the extension. The key resolver and the binding store are not consulted. |
+| `auto` (default) | If a container is present and can be checked, it **MUST** verify: a *failed* outcome rejects the receipt. If the outcome is *not checked*, or there is no container, the receipt is accepted on its Ed25519 signature, and the verifier **MUST** report that the post-quantum signature was not verified. A signature that verifies under the receipt's own `pub` counts as *verified* here, and its key source is reported as `inline`. For an issuer that has a pin, `auto` applies the rule of `pq-required` (§6.3). |
+| `pq-required` | The outcome **MUST** be *verified*, and under a **trusted key**: one the verifier's resolver returned, or the one pinned for the issuer. A missing container, a missing key and a missing ML-DSA implementation all reject the receipt. Fail closed. |
 
-`auto` is the migration policy. It never rejects a receipt that is valid without the
-extension, and it rejects every receipt whose post-quantum signature is present,
-checkable and wrong. §9.1 states what it does not give.
+**The trusted-key rule of `pq-required`.** A signature that verifies only under the
+receipt's own `pub` does **not** satisfy `pq-required`. Its entry is *not checked*, with
+reason `key-untrusted`, and unless another entry verifies under a trusted key the
+receipt is rejected. `pq-required` exists to resist an attacker who can forge the
+Ed25519 signature. That attacker can replace the container with one made by an ML-DSA
+key of their own and put that key in `pub`; the result is consistent in every respect a
+verifier can check from the receipt alone. Only a key the verifier got from somewhere
+else tells the two apart.
+
+Consequences:
+
+- A wrong signature under an in-object key still fails the receipt, so `pq-required` is
+  never more lenient than `auto`.
+- Without a resolver and without a pin, `pq-required` rejects every receipt.
+- A verifier **MAY** offer an opt-in that makes an in-object key count under
+  `pq-required`. That is trust on first use: it establishes that the holder of *some*
+  ML-DSA key signed the receipt, not that the key is the issuer's, and it adds nothing
+  against an attacker who can forge the Ed25519 signature. The opt-in **MUST** be off by
+  default, and the key source **MUST** still be reported as `inline`.
+
+`auto` is the migration policy. For an issuer without a pin it never rejects a receipt
+that is valid without the extension, and it rejects every receipt whose post-quantum
+signature is present, checkable and wrong. §9.1 states what it does not give.
 
 ### 5.3 A verifier that knows the policies but not the checks
 
@@ -168,7 +213,10 @@ the container at all. It:
 - **MUST** accept, under `auto`, what it accepts without the extension, and report the
   outcome *not checked* with reason `backend-unavailable`;
 - **MUST** reject under `pq-required`;
-- **MUST NOT** report *verified*.
+- **MUST NOT** report *verified*;
+- if it is given a binding store, **MUST** still honour a pin as a commitment (§6.3):
+  it cannot establish that the pinned key signed, so it rejects a receipt from a pinned
+  issuer under `auto` as well. A missing implementation must not undo a pin.
 
 ### 5.4 Reporting
 
@@ -177,6 +225,11 @@ The result of verification **MUST** state, separately from the accept/reject dec
 - whether the Ed25519 signature verified;
 - whether the receipt carries a container;
 - the post-quantum outcome: `verified`, `failed` or `not-checked`;
+- the key source behind that outcome (§5.1): `resolver`, `pinned` or `inline`, or none
+  when no key was used. A relying party that needs to know whether anyone but the
+  receipt itself vouched for the key reads this: `inline` means nobody did;
+- whether a pin for the issuer made a verified signature from the pinned key a
+  requirement (§6.3);
 - the reason, one of:
 
 | Reason | Outcome | Meaning |
@@ -184,16 +237,23 @@ The result of verification **MUST** state, separately from the accept/reject dec
 | `verified` | verified | A post-quantum signature verified. |
 | `policy-classical` | not-checked | Policy `classical`: the container was ignored. |
 | `no-container` | not-checked | The receipt carries no container. |
-| `key-unavailable` | not-checked | No `pub`, and the resolver had no key. |
+| `key-unavailable` | not-checked | No key: the resolver had none, the entry has no `pub`, and no pin recorded one. |
+| `key-untrusted` | not-checked | The signature verifies, but only under the receipt's own `pub`, and the policy requires a trusted key (§5.2). |
 | `backend-unavailable` | not-checked | No ML-DSA implementation is available. |
-| `malformed-container` | failed | The container is not a well-formed version 1 container. |
+| `malformed-container` | failed | The container is not a well-formed version 1 container, or is outside the limits of §5.6. |
 | `unknown-alg` | failed | An entry names an algorithm outside §3. |
 | `kid-mismatch` | failed | `kid` is not the SHA-256 of the key supplied for it. |
+| `key-conflict` | failed | The entry's `pub` is not the key the resolver returned for its `kid`. |
 | `bad-signature` | failed | The signature does not verify over the signing input. |
 | `binding-mismatch` | failed | The verified key is not the one pinned for the issuer. |
+| `invalid-subject` | failed | A binding store is used and `issuer_did` is not a canonical Ed25519 `did:key` (§6.3). |
+| `resolver-error` | failed | The key resolver failed, or returned something that is neither a key nor "no key" (§5.6). |
+| `canonicalizer-error` | failed | The canonical bytes of the receipt could not be produced for the post-quantum check (§5.6). |
 
 `not-checked` **MUST NOT** be reported, stored or displayed as `verified`. A receipt
-accepted with `not-checked` rests on its Ed25519 signature only.
+accepted with `not-checked` rests on its Ed25519 signature only. A receipt accepted as
+`verified` with key source `inline` rests on its Ed25519 signature too, as far as the
+identity of the signer goes.
 
 A rejection caused by the container is reported at its own stage, `pq_signature`,
 distinct from the `signature` stage of the Ed25519 check.
@@ -202,10 +262,50 @@ distinct from the `signature` stage of the Ed25519 check.
 
 Some checks authenticate a second receipt: the original of a reversal (`spec.md` §4.2)
 and the grant of an authority chain (`spec.md` §4.5). A verifier applying a policy to a
-receipt **MUST** apply the same policy when it authenticates those receipts. Under
-`pq-required`, an original or a grant without a verified post-quantum signature
-authenticates nothing: a forged Ed25519 grant would otherwise authorize a correctly
-signed hybrid action.
+receipt **MUST** apply the same policy, with the same resolver and binding store, when
+it authenticates those receipts. Under `pq-required`, an original or a grant without a
+post-quantum signature verified under a trusted key authenticates nothing: a forged
+Ed25519 grant would otherwise authorize a correctly signed hybrid action. A grant is
+issued by another identity than the action, so the verifier needs a trusted key for
+each issuer in the chain.
+
+### 5.6 Limits and hostile input
+
+Everything in a container is controlled by whoever sends the receipt. A verifier
+**MUST** bound it before decoding anything. Each limit is checked on the value as
+received; a value over its limit is rejected without being decoded, as a *failed*
+outcome with reason `malformed-container`. The limits are sized from the largest
+legitimate value, that of `ml-dsa-87` (public key 2,592 bytes, signature 4,627 bytes).
+
+| What | Limit | Largest legitimate value |
+|---|---|---|
+| entries in `signatures` | 8 | — |
+| `pub`, characters | 4,096 | 3,544 (`ml-dsa-87`) |
+| `sig`, characters | 8,192 | 6,172 (`ml-dsa-87`) |
+| `kid`, characters | exactly 71 | 71 |
+| nesting of objects and arrays inside the container, the container being level 1 | 32 | 3 |
+| objects and arrays in the container, in total | 1,024 | 3 to 10 |
+
+The nesting limits apply to the members a verifier does not know (§3), which it must
+still carry into `C`. An issuer **MUST NOT** produce a container outside these limits.
+When a binding store is used, an `issuer_did` longer than 64 characters (the canonical
+form has 56) is rejected in the same way, without being decoded, with reason
+`invalid-subject` (§6.3).
+
+Verification **MUST** return a verdict, and **MUST NOT** fail with an error, for
+anything the sender of a receipt controls: any shape, type, size or depth of container
+or entry. The same holds for the verifier's own key resolver, because it runs on the
+sender's data: if the resolver fails, or returns something that is neither a key nor
+"no key", the entry fails with reason `resolver-error`. That rejects under `auto` as
+well as `pq-required`. A lookup that failed is not a lookup that found nothing, and
+reading it as "no key" would turn a fault into an accepted, unchecked receipt. Likewise,
+if the canonical bytes for the post-quantum check cannot be produced, the outcome is
+*failed* with reason `canonicalizer-error`.
+
+What may still be an error is a mistake in how the verifier was called (an unknown
+policy name), and a binding store that cannot be read: that says the store is
+unavailable, which is not a property of the receipt, and the verification has no
+verdict to give.
 
 ## 6. Key binding
 
@@ -240,17 +340,50 @@ trusting the key it names.
 
 ### 6.3 A binding store
 
-A verifier **MAY** keep a binding store: for each `issuer_did`, the first ML-DSA key it
-verified for that issuer and when it first saw it (pin on first use).
+A verifier **MAY** keep a binding store: for each `issuer_did`, one pinned ML-DSA key
+(`alg`, `kid`, and the key itself when it was known) and when the store first recorded
+it.
 
-- When a store is used, a verified key **MUST** be the key pinned for the receipt's
-  `issuer_did`. Otherwise the receipt is rejected with reason `binding-mismatch`.
-- If the issuer has no pin yet, the first key that verifies, in a receipt whose Ed25519
-  signature also verifies, is pinned.
-- A key that was not verified is never pinned. The store is not consulted under
-  `classical`.
-- One key per issuer. Replacing a pinned key (rotation) is an administrative act
-  outside this specification.
+**The subject of a pin** is the receipt's `issuer_did`: the Ed25519 identity whose key
+verified the receipt's signature, in the one canonical spelling of that `did:key`. When
+a store is used, a verifier **MUST** reject a receipt whose `issuer_did` is any other
+spelling of the key (reason `invalid-subject`). Treating another spelling as another
+issuer would give it a lookup that finds no pin.
+
+**A pin is a commitment.** When the store holds a pin for the receipt's issuer, then
+under `auto` as well as under `pq-required`:
+
+- a signature from the pinned key **MUST** verify. A receipt with no container, a
+  receipt whose container was removed, and a receipt whose entry cannot be checked (no
+  key, no ML-DSA implementation) are all rejected, with the reason that applies
+  (`no-container`, `key-unavailable`, `backend-unavailable`), and the verifier reports
+  that a pin required the signature;
+- a receipt whose only verified signatures are from other keys is rejected with reason
+  `binding-mismatch`, whatever vouches for those keys;
+- the pinned key is a trusted key (§5.1), and a pin that recorded the key itself is a
+  source of the key for an entry without `pub`.
+
+A store that holds no pin for the issuer changes nothing. The store is not consulted
+under `classical`.
+
+**Verification does not pin.** Checking a receipt reads the store and **MUST NOT** write
+to it. A pin is created only by an explicit act:
+
+- recording the key of a key-binding object after both of its signatures verified
+  (§6.2), or an entry made by the verifier's administrator; or
+- an explicit request to pin from a receipt, which is trust on first use. If the issuer
+  has no pin, the receipt is accepted and **every** entry verified, the key of the
+  strongest parameter set present is pinned (the first such entry on a tie). The choice
+  is the verifier's: the order of the entries, which is the signer's, **MUST NOT**
+  decide it. Under `pq-required` such a request pins only a key the resolver vouches
+  for, unless the opt-in of §5.2 is also set.
+
+A key that was not verified is never pinned, and nothing is pinned from a receipt that
+is not accepted.
+
+One key per issuer. Replacing a pinned key (rotation) is an administrative act outside
+this specification. Pinning **MUST** be atomic: of several concurrent attempts to pin
+different keys for one issuer that has no pin, exactly one succeeds.
 
 ### 6.4 Limitation
 
@@ -265,9 +398,15 @@ verifier trusts. Bindings **SHOULD** therefore be pinned or logged early, while 
 still holds. `issued_at`, or any other timestamp inside a signed object, **MUST NOT** be
 used as that record.
 
-It follows that `pq-required` resists a forged Ed25519 signature only together with a
-key the verifier already trusts. Without a pin or another prior record, `pq-required`
-proves that *some* ML-DSA key signed the receipt, not that the issuer's did.
+This is why `pq-required` counts only a trusted key (§5.2): it resists a forged Ed25519
+signature exactly as far as the verifier's resolver and pins are older than the forgery.
+A verifier that turns on the opt-in for in-object keys gets a policy that requires *a*
+post-quantum signature and proves only that some ML-DSA key signed the receipt.
+
+The same holds for the first pin. Pinning a key for an issuer the verifier has no record
+of is trust on first use: the verifier takes the first key it is shown. That is sound
+while Ed25519 signatures cannot be forged, and it is why pinning is an explicit act and
+not a side effect of verification.
 
 ## 7. What does not change
 
@@ -304,38 +443,53 @@ less.
 - A hybrid receipt that includes `pub` **SHOULD NOT** be carried in a header field. It
   exceeds common limits on its own (about 10.5 KB once base64url-encoded).
 - If a hybrid receipt has to be carried in a header field, the issuer **SHOULD** omit
-  `pub`. The verifier then needs a key resolver (§5.1). Even so, an `ml-dsa-65` receipt
-  is about 6.9 KB once base64url-encoded, so the deployment has to confirm its limits
-  end to end. Carrying a reference in the header (`receipt_id` and the chain link) and
-  the receipt in the body avoids the problem.
+  `pub`. The verifier then needs the key from its resolver or from a pin that recorded
+  it (§5.1). Even so, an `ml-dsa-65` receipt is about 6.9 KB once base64url-encoded, so
+  the deployment has to confirm its limits end to end. Carrying a reference in the
+  header (`receipt_id` and the chain link) and the receipt in the body avoids the
+  problem.
 - An ML-DSA public key **SHOULD NOT** be used as an identity in a header field. The
   identity stays the Ed25519 `did:key`.
 
-Verifiers **MAY** refuse a container larger than they are prepared to process. Such a
-refusal is a *failed* outcome with reason `malformed-container`.
+A verifier **MUST** refuse a container outside the limits of §5.6 before decoding it.
+The refusal is a *failed* outcome with reason `malformed-container`.
 
 ## 9. Security considerations
 
 ### 9.1 What `auto` does and does not give
 
-Under `auto`, an attacker who can forge the Ed25519 signature can remove the container
-and re-sign. The result is an ordinary receipt, accepted with "no container". `auto`
-therefore does not protect against an Ed25519 forger. It detects a post-quantum
-signature that is present and wrong, and it lets hybrid and non-hybrid receipts coexist
-during migration. A relying party that needs protection against a forged Ed25519
-signature uses `pq-required` together with a pinned key (§6.4).
+Under `auto`, an attacker who can forge the Ed25519 signature has two moves. They can
+remove the container and re-sign: the result is an ordinary receipt, accepted with "no
+container". Or they can replace the container with one made by an ML-DSA key of their
+own: the result is accepted as *verified*, with key source `inline`. `auto` therefore
+does not protect against an Ed25519 forger. It detects a post-quantum signature that is
+present and wrong, and it lets hybrid and non-hybrid receipts coexist during migration.
+
+Two things do protect against that attacker:
+
+- `pq-required`, because it accepts only a trusted key (§5.2). It needs a resolver or a
+  pin to accept anything at all.
+- A pin (§6.3), which closes both moves for the pinned issuer under `auto` as well.
+
+Both rest on a record the verifier made before the forgery became possible (§6.4).
 
 ### 9.2 Fail closed
 
-An entry the verifier cannot evaluate is not a verified signature. An unknown `alg` and
-a malformed container are failures under `auto` and `pq-required`; they are never
-skipped. Under `pq-required`, anything short of a verified signature rejects.
+An entry the verifier cannot evaluate is not a verified signature. An unknown `alg`, a
+malformed or oversized container, a `pub` that contradicts the resolver and a resolver
+that fails are failures under `auto` and `pq-required`; they are never skipped. Under
+`pq-required`, anything short of a signature verified under a trusted key rejects. For
+an issuer with a pin the same holds under `auto`, including when the verifier has no
+ML-DSA implementation at all (§5.3).
 
 ### 9.3 Downgrade by the verifier
 
 A verifier that silently falls back from `pq-required` to `auto`, or from `auto` to
 `classical`, defeats the extension. Implementations **MUST** treat an unknown policy
-name as an error and **MUST NOT** change policy based on anything in the receipt.
+name as an error and **MUST NOT** change policy based on anything in the receipt. The
+same goes for the two switches that widen what a verifier accepts or records, the
+opt-in for in-object keys (§5.2) and the request to pin (§6.3): each is off unless the
+verifier's own configuration turns it on.
 
 ### 9.4 What the extension does not change
 
@@ -350,6 +504,9 @@ The extension is optional and is not part of `arp/0.1` conformance. Its vectors 
 `vectors/arp/0.1/`, which is unchanged. Each vector is marked
 `"profile": "pq-signatures"` and states two expectations: what a verifier without the
 extension reports, and what a verifier with it reports under `auto` and `pq-required`.
+The second depends on which keys the verifier trusts, so it is stated for the vector's
+base configuration and, where it differs, for a verifier whose resolver holds the key,
+whose binding store has a pin for the issuer, or that opted in to in-object keys.
 [`conformance.md`](./conformance.md) §2.1 defines how they are run.
 
 Every `arp/0.1` verifier **MUST** reach the first expectation on every vector of the
@@ -361,16 +518,25 @@ In the reference library the extension needs the optional `pq` dependency
 (`pip install 'sm-arp[pq]'`, which installs the `sm-signing` package).
 
 - `issue_receipt(..., pq_signer=signer, include_pq_pub=True)` issues a hybrid receipt.
-- `verify_receipt(r, pq_policy="auto", pq_key_resolver=None, pq_binding_store=None)`
-  applies §5 and §6.3. `verify_signature`, `verify_reversal`, `verify_authority_chain`
-  and `verify_direct_grant` take the same three arguments.
+- `verify_receipt(r, pq_policy="auto", pq_key_resolver=None, pq_binding_store=None,
+  pq_trust_inline_pub=False, pq_pin_new=False)` applies §5 and §6.3.
+  `verify_signature`, `verify_reversal`, `verify_authority_chain` and
+  `verify_direct_grant` take the same five arguments.
+  - `pq_key_resolver(alg, kid)` returns the raw public key bytes of a key the verifier
+    trusts, or `None`.
+  - `pq_binding_store` is the store of §6.3. It is looked up under the receipt's
+    `issuer_did`.
+  - `pq_trust_inline_pub=True` is the opt-in of §5.2.
+  - `pq_pin_new=True` is the explicit request to pin of §6.3. It needs a store.
 - The result carries `classical_ok`, `pq_present`, `pq_status`, `pq_reason`,
-  `pq_detail` and `pq_verified` next to `ok` / `stage` / `detail`. A post-quantum
+  `pq_detail`, `pq_key_source` (`"resolver"`, `"pinned"`, `"inline"` or `None`),
+  `pq_pin_required` and `pq_verified` next to `ok` / `stage` / `detail`. A post-quantum
   rejection has `stage == "pq_signature"`.
 - `pq_signing_input(r)` returns the signing input of §4 step 3.
 
 Without the `pq` dependency the library behaves as §5.3 describes, and issuing a hybrid
-receipt raises an error that names the dependency.
+receipt raises an error that names the dependency. An exception raised by the binding
+store itself is not turned into a verdict (§5.6).
 
 ## 12. References
 

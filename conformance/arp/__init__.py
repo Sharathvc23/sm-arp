@@ -4,7 +4,8 @@ Public entry points:
 
     verify_receipt(receipt: dict, *, mode: str = "strict", prior_receipts=None,
                    originals=None, now=None, max_skew_seconds=None,
-                   pq_policy="auto", pq_key_resolver=None) -> VerificationResult
+                   pq_policy="auto", pq_key_resolver=None, pq_binding_store=None,
+                   pq_trust_inline_pub=False, pq_pin_new=False) -> VerificationResult
 
 Loads JSON Schemas with $ref resolution, validates the receipt envelope,
 verifies the Ed25519 signature against canonicalized bytes, and then, each only
@@ -15,8 +16,10 @@ spec §6.4; ``compute_chain_link(prior_receipt)`` gives the link).
 
 A receipt that carries post-quantum signatures (the optional profile in
 ``spec/arp/0.1/pq-signatures.md``) has them checked after the Ed25519 signature,
-under ``pq_policy``. The plain ``arp/0.1`` corpus carries none, so its run is the
-same under every policy. The profile's own vectors live in
+under ``pq_policy``. ``pq-required`` counts only a key the verifier trusts (its
+``pq_key_resolver``, or a pin in ``pq_binding_store``), not the key a receipt
+carries itself. The plain ``arp/0.1`` corpus carries no post-quantum signature,
+so its run is the same under every policy. The profile's own vectors live in
 ``vectors/arp/0.1-pq-signatures/`` and are run by ``test_arp_v01_pq.py``.
 
 The harness is intentionally framework-agnostic: nothing in this package
@@ -69,6 +72,10 @@ class VerificationResult:
     pq_present: bool = False
     pq_status: str = "not-checked"  # verified | failed | not-checked
     pq_reason: str = "not-evaluated"
+    # Where the key behind `pq_status` came from: resolver | pinned | inline, or
+    # None when no key was used. "inline" means only the receipt's own `pub`
+    # vouches for the key.
+    pq_key_source: str | None = None
 
     @classmethod
     def accepted(cls) -> VerificationResult:
@@ -195,23 +202,42 @@ def verify_pq_signatures(
     *,
     policy: str = "auto",
     key_resolver: Callable[[str, str], bytes | None] | None = None,
+    binding_store: Any = None,
+    trust_inline_pub: bool = False,
+    pin_new: bool = False,
 ) -> VerificationResult:
     """Check the post-quantum container of a receipt whose Ed25519 signature has
-    already verified (pq-signatures.md §5).
+    already verified (pq-signatures.md §5, §6.3).
 
     The container layout, the signing input and the policies are those of the
     hybrid profile, implemented by the ``sm-signing`` package (the ``pq`` extra).
-    This function supplies what is ARP's own: where the container lives and how
-    the receipt is canonicalized (§6.1, with every entry's ``sig`` removed).
+    This function supplies what is ARP's own: where the container lives, how the
+    receipt is canonicalized (§6.1, with every entry's ``sig`` removed), and that
+    the identity a key is pinned to is the receipt's ``issuer_did``.
+
+    ``key_resolver(alg, kid)`` is the verifier's source of trusted keys. It is
+    asked for every entry and its answer wins over the entry's ``pub``.
+    ``binding_store`` holds pinned keys per ``issuer_did``; it is read, and
+    written only with ``pin_new``. Under ``pq-required`` a signature counts only
+    under a key from the resolver or the pin, unless ``trust_inline_pub`` is set;
+    for a pinned issuer ``auto`` is as strict.
 
     Without the ``pq`` extra a container is not examined: ``auto`` accepts and
-    reports ``not-checked`` / ``backend-unavailable``; ``pq-required`` rejects.
+    reports ``not-checked`` / ``backend-unavailable``; ``pq-required`` rejects. A
+    binding store cannot be honoured then, so passing one rejects under both.
     """
     if policy not in PQ_POLICIES:
         raise ValueError(f"unknown pq_policy {policy!r}; expected one of {PQ_POLICIES}")
+    for name, value in (("trust_inline_pub", trust_inline_pub), ("pin_new", pin_new)):
+        if not isinstance(value, bool):
+            raise TypeError(f"{name} must be a bool, got {type(value).__name__}")
+    if pin_new and binding_store is None:
+        raise ValueError("pin_new needs a binding store")
     present, container = _pq_container(receipt)
 
-    def done(ok: bool, status: str, reason: str, detail: str) -> VerificationResult:
+    def done(
+        ok: bool, status: str, reason: str, detail: str, key_source: str | None = None
+    ) -> VerificationResult:
         return VerificationResult(
             ok,
             "accepted" if ok else "pq_signature",
@@ -219,23 +245,26 @@ def verify_pq_signatures(
             pq_present=present,
             pq_status=status,
             pq_reason=reason,
+            pq_key_source=key_source,
         )
 
     required = policy == "pq-required"
     if policy == "classical":
         return done(True, "not-checked", "policy-classical", "container ignored by policy")
-    if not present:
+    if not present and binding_store is None:
         return done(not required, "not-checked", "no-container", "no post-quantum container")
     try:
-        from sm_signing import verify_hybrid
+        # KeySource marks a release that applies the trusted-key rule; an older
+        # install is treated as absent instead of being asked to enforce it.
+        from sm_signing import KeySource, verify_hybrid  # noqa: F401
     except ImportError:
         return done(
-            not required,
+            not required and binding_store is None,
             "not-checked",
-            "backend-unavailable",
+            "backend-unavailable" if present else "no-container",
             "post-quantum container not checked: the 'pq' extra is not installed",
         )
-    if container is None:
+    if present and container is None:
         return done(False, "failed", "malformed-container", "container must be a JSON object")
 
     def canonical_without_sigs(stripped: dict[str, Any]) -> bytes:
@@ -245,22 +274,36 @@ def verify_pq_signatures(
 
     try:
         result = verify_hybrid(
-            container,
+            container if present else None,
             canonical_without_sigs,
             classical_ok=True,
             policy=policy,
             resolver=key_resolver,
+            binding_store=binding_store,
+            subject=receipt["issuer_did"] if binding_store is not None else None,
+            trust_inline_pub=trust_inline_pub,
+            pin_new=pin_new,
         )
     except RecursionError:
         return done(False, "failed", "malformed-container", "container nested too deeply")
     return done(
-        bool(result.accepted), str(result.pq_status), str(result.reason), str(result.detail)
+        bool(result.accepted),
+        str(result.pq_status),
+        str(result.reason),
+        str(result.detail),
+        None if result.key_source is None else str(result.key_source),
     )
 
 
 def _with_pq(result: VerificationResult, pq: VerificationResult) -> VerificationResult:
     """``result`` carrying the post-quantum report of ``pq``."""
-    return replace(result, pq_present=pq.pq_present, pq_status=pq.pq_status, pq_reason=pq.pq_reason)
+    return replace(
+        result,
+        pq_present=pq.pq_present,
+        pq_status=pq.pq_status,
+        pq_reason=pq.pq_reason,
+        pq_key_source=pq.pq_key_source,
+    )
 
 
 def validate_schema(receipt: dict[str, Any]) -> VerificationResult:
@@ -372,6 +415,9 @@ def verify_receipt(
     max_skew_seconds: int | None = None,
     pq_policy: str = "auto",
     pq_key_resolver: Callable[[str, str], bytes | None] | None = None,
+    pq_binding_store: Any = None,
+    pq_trust_inline_pub: bool = False,
+    pq_pin_new: bool = False,
 ) -> VerificationResult:
     """Top-level verification pipeline.
 
@@ -380,11 +426,15 @@ def verify_receipt(
       2. Signature verification (Ed25519)
       3. Post-quantum signatures (pq-signatures.md), under ``pq_policy``:
          ``"auto"`` (default) checks a container when it can and otherwise
-         accepts on the Ed25519 signature; ``"pq-required"`` requires a verified
-         post-quantum signature; ``"classical"`` ignores the container. A receipt
-         without a container passes this step under every policy except
-         ``"pq-required"``. ``pq_key_resolver(alg, kid)`` supplies public keys
-         for entries without ``pub``. See :func:`verify_pq_signatures`.
+         accepts on the Ed25519 signature; ``"pq-required"`` requires a
+         post-quantum signature that verifies under a key the verifier trusts;
+         ``"classical"`` ignores the container. A receipt without a container
+         passes this step under ``"classical"``, and under ``"auto"`` unless its
+         issuer is pinned. ``pq_key_resolver(alg, kid)`` is the verifier's source
+         of trusted keys; ``pq_binding_store`` holds pinned keys per
+         ``issuer_did`` and is written only with ``pq_pin_new``;
+         ``pq_trust_inline_pub`` lets the receipt's own ``pub`` satisfy
+         ``"pq-required"``. See :func:`verify_pq_signatures`.
       4. Freshness (only when ``now`` is supplied): ``issued_at`` within
          ``max_skew_seconds`` (default 300) of ``now``. Vectors that carry a
          ``verifier_now`` are run with it. Without ``now`` the receipt is being
@@ -425,7 +475,14 @@ def verify_receipt(
     if not sig_res.ok:
         return replace(sig_res, pq_present=_pq_container(receipt)[0])
 
-    pq_res = verify_pq_signatures(receipt, policy=pq_policy, key_resolver=pq_key_resolver)
+    pq_res = verify_pq_signatures(
+        receipt,
+        policy=pq_policy,
+        key_resolver=pq_key_resolver,
+        binding_store=pq_binding_store,
+        trust_inline_pub=pq_trust_inline_pub,
+        pin_new=pq_pin_new,
+    )
     if not pq_res.ok:
         return pq_res
 

@@ -8,12 +8,14 @@
     "auto": {
       "outcome": "verify_pass",
       "pq_status": "verified",
-      "pq_reason": "verified"
+      "pq_reason": "verified",
+      "pq_key_source": "resolver"
     },
     "pq-required": {
       "outcome": "verify_pass",
       "pq_status": "verified",
-      "pq_reason": "verified"
+      "pq_reason": "verified",
+      "pq_key_source": "resolver"
     }
   },
   "verifier_mode": "strict",

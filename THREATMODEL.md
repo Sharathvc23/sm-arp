@@ -37,9 +37,11 @@ and "`P` actually authorized `A` to do `X`."**
   against, and of the verifier's **replay seen-set**.
 - Only when the optional post-quantum signatures extension is used
   (`spec/arp/0.1/pq-signatures.md`): **ML-DSA** (FIPS 204), the hybrid-profile
-  implementation installed by the `pq` extra, and, if the verifier pins keys, the
-  integrity of its **binding store**. A verifier that does not use the extension adds
-  nothing to its TCB.
+  implementation installed by the `pq` extra, and the verifier's own record of which
+  ML-DSA key belongs to which issuer: the keys behind its **key resolver** and the pins
+  in its **binding store**. Under `pq-required` that record is the whole basis for
+  accepting a receipt, so whoever can write to it can make a forged receipt verify. A
+  verifier that does not use the extension adds nothing to its TCB.
 
 **Trust boundary:** the signature covers the canonical receipt minus `signature` and minus
 the detached `evidence.witness_signatures` (spec §5.1 — witnesses are third-party evidence
@@ -76,7 +78,7 @@ agent is *inside* the trust boundary for everything it asserts about *others*.
 | **A8** | **Principal privacy / linkability.** A stable `did:key` principal + portable receipts + per-issuer chains let a third party correlate and deanonymize a *human's* behaviour; receipts also carry residence + action summaries (PII). | data minimization; pseudonymous identity-of-record; selective disclosure | inherent to a portable signed record *about a human*. Consider rotating principal identifiers and redaction on presentation. A redacted excerpt no longer verifies, because the signature covers the whole receipt (§10.3) |
 | **A9** | **Key compromise / rotation of the issuing agent.** Leaked issuer seed → forge receipts as `A`; post-rotation, old-key receipts stay valid in their window. | custody discipline; rotate; RP tracks issuer **key history** | **no in-protocol revocation** — RPs must choose a grandfathering policy; revocation lives at the platform / DAT layer (cf. `sm-conformance` T6) |
 | **A10** | **Canonicalization / substrate divergence.** Two implementations canonicalize differently → a receipt (and its chain hash) verifies-and-means differently. | shared cross-language JCS vectors; strict schema; chain hash over JCS bytes incl. signature | every new language port is new TCB surface (cf. `sm-conformance` T8) |
-| **A11** | **Forged Ed25519 signature.** An adversary that can break Ed25519 signs a receipt as any issuer, including a back-dated one, and can forge the grant or the original another receipt depends on. | the optional **post-quantum signature** (ML-DSA, FIPS 204) carried next to the Ed25519 one (`pq-signatures.md`), checked under the verifier's policy; `pq-required` together with an ML-DSA key the verifier **pinned beforehand**; the same policy applied to grants and originals; logs and chain checkpoints recorded before the break | optional, so **receipts without it are not protected**: their long-term integrity rests on logs and checkpoints recorded while Ed25519 held. The default policy `auto` is a migration policy and does **not** stop this adversary: it can strip the container and re-sign. A binding of an ML-DSA key to an identity is only as good as the record of it made **before** Ed25519 broke. SHA-256 (chain links, `kid`) is outside the extension |
+| **A11** | **Forged Ed25519 signature.** An adversary that can break Ed25519 signs a receipt as any issuer, including a back-dated one, and can forge the grant or the original another receipt depends on. It can also attach a post-quantum signature made with an ML-DSA key **of its own** and carry that key in the receipt. | the optional **post-quantum signature** (ML-DSA, FIPS 204) carried next to the Ed25519 one (`pq-signatures.md`), checked under the verifier's policy; `pq-required`, which counts only an ML-DSA key the verifier **already trusts** (from its key resolver, or pinned for the issuer) and never the key a receipt brings with it; a **pin**, which makes a signature from the pinned key mandatory for that issuer under `auto` as well; the same policy applied to grants and originals; logs and chain checkpoints recorded before the break | optional, so **receipts without it are not protected**: their long-term integrity rests on logs and checkpoints recorded while Ed25519 held. The default policy `auto` is a migration policy and does **not** stop this adversary for an issuer without a pin: it can strip the container, or replace it with one under its own key (reported as key source `inline`), and re-sign. `pq-required` protects only as far as the verifier's keys and pins are older than the forgery: a binding of an ML-DSA key to an identity is only as good as the record of it made **before** Ed25519 broke, and pinning on first use after that point pins whatever the adversary shows first. Turning on `pq_trust_inline_pub` gives this protection up. SHA-256 (chain links, `kid`) is outside the extension |
 
 ## 5. Explicit non-goals (v0.1)
 
@@ -112,9 +114,15 @@ Steps 1–4 are the normative `MUST` of §6.3; 5–10 are where most RPs under-r
    verify Ed25519. Reject on failure. If the receipt carries post-quantum signatures
    (`pq-signatures.md`), decide your **policy** deliberately: `auto` checks them when it
    can and tells you when it could not; `pq-required` rejects anything without a
-   verified post-quantum signature. Read `pq_status` — an accepted receipt that is
-   `not-checked` rests on Ed25519 alone. If you need protection against a forged
-   Ed25519 signature (A11), use `pq-required` **and** pin each issuer's ML-DSA key now.
+   post-quantum signature verified under a key **you** supplied (a key resolver or a
+   pin), not the key the receipt carries. Read `pq_status` and `pq_key_source` — an
+   accepted receipt that is `not-checked`, or `verified` with key source `inline`,
+   rests on Ed25519 alone. If you need protection against a forged Ed25519 signature
+   (A11), use `pq-required` **and** record each issuer's ML-DSA key now, while Ed25519
+   holds. Verification never pins a key by itself: enrol keys deliberately (an entry in
+   your store, or `pq_pin_new=True` on a receipt you have reason to believe). Once an
+   issuer is pinned, a receipt from it without the pinned key's signature is rejected
+   under `auto` too. Keep `pq_trust_inline_pub` off.
 3. **Freshness window:** when accepting a receipt as a live event, require `issued_at`
    within the accept window (default ±300 s) of your current time. This rejects stale
    *and* forward-dated receipts (A4). Tune per deployment. Do not apply it when

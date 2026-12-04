@@ -18,7 +18,9 @@ Receipts are signed with Ed25519. With the ``pq`` extra (``pip install
 'sm-arp[pq]'``) a receipt can also carry an ML-DSA (FIPS 204) signature:
 ``issue_receipt(..., pq_signer=...)`` adds it, and ``verify_receipt(...,
 pq_policy=...)`` says what a verifier requires of it. A hybrid receipt is still a
-valid ``arp/0.1`` receipt for every existing verifier. See
+valid ``arp/0.1`` receipt for every existing verifier. ``pq_policy="pq-required"``
+needs an ML-DSA key the verifier trusts (``pq_key_resolver`` or a pin in
+``pq_binding_store``); the key a receipt carries itself is not one. See
 ``spec/arp/0.1/pq-signatures.md``.
 """
 
@@ -30,6 +32,7 @@ from importlib.metadata import version as _dist_version
 from .identity import Identity, did_from_sk, gen_key, pubkey_from_did
 from .pq import (
     PQ_EXTENSION_KEY,
+    PQ_KEY_SOURCES,
     PQ_POLICIES,
     PQ_PROFILE,
     PQKeyResolver,
@@ -89,6 +92,7 @@ __all__ = [
     "KNOWN_TOP_LEVEL_MEMBERS",
     "OUTCOMES",
     "PQ_EXTENSION_KEY",
+    "PQ_KEY_SOURCES",
     "PQ_POLICIES",
     "PQ_PROFILE",
     "VERIFIER_MODES",

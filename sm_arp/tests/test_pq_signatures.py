@@ -11,6 +11,8 @@ ASSUMPTIONS the code under test makes
   * ``extensions`` may be anything (it is attacker data): an object, a list, null;
   * the container is attacker data too: any JSON value, any nesting;
   * the key resolver and the binding store are the caller's and may be absent;
+  * ``pub`` is attacker data like the rest of the container: a key found there is
+    a key nobody but the receipt vouches for;
   * the hybrid profile implementation may not be installed.
 
 GAPS it must not have
@@ -18,7 +20,8 @@ GAPS it must not have
   * an unknown policy name must raise, not select a weaker policy;
   * an Ed25519-only forger (the attacker this feature exists for) must not be
     able to keep a receipt accepted under ``pq-required`` by removing, altering
-    or replacing the post-quantum signature.
+    or replacing the post-quantum signature. Replacing it with one made by the
+    forger's own key is the case ``test_pq_trust.py`` is about.
 
 WAYS TO GET A WRONG ANSWER WITHOUT AN EXCEPTION (each has a test)
   1. ``ok=True`` for a hybrid receipt whose ML-DSA signature is wrong, because the
@@ -27,6 +30,10 @@ WAYS TO GET A WRONG ANSWER WITHOUT AN EXCEPTION (each has a test)
      policy ``classical``)                      -> ``test_unverifiable_*``, ``test_legacy_*``
   3. accepting a ``kid`` that names one key while another key is carried or
      resolved                                   -> ``test_wrong_key_for_kid_*``
+
+Under ``pq-required`` the tests give the verifier the issuer's key through a
+resolver (``resolver_for``): without a key of its own the verifier rejects every
+receipt, which is the subject of ``test_pq_trust.py``.
 
 Order: argument errors, forgeries, sad paths, then the happy paths.
 """
@@ -67,6 +74,7 @@ from sm_arp.tests.pq_support import (
     flip_pq_signature,
     forge,
     kid_of,
+    pin,
     pq_signer,
     pub_of,
     require_pq,
@@ -153,10 +161,30 @@ def test_resolver_and_store_of_the_wrong_shape_raise(hybrid: dict[str, Any]) -> 
         verify_receipt(hybrid, pq_binding_store=cast(Any, {}))
 
 
-def test_a_resolver_that_returns_a_non_key_is_a_caller_error(issuer: Identity, pq: Signer) -> None:
-    r = _issue(issuer, pq, include_pq_pub=False)
-    with pytest.raises(TypeError, match="raw public key bytes"):
-        verify_receipt(r, pq_key_resolver=cast(Any, lambda alg, kid: "not-bytes"))
+def test_switches_must_be_bools_and_pinning_needs_a_store(hybrid: dict[str, Any]) -> None:
+    """``pq_trust_inline_pub`` widens what is trusted and ``pq_pin_new`` writes a
+    pin. Something merely truthy must not turn either on, and asking to pin with
+    nowhere to pin must not look like enrolment that silently never happens."""
+    at = datetime.now(UTC)
+    not_bools: list[Any] = ["false", "yes", 1, 0, None, []]
+    for name in ("pq_trust_inline_pub", "pq_pin_new"):
+        for bad in not_bools:
+            kw: dict[str, Any] = {name: bad}
+            with pytest.raises(TypeError, match=f"{name} must be a bool"):
+                verify_receipt(hybrid, **kw)
+            with pytest.raises(TypeError, match=f"{name} must be a bool"):
+                verify_signature(hybrid, **kw)
+            with pytest.raises(TypeError, match=f"{name} must be a bool"):
+                verify_reversal(hybrid, {}, **kw)
+            with pytest.raises(TypeError, match=f"{name} must be a bool"):
+                verify_authority_chain(hybrid, {}, **kw)
+            with pytest.raises(TypeError, match=f"{name} must be a bool"):
+                verify_direct_grant(hybrid, hybrid, at=at, **kw)
+    for policy in PQ_POLICIES:
+        with pytest.raises(ValueError, match="pq_pin_new needs pq_binding_store"):
+            verify_receipt(hybrid, pq_policy=policy, pq_pin_new=True)
+        with pytest.raises(ValueError, match="pq_pin_new needs pq_binding_store"):
+            verify_signature(hybrid, pq_policy=policy, pq_pin_new=True)
 
 
 def test_issue_refuses_a_container_from_two_sources(issuer: Identity, pq: Signer) -> None:
@@ -263,27 +291,37 @@ def test_wrong_key_for_kid_from_the_resolver(issuer: Identity, pq: Signer) -> No
         _rejected_at_pq(res, "kid-mismatch")
 
 
-def test_substituted_key_needs_a_binding_to_be_caught(
+def test_substituted_key_is_caught_by_a_trusted_key_or_a_pin(
     issuer: Identity, pq: Signer, hybrid: dict[str, Any]
 ) -> None:
     """An Ed25519 forger replaces the container with one made by its own ML-DSA
-    key. The object is self-consistent, so without a prior record of the genuine
-    key it verifies (pq-signatures.md §6.4). A verifier that pinned the genuine
-    key beforehand rejects it."""
+    key. The receipt is self-consistent, so ``auto`` cannot tell it from a genuine
+    one and says where the key came from. ``pq-required`` rejects it: nothing the
+    verifier trusts vouches for that key. A verifier that pinned the genuine key
+    beforehand rejects it under ``auto`` as well (pq-signatures.md §6.3, §6.4)."""
     from sm_signing import InMemoryBindingStore
 
     attacker = pq_signer()
     forged = _issue(issuer, attacker)  # what the forger can build with the Ed25519 key
-    assert verify_receipt(forged, pq_policy="pq-required").ok
+    seen = verify_receipt(forged, pq_policy="auto")
+    assert seen.ok and (seen.pq_status, seen.pq_key_source) == ("verified", "inline")
+    _rejected_at_pq(verify_receipt(forged, pq_policy="pq-required"), "key-untrusted", "not-checked")
+    # A verifier that knows the issuer's key: the forger's `kid` is not in its resolver.
+    _rejected_at_pq(
+        verify_receipt(forged, pq_policy="pq-required", pq_key_resolver=resolver_for(pq)),
+        "key-untrusted",
+        "not-checked",
+    )
 
     store = InMemoryBindingStore()
+    pin(store, issuer, pq)
     first = verify_receipt(hybrid, pq_policy="pq-required", pq_binding_store=store)
-    assert first.ok and first.pq_status == "verified"
-    pinned = store.get(issuer.did)
-    assert pinned is not None and pinned.kid == kid_of(pq)
+    assert first.ok and (first.pq_status, first.pq_key_source) == ("verified", "pinned")
+    assert first.pq_pin_required is True
     for policy in NON_CLASSICAL_POLICIES:
         res = verify_receipt(forged, pq_policy=policy, pq_binding_store=store)
         _rejected_at_pq(res, "binding-mismatch")
+        assert res.pq_pin_required is True
     # The pin did not move, and the genuine key keeps verifying.
     still = store.get(issuer.did)
     assert still is not None and still.kid == kid_of(pq)
@@ -408,7 +446,8 @@ def test_reissued_under_another_ed25519_identity(pq: Signer, hybrid: dict[str, A
 def test_one_bad_entry_among_good_ones_rejects(issuer: Identity) -> None:
     signers = [pq_signer("ml-dsa-44"), pq_signer("ml-dsa-65")]
     r = issue_receipt(issuer, principal_did=issuer.did, action=_action(), pq_signer=signers)
-    assert verify_receipt(r, pq_policy="pq-required").ok
+    trusted = resolver_for(*signers)
+    assert verify_receipt(r, pq_policy="pq-required", pq_key_resolver=trusted).ok
 
     def break_second(x: dict[str, Any]) -> None:
         target = entry(x, 1)
@@ -419,6 +458,9 @@ def test_one_bad_entry_among_good_ones_rejects(issuer: Identity) -> None:
     forged = forge(r, issuer, break_second)
     for policy in NON_CLASSICAL_POLICIES:
         _rejected_at_pq(verify_receipt(forged, pq_policy=policy), "bad-signature")
+        _rejected_at_pq(
+            verify_receipt(forged, pq_policy=policy, pq_key_resolver=trusted), "bad-signature"
+        )
 
 
 def _nested(levels: int) -> dict[str, Any]:
@@ -499,7 +541,8 @@ def test_unknown_members_in_the_container_are_signed_and_ignored(
         box, pq, canonical_bytes(r, include_signature=False)
     )
     resign(r, issuer)
-    assert verify_receipt(r, pq_policy="pq-required").pq_status == "verified"
+    res = verify_receipt(r, pq_policy="pq-required", pq_key_resolver=resolver_for(pq))
+    assert res.ok and res.pq_status == "verified"
     forged = forge(r, issuer, lambda x: entry(x).__setitem__("label", "secondary"))
     _rejected_at_pq(verify_receipt(forged), "bad-signature")
 
@@ -563,20 +606,30 @@ def test_earlier_and_later_stages_keep_the_signature_report(
 # ── happy paths ─────────────────────────────────────────────────────────────
 
 
-def test_hybrid_round_trip_under_every_policy(hybrid: dict[str, Any], frozen: None) -> None:
+def test_hybrid_round_trip_under_every_policy(
+    pq: Signer, hybrid: dict[str, Any], frozen: None
+) -> None:
     assert pq_available() is True
-    expected = {
-        "classical": ("not-checked", "policy-classical", None),
-        "auto": ("verified", "verified", True),
-        "pq-required": ("verified", "verified", True),
+    # (resolver, policy) -> (pq_status, pq_reason, pq_verified, pq_key_source)
+    trusted = resolver_for(pq)
+    expected: dict[tuple[bool, str], tuple[str, str, bool | None, str | None]] = {
+        (False, "classical"): ("not-checked", "policy-classical", None, None),
+        (False, "auto"): ("verified", "verified", True, "inline"),
+        (True, "classical"): ("not-checked", "policy-classical", None, None),
+        (True, "auto"): ("verified", "verified", True, "resolver"),
+        (True, "pq-required"): ("verified", "verified", True, "resolver"),
     }
-    for policy in PQ_POLICIES:
-        res = verify_receipt(hybrid, pq_policy=policy)
+    for (with_key, policy), report in expected.items():
+        res = verify_receipt(
+            hybrid, pq_policy=policy, pq_key_resolver=trusted if with_key else None
+        )
         assert res.ok and res.stage == "accepted" and res.detail == "receipt verifies"
         assert res.classical_ok is True and res.pq_present is True
-        assert (res.pq_status, res.pq_reason, res.pq_verified) == expected[policy]
-        assert res.pq_detail
-    assert verify_receipt(hybrid).pq_status == "verified"  # default policy
+        assert (res.pq_status, res.pq_reason, res.pq_verified, res.pq_key_source) == report
+        assert res.pq_detail and res.pq_pin_required is False
+    # The default policy is `auto`, and it says the key is the receipt's own.
+    default = verify_receipt(hybrid)
+    assert (default.pq_status, default.pq_key_source) == ("verified", "inline")
 
 
 def test_container_layout(issuer: Identity, pq: Signer, hybrid: dict[str, Any]) -> None:
@@ -627,7 +680,7 @@ def test_without_pub_and_a_resolver(issuer: Identity, pq: Signer) -> None:
 
     for policy in NON_CLASSICAL_POLICIES:
         res = verify_receipt(r, pq_policy=policy, pq_key_resolver=resolve)
-        assert res.ok and res.pq_status == "verified"
+        assert res.ok and (res.pq_status, res.pq_key_source) == ("verified", "resolver")
     assert seen == [("ml-dsa-65", kid_of(pq))] * 2
     assert verify_receipt(r, pq_policy="pq-required", pq_key_resolver=resolver_for(pq)).ok
     # The small form is meaningfully smaller: no 1,952-byte key.
@@ -640,7 +693,7 @@ def test_other_extensions_ride_along(issuer: Identity, pq: Signer) -> None:
     r = _issue(issuer, pq, extensions=mine)
     assert mine == {"acme.example.workflow-id": "WF-1"}  # the caller's dict is not touched
     assert r["extensions"]["acme.example.workflow-id"] == "WF-1"
-    assert verify_receipt(r, pq_policy="pq-required").ok
+    assert verify_receipt(r, pq_policy="pq-required", pq_key_resolver=resolver_for(pq)).ok
     # Both signatures cover the other extension.
     forged = forge(
         r, issuer, lambda x: x["extensions"].__setitem__("acme.example.workflow-id", "WF-2")
@@ -656,11 +709,18 @@ def test_every_ml_dsa_parameter_set(issuer: Identity, alg: str) -> None:
     signer = pq_signer(alg)
     r = _issue(issuer, signer)
     assert entry(r)["alg"] == alg
-    assert verify_receipt(r, pq_policy="pq-required").pq_status == "verified"
+    res = verify_receipt(r, pq_policy="pq-required", pq_key_resolver=resolver_for(signer))
+    assert res.ok and res.pq_status == "verified"
+    assert verify_receipt(r).pq_status == "verified"
 
 
 def test_several_post_quantum_signers(issuer: Identity) -> None:
     signers = [pq_signer("ml-dsa-65"), pq_signer("ml-dsa-87")]
     r = issue_receipt(issuer, principal_did=issuer.did, action=_action(), pq_signer=signers)
     assert [e["alg"] for e in container(r)["signatures"]] == ["ml-dsa-65", "ml-dsa-87"]
-    assert verify_receipt(r, pq_policy="pq-required").ok
+    assert verify_receipt(r).ok
+    # `pq-required` needs one entry under a trusted key, and none that fails.
+    for known in (signers, signers[:1], signers[1:]):
+        res = verify_receipt(r, pq_policy="pq-required", pq_key_resolver=resolver_for(*known))
+        assert res.ok and (res.pq_status, res.pq_key_source) == ("verified", "resolver")
+    _rejected_at_pq(verify_receipt(r, pq_policy="pq-required"), "key-untrusted", "not-checked")

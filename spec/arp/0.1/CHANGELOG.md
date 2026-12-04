@@ -9,8 +9,12 @@ fluid working draft until v0.1 RC: changes accumulate here against the latest `m
   signatures.** A receipt may carry ML-DSA (FIPS 204) signatures in
   `extensions["stellarminds.ai.hybrid_signatures"]`, next to its Ed25519 signature.
   The document specifies the container, the nested signing order, the verifier
-  policies (`classical`, `auto`, `pq-required`), key binding and its limitation, and
-  size guidance. It adds requirements only for implementations that support the
+  policies (`classical`, `auto`, `pq-required`), where a verifier's ML-DSA key may
+  come from, key binding and its limitation, input limits, and size guidance.
+  `pq-required` counts only a key the verifier trusts (from its key resolver, or
+  pinned for the issuer); a key that only the receipt's own `pub` vouches for does
+  not satisfy it. Verification never pins a key unless asked to, and a pin makes
+  `auto` as strict as `pq-required` for that issuer. It adds requirements only for implementations that support the
   extension. The wire version stays `arp/0.1`; no requirement of `spec.md` changes,
   and a receipt with the extension stays valid for every `arp/0.1` verifier.
   `spec.md` gains pointers only: a non-normative note in §11.8, the new §12.4
@@ -20,6 +24,9 @@ fluid working draft until v0.1 RC: changes accumulate here against the latest `m
 - **Conformance (`conformance.md` §2.1):** the extension is an optional profile. Its ten
   vectors are in `vectors/arp/0.1-pq-signatures/`, marked `"profile": "pq-signatures"`,
   and state both the verdict of a verifier without the profile and of one with it.
+  The second is stated per verifier configuration: with no key of its own, with a
+  key resolver that holds the key, with a pin for the issuer, and with the opt-in
+  to trust a receipt's own `pub`.
   The `arp/0.1` corpus is unchanged: 29 vectors, the same suite digest.
 
 The remaining entries of this version:

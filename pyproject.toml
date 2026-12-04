@@ -42,9 +42,11 @@ conformance = [
 # (FIPS 204) signature next to the Ed25519 one. Optional on purpose: `sm_arp`
 # imports it lazily, so building and verifying receipts works without it. A
 # verifier without this extra reports a receipt's post-quantum signature as
-# "not checked", and rejects it under the `pq-required` policy.
+# "not checked", and rejects it under the `pq-required` policy. 0.3.1 is the
+# floor: it is the first release in which `pq-required` counts only a key the
+# verifier trusts, verification never pins a key by itself, and input is bounded.
 pq = [
-    "sm-signing[pq]>=0.3.0",
+    "sm-signing[pq]>=0.3.1",
 ]
 # Command-line tool (`arp_cli`) — a repo/dev tool, run from a checkout via
 # `python -m arp_cli.cli`. Not shipped in the wheel (it depends on the conformance

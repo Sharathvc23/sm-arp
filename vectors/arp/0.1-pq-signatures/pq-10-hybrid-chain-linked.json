@@ -1,22 +1,46 @@
 {
   "id": "pq-10-hybrid-chain-linked",
-  "description": "A hybrid receipt chained to pq-01. The hash-chain link is unchanged by the profile: it is the SHA-256 of the predecessor's canonical bytes including its 'signature' and its whole 'extensions' object.",
-  "spec_ref": "pq-signatures.md §7; spec.md §6.4",
+  "description": "A hybrid receipt chained to pq-01. The hash-chain link is unchanged by the profile: it is the SHA-256 of the predecessor's canonical bytes including its 'signature' and its whole 'extensions' object. Like pq-01 it carries its key in 'pub', so 'pq-required' accepts it only from a verifier that trusts that key.",
+  "spec_ref": "pq-signatures.md §5, §7; spec.md §6.4",
   "profile": "pq-signatures",
   "expected_outcome": "verify_pass",
   "expected_pq": {
     "auto": {
       "outcome": "verify_pass",
       "pq_status": "verified",
-      "pq_reason": "verified"
+      "pq_reason": "verified",
+      "pq_key_source": "inline"
     },
     "pq-required": {
-      "outcome": "verify_pass",
-      "pq_status": "verified",
-      "pq_reason": "verified"
+      "outcome": "pq_signature_fail",
+      "pq_status": "not-checked",
+      "pq_reason": "key-untrusted",
+      "pq_key_source": "inline"
     }
   },
   "verifier_mode": "strict",
+  "pq_variants": {
+    "trusted-key": {
+      "description": "The verifier's key resolver holds the issuer's ML-DSA key, so the key is one the verifier trusts and the resolver is where it comes from, although the receipt also carries it in 'pub'.",
+      "pq_public_keys": {
+        "sha256:405e222c2e6b583943c957b2f931544187c3403e3299ff48e50b7d15bfa4d1d5": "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"
+      },
+      "expected_pq": {
+        "auto": {
+          "outcome": "verify_pass",
+          "pq_status": "verified",
+          "pq_reason": "verified",
+          "pq_key_source": "resolver"
+        },
+        "pq-required": {
+          "outcome": "verify_pass",
+          "pq_status": "verified",
+          "pq_reason": "verified",
+          "pq_key_source": "resolver"
+        }
+      }
+    }
+  },
   "pq_signing_input_sha256": "31bccbc07f8b0eb735359d7b092d0d551b754fe19edde67b4db95b6ef945d3d2",
   "private_keys": {
     "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",

@@ -298,13 +298,27 @@ class VerifyResult:
     pq_present: bool = dc_field(default=False, compare=False)
     #: ``"verified"`` / ``"failed"`` / ``"not-checked"``. Not-checked is not verified.
     pq_status: str = dc_field(default=_pq.PQ_NOT_CHECKED, compare=False)
-    #: Why ``pq_status`` is what it is: ``verified``, ``policy-classical``,
-    #: ``no-container``, ``key-unavailable``, ``backend-unavailable``,
-    #: ``malformed-container``, ``unknown-alg``, ``kid-mismatch``, ``bad-signature``,
-    #: ``binding-mismatch``, or ``not-evaluated`` when the check did not run.
+    #: Why ``pq_status`` is what it is (``pq-signatures.md`` §5.4). Verified:
+    #: ``verified``. Not checked: ``policy-classical``, ``no-container``,
+    #: ``key-unavailable``, ``key-untrusted`` (the signature verifies, but only
+    #: under the receipt's own ``pub``, and the policy needs a key the verifier
+    #: trusts), ``backend-unavailable``. Failed: ``malformed-container``,
+    #: ``unknown-alg``, ``kid-mismatch``, ``key-conflict`` (``pub`` is not the key
+    #: the resolver returned), ``bad-signature``, ``binding-mismatch``,
+    #: ``invalid-subject`` (a binding store was given and ``issuer_did`` is not a
+    #: canonical Ed25519 ``did:key``), ``resolver-error``, ``canonicalizer-error``.
+    #: ``not-evaluated`` when the check did not run.
     pq_reason: str = dc_field(default=_pq.PQ_NOT_EVALUATED, compare=False)
     #: One sentence about the post-quantum outcome, for a human.
     pq_detail: str = dc_field(default="", compare=False)
+    #: Where the ML-DSA key behind ``pq_status`` came from: ``"resolver"`` (the
+    #: verifier's key resolver), ``"pinned"`` (the key pinned for the issuer) or
+    #: ``"inline"`` (only the receipt's own ``pub`` vouches for it). ``None`` when
+    #: no key was used. ``"inline"`` means nobody but the receipt vouched for the key.
+    pq_key_source: str | None = dc_field(default=None, compare=False)
+    #: The binding store held a pin for the issuer, so a verified signature from
+    #: the pinned key was required, under ``auto`` as well as ``pq-required``.
+    pq_pin_required: bool = dc_field(default=False, compare=False)
 
     @property
     def pq_verified(self) -> bool | None:
@@ -329,6 +343,8 @@ def _carry_signatures(result: VerifyResult, signatures: VerifyResult) -> VerifyR
         pq_status=signatures.pq_status,
         pq_reason=signatures.pq_reason,
         pq_detail=signatures.pq_detail,
+        pq_key_source=signatures.pq_key_source,
+        pq_pin_required=signatures.pq_pin_required,
     )
 
 
@@ -408,19 +424,32 @@ def _verify_ed25519(r: dict[str, Any]) -> VerifyResult:
 
 
 def _check_pq_args(
-    pq_policy: str, pq_key_resolver: PQKeyResolver | None, pq_binding_store: BindingStore | None
+    pq_policy: str,
+    pq_key_resolver: PQKeyResolver | None,
+    pq_binding_store: BindingStore | None,
+    pq_trust_inline_pub: bool = False,
+    pq_pin_new: bool = False,
 ) -> None:
     """Reject post-quantum arguments that are programming errors. They raise
     instead of returning a verdict, like an unknown ``mode``: an unknown policy
-    must not silently select a weaker one."""
+    must not silently select a weaker one, and a switch that widens what is
+    trusted or writes a pin must be an actual ``bool``, not something truthy."""
     _pq.check_policy(pq_policy)
+    for name, value in (("pq_trust_inline_pub", pq_trust_inline_pub), ("pq_pin_new", pq_pin_new)):
+        if not isinstance(value, bool):
+            raise TypeError(f"{name} must be a bool, got {type(value).__name__}")
+    if pq_pin_new and pq_binding_store is None:
+        # It would otherwise look like enrolment that never happens.
+        raise ValueError("pq_pin_new needs pq_binding_store: there is nowhere to pin a key")
     if pq_key_resolver is not None and not callable(pq_key_resolver):
         raise TypeError("pq_key_resolver must be callable: (alg, kid) -> public key bytes or None")
     if pq_binding_store is not None and not (
         callable(getattr(pq_binding_store, "get", None))
         and callable(getattr(pq_binding_store, "pin", None))
     ):
-        raise TypeError("pq_binding_store must provide get(subject) and pin(subject, alg, kid)")
+        raise TypeError(
+            "pq_binding_store must provide get(subject) and pin(subject, alg, kid, *, pub=None)"
+        )
 
 
 def verify_signature(
@@ -429,6 +458,8 @@ def verify_signature(
     pq_policy: str = "auto",
     pq_key_resolver: PQKeyResolver | None = None,
     pq_binding_store: BindingStore | None = None,
+    pq_trust_inline_pub: bool = False,
+    pq_pin_new: bool = False,
 ) -> VerifyResult:
     """Check a receipt's signatures: Ed25519 (§6.3), then the optional
     post-quantum container (``pq-signatures.md``) under ``pq_policy``.
@@ -437,27 +468,58 @@ def verify_signature(
     policy; a failure is reported at stage ``signature``. What the container
     adds is decided by ``pq_policy``:
 
-    * ``"classical"``: the container is ignored.
+    * ``"classical"``: the container is ignored, and so are the resolver and the
+      binding store.
     * ``"auto"`` (default): a container that can be checked (the ``pq`` extra is
-      installed and the key is available from the entry's ``pub`` or from
-      ``pq_key_resolver``) must verify. A wrong signature, a ``kid`` that does
-      not match the key, a malformed container or an unknown ``alg`` rejects the
-      receipt at stage ``pq_signature``. A container that cannot be checked
-      leaves the receipt accepted on its Ed25519 signature, with
-      ``pq_status == "not-checked"``.
-    * ``"pq-required"``: a container must be present and at least one entry must
-      verify. A missing container, a missing key and a missing ``pq`` extra all
-      reject at stage ``pq_signature``.
+      installed and a key is available) must verify. A wrong signature, a ``kid``
+      that does not match the key, a malformed container or an unknown ``alg``
+      rejects the receipt at stage ``pq_signature``. A container that cannot be
+      checked leaves the receipt accepted on its Ed25519 signature, with
+      ``pq_status == "not-checked"``. A key that comes from the receipt's own
+      ``pub`` counts here and is reported as ``pq_key_source == "inline"``.
+    * ``"pq-required"``: a container must be present, no entry may fail, and at
+      least one entry must verify **under a key the verifier trusts**: one that
+      ``pq_key_resolver`` returned, or the one pinned for ``issuer_did`` in
+      ``pq_binding_store``. A signature that verifies only under the receipt's
+      own ``pub`` does not count (``not-checked`` / ``key-untrusted``): whoever
+      can forge the Ed25519 signature can put any key in ``pub``. A missing
+      container, a missing key and a missing ``pq`` extra all reject at stage
+      ``pq_signature``. With neither a resolver nor a pin, every receipt is
+      rejected.
 
-    ``pq_binding_store`` (pin on first use) additionally requires the verified
-    ML-DSA key to be the one pinned for ``issuer_did``; a first verified key is
-    pinned. It is not consulted under ``"classical"``.
+    **Keys.** ``pq_key_resolver(alg, kid)`` is asked for every entry, with or
+    without ``pub``, and a key it returns is the one that is used; an entry whose
+    ``pub`` is a different key fails (``key-conflict``). Otherwise the key is the
+    entry's ``pub``, or the key recorded in the issuer's pin. A resolver that
+    raises or returns something other than key bytes or ``None`` rejects the
+    receipt (``resolver-error``).
+
+    **Binding store.** ``pq_binding_store`` is read, never written, unless
+    ``pq_pin_new`` is set. It is looked up under the receipt's ``issuer_did``,
+    which must then be the canonical Ed25519 ``did:key`` (else
+    ``invalid-subject``). If the issuer has a pin, the pin is a commitment under
+    ``"auto"`` as well as ``"pq-required"``: a signature from the pinned key must
+    verify. A receipt with no container, or one that cannot be checked, is
+    rejected (``pq_pin_required`` is true), and a verified signature from any
+    other key is rejected with ``binding-mismatch``. A store without a pin for
+    the issuer changes nothing. It is not consulted under ``"classical"``.
+
+    ``pq_trust_inline_pub=True`` lets a key from ``pub`` alone satisfy
+    ``"pq-required"``. That is trust on first use: it shows that *some* ML-DSA key
+    signed the receipt, not that the key is the issuer's, and adds nothing against
+    a forged Ed25519 signature. ``pq_pin_new=True`` pins the issuer's key when it
+    has no pin yet, the receipt is accepted and every entry verified (the
+    strongest suite present); under ``"pq-required"`` that is a key the resolver
+    vouches for, unless ``pq_trust_inline_pub`` is also set. It needs
+    ``pq_binding_store``.
 
     The result reports both signatures separately (``classical_ok``,
-    ``pq_present``, ``pq_status``, ``pq_reason``). Never raises for a bad receipt;
-    an unknown ``pq_policy`` raises ``ValueError``.
+    ``pq_present``, ``pq_status``, ``pq_reason``, ``pq_key_source``,
+    ``pq_pin_required``). Never raises for a bad receipt; an unknown
+    ``pq_policy``, a non-``bool`` switch and ``pq_pin_new`` without a store raise.
+    An exception raised by the binding store itself propagates.
     """
-    _check_pq_args(pq_policy, pq_key_resolver, pq_binding_store)
+    _check_pq_args(pq_policy, pq_key_resolver, pq_binding_store, pq_trust_inline_pub, pq_pin_new)
     present, container = _pq.find_container(r)
     classical = _verify_ed25519(r)
     if not classical.ok:
@@ -471,7 +533,10 @@ def verify_signature(
         policy=pq_policy,
         resolver=pq_key_resolver,
         binding_store=pq_binding_store,
+        # The Ed25519 signature just verified under the key this did:key names.
         subject=r["issuer_did"],
+        trust_inline_pub=pq_trust_inline_pub,
+        pin_new=pq_pin_new,
     )
     result = (
         VerifyResult.accepted()
@@ -485,6 +550,8 @@ def verify_signature(
         pq_status=checked.status,
         pq_reason=checked.reason,
         pq_detail=checked.detail,
+        pq_key_source=checked.key_source,
+        pq_pin_required=checked.pin_required,
     )
 
 
@@ -568,6 +635,8 @@ def verify_reversal(
     pq_policy: str = "auto",
     pq_key_resolver: PQKeyResolver | None = None,
     pq_binding_store: BindingStore | None = None,
+    pq_trust_inline_pub: bool = False,
+    pq_pin_new: bool = False,
 ) -> VerifyResult:
     """§4.2: a reversal's issuer must be the issuer of the receipt it reverses.
 
@@ -582,13 +651,14 @@ def verify_reversal(
       equal its own ``receipt_id`` and its Ed25519 signature must verify under its
       own ``issuer_did``. Then its ``issuer_did`` must equal ``r``'s. The original
       is authenticated with :func:`verify_signature` under the same ``pq_policy``
-      (and resolver and binding store) as the reversal: under ``"pq-required"`` an
-      original without a verified post-quantum signature authenticates nothing.
+      (and resolver, binding store, ``pq_trust_inline_pub`` and ``pq_pin_new``) as
+      the reversal: under ``"pq-required"`` an original without a post-quantum
+      signature verified under a trusted key authenticates nothing.
 
     A reversal that names its own ``receipt_id`` fails, since a receipt cannot
     reverse itself.
     """
-    _check_pq_args(pq_policy, pq_key_resolver, pq_binding_store)
+    _check_pq_args(pq_policy, pq_key_resolver, pq_binding_store, pq_trust_inline_pub, pq_pin_new)
     action = r.get("action")
     if not isinstance(action, dict) or "reversal_of_receipt_id" not in action:
         return VerifyResult.accepted()
@@ -611,6 +681,8 @@ def verify_reversal(
         pq_policy=pq_policy,
         pq_key_resolver=pq_key_resolver,
         pq_binding_store=pq_binding_store,
+        pq_trust_inline_pub=pq_trust_inline_pub,
+        pq_pin_new=pq_pin_new,
     )
     if not authentic.ok:
         return VerifyResult(False, "reversal", f"original {target} signature: {authentic.detail}")
@@ -658,6 +730,8 @@ def verify_authority_chain(
     pq_policy: str = "auto",
     pq_key_resolver: PQKeyResolver | None = None,
     pq_binding_store: BindingStore | None = None,
+    pq_trust_inline_pub: bool = False,
+    pq_pin_new: bool = False,
 ) -> VerifyResult:
     """Strict §4.5 check of ``action.granted_by_receipt_id`` against a grant index.
 
@@ -683,13 +757,15 @@ def verify_authority_chain(
     malformed). A grant index entry is caller-supplied data; this function trusts
     none of it beyond what the grant's own signature proves. The grant is
     authenticated with :func:`verify_signature` under ``pq_policy`` (and
-    ``pq_key_resolver`` / ``pq_binding_store``): under ``"pq-required"`` a grant
-    without a verified post-quantum signature authorizes nothing.
+    ``pq_key_resolver`` / ``pq_binding_store`` / ``pq_trust_inline_pub`` /
+    ``pq_pin_new``): under ``"pq-required"`` a grant without a post-quantum
+    signature verified under a trusted key authorizes nothing. The grant has
+    its own issuer, so the resolver or the store must know that issuer's key too.
 
     Passing neither ``dats`` nor ``dat_verifier`` preserves the exact pre-bridge
     DAT behaviour.
     """
-    _check_pq_args(pq_policy, pq_key_resolver, pq_binding_store)
+    _check_pq_args(pq_policy, pq_key_resolver, pq_binding_store, pq_trust_inline_pub, pq_pin_new)
     gid = r["action"].get("granted_by_receipt_id")
     if not gid:
         return VerifyResult.accepted()  # standing authority; nothing to check
@@ -707,6 +783,8 @@ def verify_authority_chain(
         pq_policy=pq_policy,
         pq_key_resolver=pq_key_resolver,
         pq_binding_store=pq_binding_store,
+        pq_trust_inline_pub=pq_trust_inline_pub,
+        pq_pin_new=pq_pin_new,
     )
     if not grant_sig.ok:
         return VerifyResult(False, "authority_chain", f"grant {gid} signature: {grant_sig.detail}")
@@ -795,6 +873,8 @@ def verify_receipt(
     pq_policy: str = "auto",
     pq_key_resolver: PQKeyResolver | None = None,
     pq_binding_store: BindingStore | None = None,
+    pq_trust_inline_pub: bool = False,
+    pq_pin_new: bool = False,
 ) -> VerifyResult:
     """Verify a receipt: structure → signature → post-quantum signature, then the
     opt-in stages.
@@ -805,18 +885,26 @@ def verify_receipt(
 
     * ``"auto"`` (default): a container that can be checked must verify; one that
       cannot (no ``pq`` extra installed, or no key) leaves the receipt accepted
-      on its Ed25519 signature with ``pq_status == "not-checked"``.
-    * ``"pq-required"``: a verified post-quantum signature is required; a missing
+      on its Ed25519 signature with ``pq_status == "not-checked"``. For an issuer
+      that has a pin in ``pq_binding_store``, ``auto`` is as strict as
+      ``pq-required``.
+    * ``"pq-required"``: a post-quantum signature must verify under a key the
+      verifier trusts, from ``pq_key_resolver`` or pinned in ``pq_binding_store``.
+      The receipt's own ``pub`` is not such a key (``key-untrusted``). A missing
       container, key or ``pq`` extra rejects.
     * ``"classical"``: the container is ignored.
 
-    ``pq_key_resolver`` supplies ML-DSA public keys for entries without ``pub``;
-    ``pq_binding_store`` pins the ML-DSA key per ``issuer_did``. A post-quantum
-    failure is reported at stage ``pq_signature``. The same policy, resolver and
-    store authenticate the receipts this one depends on (the original of a
-    reversal, the grant of an authority chain). See :func:`verify_signature`.
-    The result always reports ``classical_ok``, ``pq_present``, ``pq_status`` and
-    ``pq_reason`` next to the verdict.
+    ``pq_key_resolver`` is the verifier's source of trusted ML-DSA public keys; it
+    is asked for every entry and its answer wins over ``pub``.
+    ``pq_binding_store`` holds one pinned ML-DSA key per ``issuer_did``; it is
+    only read unless ``pq_pin_new=True``. ``pq_trust_inline_pub=True`` lets a key
+    from ``pub`` alone satisfy ``pq-required`` (trust on first use). A
+    post-quantum failure is reported at stage ``pq_signature``. The same policy,
+    resolver, store and switches authenticate the receipts this one depends on
+    (the original of a reversal, the grant of an authority chain). See
+    :func:`verify_signature` for the full rules. The result always reports
+    ``classical_ok``, ``pq_present``, ``pq_status``, ``pq_reason`` and
+    ``pq_key_source`` next to the verdict.
 
     Each other stage needs context the receipt does not carry, so each runs only
     when the caller supplies that context, in this order:
@@ -837,12 +925,13 @@ def verify_receipt(
     programming error and raises ``ValueError`` rather than silently weakening
     verification. So do a naive ``now``, a negative or non-integer
     ``max_skew_seconds``, a ``max_skew_seconds`` given without ``now`` (it
-    would otherwise look like a freshness check that never runs), and an unknown
-    ``pq_policy``.
+    would otherwise look like a freshness check that never runs), an unknown
+    ``pq_policy``, a ``pq_trust_inline_pub`` or ``pq_pin_new`` that is not a
+    ``bool``, and ``pq_pin_new`` without ``pq_binding_store``.
     """
     if mode not in VERIFIER_MODES:
         raise ValueError(f"unknown verifier mode {mode!r}; expected one of {VERIFIER_MODES}")
-    _check_pq_args(pq_policy, pq_key_resolver, pq_binding_store)
+    _check_pq_args(pq_policy, pq_key_resolver, pq_binding_store, pq_trust_inline_pub, pq_pin_new)
     window = DEFAULT_MAX_SKEW_SECONDS if max_skew_seconds is None else max_skew_seconds
     if now is None:
         if max_skew_seconds is not None:
@@ -858,6 +947,8 @@ def verify_receipt(
         pq_policy=pq_policy,
         pq_key_resolver=pq_key_resolver,
         pq_binding_store=pq_binding_store,
+        pq_trust_inline_pub=pq_trust_inline_pub,
+        pq_pin_new=pq_pin_new,
     )
     if not sig.ok:
         return sig
@@ -872,6 +963,8 @@ def verify_receipt(
             pq_policy=pq_policy,
             pq_key_resolver=pq_key_resolver,
             pq_binding_store=pq_binding_store,
+            pq_trust_inline_pub=pq_trust_inline_pub,
+            pq_pin_new=pq_pin_new,
         )
         if not reversal.ok:
             return _carry_signatures(reversal, sig)
@@ -882,6 +975,8 @@ def verify_receipt(
             pq_policy=pq_policy,
             pq_key_resolver=pq_key_resolver,
             pq_binding_store=pq_binding_store,
+            pq_trust_inline_pub=pq_trust_inline_pub,
+            pq_pin_new=pq_pin_new,
         )
         if not chain.ok:
             return _carry_signatures(chain, sig)
@@ -903,14 +998,17 @@ def verify_direct_grant(
     pq_policy: str = "auto",
     pq_key_resolver: PQKeyResolver | None = None,
     pq_binding_store: BindingStore | None = None,
+    pq_trust_inline_pub: bool = False,
+    pq_pin_new: bool = False,
 ) -> VerifyResult:
     """Authenticate both receipts and evaluate one direct grant at a trusted instant.
 
     Both receipts are verified with :func:`verify_receipt` under ``pq_policy``
-    (default ``"auto"``), ``pq_key_resolver`` and ``pq_binding_store``. On success
-    the result carries the action receipt's signature report.
+    (default ``"auto"``), ``pq_key_resolver``, ``pq_binding_store``,
+    ``pq_trust_inline_pub`` and ``pq_pin_new``. On success the result carries the
+    action receipt's signature report.
     """
-    _check_pq_args(pq_policy, pq_key_resolver, pq_binding_store)
+    _check_pq_args(pq_policy, pq_key_resolver, pq_binding_store, pq_trust_inline_pub, pq_pin_new)
     failure = VerifyResult(False, "authority_chain", "invalid direct grant or validity interval")
     signatures = failure
     try:
@@ -925,6 +1023,8 @@ def verify_direct_grant(
                 pq_policy=pq_policy,
                 pq_key_resolver=pq_key_resolver,
                 pq_binding_store=pq_binding_store,
+                pq_trust_inline_pub=pq_trust_inline_pub,
+                pq_pin_new=pq_pin_new,
             )
             if not verified.ok:
                 return verified

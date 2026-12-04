@@ -25,7 +25,7 @@ import pytest
 from sm_arp import PQ_EXTENSION_KEY, Identity, canonical_bytes
 
 if TYPE_CHECKING:
-    from sm_signing import Signer
+    from sm_signing import BindingStore, Signer
 
 REQUIRE_PQ_ENV = "SM_ARP_REQUIRE_PQ"
 
@@ -131,9 +131,30 @@ def resolver_for(*signers: Signer) -> Callable[[str, str], bytes | None]:
     return resolve
 
 
-def vector_resolver(vector: dict[str, Any]) -> Callable[[str, str], bytes | None] | None:
-    """The key resolver a vector prescribes (``pq_public_keys``), or ``None``."""
-    published = vector.get("pq_public_keys")
+def vector_configurations(vector: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
+    """``(name, configuration)`` for a profile vector: its base configuration,
+    then each of its ``pq_variants`` (``conformance.md`` §2.1). A configuration
+    holds ``expected_pq`` and whichever of ``pq_public_keys``, ``pq_pinned_keys``
+    and ``pq_trust_inline_pub`` it sets."""
+    base: dict[str, Any] = {"expected_pq": vector["expected_pq"]}
+    if "pq_public_keys" in vector:
+        base["pq_public_keys"] = vector["pq_public_keys"]
+    return [("base", base), *vector.get("pq_variants", {}).items()]
+
+
+def vector_cases() -> list[Any]:
+    """One pytest case per (vector, configuration)."""
+    return [
+        pytest.param(path, name, id=f"{path.stem}/{name}")
+        for path in PQ_VECTOR_PATHS
+        for name, _ in vector_configurations(load_vector(path))
+    ]
+
+
+def vector_resolver(config: dict[str, Any]) -> Callable[[str, str], bytes | None] | None:
+    """The key resolver a vector configuration prescribes (``pq_public_keys``),
+    or ``None``."""
+    published = config.get("pq_public_keys")
     if not published:
         return None
     from sm_signing import multikey_decode
@@ -144,3 +165,23 @@ def vector_resolver(vector: dict[str, Any]) -> Callable[[str, str], bytes | None
         return keys.get(kid)
 
     return resolve
+
+
+def vector_store(config: dict[str, Any]) -> BindingStore | None:
+    """The binding store a vector configuration prescribes: one that holds exactly
+    its ``pq_pinned_keys``, or ``None``."""
+    pinned = config.get("pq_pinned_keys")
+    if not pinned:
+        return None
+    from sm_signing import InMemoryBindingStore, SigAlg
+
+    store = InMemoryBindingStore()
+    for subject, key in pinned.items():
+        store.pin(subject, SigAlg(key["alg"]), key["kid"], pub=key.get("pub"))
+    return cast("BindingStore", store)
+
+
+def pin(store: BindingStore, issuer: Identity, signer: Signer) -> None:
+    """Record ``signer``'s key as the pin for ``issuer``, as an administrator
+    (or an earlier enrolment) would have."""
+    store.pin(issuer.did, signer.alg, kid_of(signer), pub=pub_of(signer))
