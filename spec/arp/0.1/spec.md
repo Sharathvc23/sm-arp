@@ -376,6 +376,8 @@ A principal **MAY** dispute their own `authority_chain` — claim the chain poin
 
 v0.1 mandates Ed25519. Future versions **MAY** introduce additional schemes via `signature_scheme` field (currently implicit). Verifiers that pre-date the new scheme **MUST** reject receipts they cannot verify (fail-closed); they **MUST NOT** silently treat unknown schemes as valid.
 
+*Non-normative note.* The optional extension in [`pq-signatures.md`](./pq-signatures.md) lets a receipt carry a post-quantum (ML-DSA, FIPS 204) signature *in addition to* its Ed25519 signature. It does not introduce a new scheme for the `signature` member and does not change the requirement above: the Ed25519 signature stays mandatory and is computed as in §6.
+
 ## 12. Extensibility and forward compatibility
 
 ### 12.1 The `extensions` member
@@ -399,6 +401,14 @@ Implementations **SHOULD** document which mode they operate in. Issuers **SHOULD
 A receipt's `version` field is its self-declaration. Verifiers **MUST** check the version and apply the appropriate validation rules. v0.1 verifiers **MAY** reject `arp/0.0` (no prior versions exist) but **MUST** be prepared to coexist with future minor versions (`arp/0.2`, `arp/0.3`) that add fields without breaking v0.1 receipts.
 
 A major-version increment (`arp/1.0`) is reserved for breaking changes — removed required fields, changed signing scheme, changed canonicalization.
+
+### 12.4 Published extensions
+
+Extensions that use the carrier of §12.1 and are specified alongside this document are listed here. Each is optional. A verifier that does not implement one treats its key as any other unrecognised extension key (§12.1), and conformance to `arp/0.1` does not depend on it.
+
+| Extension key | Purpose | Specification |
+|---|---|---|
+| `stellarminds.ai.hybrid_signatures` | Post-quantum signatures (ML-DSA, FIPS 204) next to the Ed25519 signature, with a verifier policy (`classical` / `auto` / `pq-required`). The wire version stays `arp/0.1`, and a receipt that carries it stays valid for every `arp/0.1` verifier. | [`pq-signatures.md`](./pq-signatures.md) |
 
 ## 13. Worked example
 
@@ -455,6 +465,8 @@ A purchase action by a member agent on behalf of a human principal:
 - forward-compat: unknown extension key (tolerant verifier accepts), unknown category (strict rejects, tolerant accepts as `other`)
 - accessibility: receipts with `alt_summaries` for multiple languages, `requires_review=true`
 - jurisdiction: GDPR-tagged data_shared, multi-jurisdiction data_residency
+
+The optional post-quantum signatures extension (§12.4) has its own vectors in `vectors/arp/0.1-pq-signatures/`. They are not part of the corpus above; `conformance.md` §2.1 describes them.
 
 A conformance harness at `conformance/arp/test_arp_v01.py` executes every vector and asserts the documented expected outcome.
 
@@ -528,6 +540,7 @@ See [`governance.md`](./governance.md) for the change process, the contributor a
 
 - RFC 2119 / RFC 8174 — Key words for use in RFCs.
 - RFC 8785 — JSON Canonicalization Scheme.
+- FIPS 204 — Module-Lattice-Based Digital Signature Standard (ML-DSA); used only by the optional extension in `pq-signatures.md`.
 - RFC 3339 — Date and Time on the Internet: Timestamps.
 - W3C did:key Method — the W3C did:key specification.
 - BCP 47 — Tags for Identifying Languages.

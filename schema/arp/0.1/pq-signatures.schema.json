@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://stellarminds.ai/schemas/sm-arp/0.1/pq-signatures.schema.json",
+  "title": "ARP post-quantum signatures extension (v0.1)",
+  "description": "Value of the 'stellarminds.ai.hybrid_signatures' member of a receipt's 'extensions' object: the hybrid signature container. See pq-signatures.md. This schema describes the extension value only and is deliberately NOT referenced from receipt.schema.json: a verifier that does not implement the extension MUST NOT fail on it (spec.md §12.1), so the receipt schema keeps accepting any value under an extension key. Verifiers that implement the extension reject a container that does not match (pq-signatures.md §5).",
+  "type": "object",
+  "required": ["v", "signatures"],
+  "properties": {
+    "v": {
+      "type": "integer",
+      "const": 1,
+      "description": "Container version. MUST be the integer 1."
+    },
+    "signatures": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/entry" },
+      "description": "One entry per post-quantum key that signed the receipt. Two entries MUST NOT name the same key."
+    }
+  },
+  "$defs": {
+    "entry": {
+      "type": "object",
+      "required": ["alg", "kid", "sig"],
+      "properties": {
+        "alg": {
+          "enum": ["ml-dsa-44", "ml-dsa-65", "ml-dsa-87"],
+          "description": "ML-DSA parameter set (FIPS 204). 'ml-dsa-65' is the default and RECOMMENDED. Any other value is an unknown alg."
+        },
+        "kid": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "description": "'sha256:' followed by the lowercase hex SHA-256 of the raw public key bytes."
+        },
+        "sig": {
+          "type": "string",
+          "pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$",
+          "minLength": 4,
+          "description": "Standard base64 with padding (RFC 4648 §4) of the raw ML-DSA signature: 2,420 bytes for ml-dsa-44, 3,309 for ml-dsa-65, 4,627 for ml-dsa-87."
+        },
+        "pub": {
+          "type": "string",
+          "pattern": "^z[1-9A-HJ-NP-Za-km-z]+$",
+          "description": "OPTIONAL. multibase(base58btc) of varint(multicodec) || raw public key; multicodec 0x1210 / 0x1211 / 0x1212 for ml-dsa-44 / -65 / -87. Omit it when the receipt has to stay small; the verifier then needs a key resolver."
+        }
+      },
+      "description": "Members a verifier does not know are ignored by it and are still covered by both signatures."
+    }
+  }
+}

@@ -1,6 +1,69 @@
 # Changelog — sm-arp
 
-## Unreleased — verifier MUSTs: freshness, reversal issuer, append-only logs
+## 0.5.0 — optional post-quantum signatures; verifier MUSTs: freshness, reversal issuer, append-only logs
+
+### Post-quantum signatures (optional, additive)
+
+A receipt can now carry a post-quantum signature, ML-DSA (FIPS 204), next to its
+Ed25519 signature. Nothing is replaced. The wire version stays `arp/0.1`, identities
+stay Ed25519 `did:key` values, and every receipt that verified before verifies now.
+Without the new arguments, issuing is byte-for-byte unchanged and the 29 existing
+vectors are byte-identical. Specified in `spec/arp/0.1/pq-signatures.md`.
+
+- **The container lives in `extensions`.** A hybrid receipt has
+  `extensions["stellarminds.ai.hybrid_signatures"] = {"v": 1, "signatures": [{"alg",
+  "kid", "sig", "pub"?}]}`. `extensions` is inside the signed body (spec §12.1), so the
+  Ed25519 signature covers the container, and a verifier that has never heard of it
+  accepts the receipt as before. The released 0.4.0 verifier was run against the new
+  vectors and reaches the documented verdict on each.
+- **`issue_receipt(..., pq_signer=, include_pq_pub=True, extensions=)`.** `pq_signer` is
+  an ML-DSA signer (or several) from the new `pq` extra. Signing is nested: ML-DSA
+  signs the profile prefix plus the receipt's normal canonical bytes without any `sig`;
+  the Ed25519 signature is then computed as always, over the finished container.
+  `include_pq_pub=False` leaves the 1,952-byte public key out. `extensions` sets the
+  receipt's §12.1 extensions object. New `pq_signing_input(receipt)`.
+- **`verify_receipt(..., pq_policy="auto", pq_key_resolver=, pq_binding_store=)`**, and
+  the same three arguments on `verify_signature`, `verify_reversal`,
+  `verify_authority_chain` and `verify_direct_grant`. The Ed25519 signature must
+  verify under every policy. Then:
+  - `"classical"` ignores the container;
+  - `"auto"` (default) requires a container that can be checked to verify. A wrong
+    signature, a `kid` that does not match the key, a malformed container or an unknown
+    `alg` rejects. A container that cannot be checked (no `pq` extra, or no key) leaves
+    the receipt accepted on its Ed25519 signature and reported as not checked;
+  - `"pq-required"` requires a verified post-quantum signature. A missing container,
+    key or `pq` extra rejects.
+  The same policy authenticates the receipts a verdict depends on: the original of a
+  reversal and the grant of an authority chain. An unknown policy raises `ValueError`.
+  A post-quantum rejection is reported at the new `pq_signature` stage.
+- **`VerifyResult` reports the two signatures separately.** New fields, all with
+  defaults: `classical_ok`, `pq_present`, `pq_status` (`verified` / `failed` /
+  `not-checked`), `pq_reason`, `pq_detail`, and the property `pq_verified`. "Not
+  checked" is never reported as verified. Positional construction and equality with
+  `VerifyResult(ok, stage, detail)` are unchanged (the new fields do not take part in
+  `==`).
+- **Key binding.** `pq_binding_store` pins the first verified ML-DSA key per
+  `issuer_did` and refuses a different one afterwards. The spec states the limit
+  plainly: once Ed25519 is breakable, a binding is only as good as the record of it
+  made before that point.
+- **New optional extra `pq`** (`pip install 'sm-arp[pq]'`, which brings in
+  `sm-signing[pq]>=0.3.0`). The core dependencies are unchanged. Without the extra the
+  library imports and works: a container is reported as not checked under `auto`,
+  rejected under `pq-required`, and issuing a hybrid receipt raises
+  `PQUnavailableError`. New exports: `PQ_EXTENSION_KEY`, `PQ_POLICIES`, `PQ_PROFILE`,
+  `PQKeyResolver`, `PQUnavailableError`, `pq_available`, `pq_signing_input`.
+- **Verification no longer raises on a receipt that cannot be canonicalized** (a NaN,
+  a non-string member name, nesting too deep to process). It is rejected at the
+  `signature` stage instead.
+- **Conformance.** Ten vectors for the profile in `vectors/arp/0.1-pq-signatures/`,
+  each marked `"profile": "pq-signatures"` and stating both the verdict of a verifier
+  without the profile and the verdict of one with it (`conformance.md` §2.1). The
+  harness gains `pq_policy` / `pq_key_resolver` and the `pq_signature` stage. The
+  `arp/0.1` corpus, its count and its suite digest are unchanged. New schema
+  `schema/arp/0.1/pq-signatures.schema.json` for the extension value; no existing
+  schema changed.
+
+### Verifier MUSTs: freshness, reversal issuer, append-only logs
 
 Public API changes are additive except the log behaviour below. No receipt bytes,
 signature or chain link changes; the 25 existing vectors are byte-identical.

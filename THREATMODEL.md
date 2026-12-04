@@ -35,6 +35,11 @@ and "`P` actually authorized `A` to do `X`."**
   conformance harness's verdict"). Its substrate threats apply unchanged.
 - The integrity and completeness of the **issuer log** that the hash chain is checked
   against, and of the verifier's **replay seen-set**.
+- Only when the optional post-quantum signatures extension is used
+  (`spec/arp/0.1/pq-signatures.md`): **ML-DSA** (FIPS 204), the hybrid-profile
+  implementation installed by the `pq` extra, and, if the verifier pins keys, the
+  integrity of its **binding store**. A verifier that does not use the extension adds
+  nothing to its TCB.
 
 **Trust boundary:** the signature covers the canonical receipt minus `signature` and minus
 the detached `evidence.witness_signatures` (spec §5.1 — witnesses are third-party evidence
@@ -52,6 +57,10 @@ agent is *inside* the trust boundary for everything it asserts about *others*.
 - **Replayer / relay** — re-presents a valid receipt to trigger or claim an action twice.
 - **Repudiating principal** — later denies having authorized an action.
 - **Under-checking consumer** — an RP that verifies the signature and stops there.
+- **Ed25519 forger** — a future adversary able to forge Ed25519 signatures, for example
+  with a cryptographically relevant quantum computer. It can produce receipts, grants
+  and reversals under *any* `did:key`, with any `issued_at`. No such adversary is known
+  today; receipts are meant to be checked for years, which is why it is listed (A11).
 
 ## 4. Threats
 
@@ -67,6 +76,7 @@ agent is *inside* the trust boundary for everything it asserts about *others*.
 | **A8** | **Principal privacy / linkability.** A stable `did:key` principal + portable receipts + per-issuer chains let a third party correlate and deanonymize a *human's* behaviour; receipts also carry residence + action summaries (PII). | data minimization; pseudonymous identity-of-record; selective disclosure | inherent to a portable signed record *about a human*. Consider rotating principal identifiers and redaction on presentation. A redacted excerpt no longer verifies, because the signature covers the whole receipt (§10.3) |
 | **A9** | **Key compromise / rotation of the issuing agent.** Leaked issuer seed → forge receipts as `A`; post-rotation, old-key receipts stay valid in their window. | custody discipline; rotate; RP tracks issuer **key history** | **no in-protocol revocation** — RPs must choose a grandfathering policy; revocation lives at the platform / DAT layer (cf. `sm-conformance` T6) |
 | **A10** | **Canonicalization / substrate divergence.** Two implementations canonicalize differently → a receipt (and its chain hash) verifies-and-means differently. | shared cross-language JCS vectors; strict schema; chain hash over JCS bytes incl. signature | every new language port is new TCB surface (cf. `sm-conformance` T8) |
+| **A11** | **Forged Ed25519 signature.** An adversary that can break Ed25519 signs a receipt as any issuer, including a back-dated one, and can forge the grant or the original another receipt depends on. | the optional **post-quantum signature** (ML-DSA, FIPS 204) carried next to the Ed25519 one (`pq-signatures.md`), checked under the verifier's policy; `pq-required` together with an ML-DSA key the verifier **pinned beforehand**; the same policy applied to grants and originals; logs and chain checkpoints recorded before the break | optional, so **receipts without it are not protected**: their long-term integrity rests on logs and checkpoints recorded while Ed25519 held. The default policy `auto` is a migration policy and does **not** stop this adversary: it can strip the container and re-sign. A binding of an ML-DSA key to an identity is only as good as the record of it made **before** Ed25519 broke. SHA-256 (chain links, `kid`) is outside the extension |
 
 ## 5. Explicit non-goals (v0.1)
 
@@ -99,7 +109,12 @@ Steps 1–4 are the normative `MUST` of §6.3; 5–10 are where most RPs under-r
 
 1. **Schema** (strict; reject unknown top-level members) and `version == "arp/0.1"`.
 2. **Verify signature:** resolve `issuer_did` → public key, recompute JCS canonical `C`,
-   verify Ed25519. Reject on failure.
+   verify Ed25519. Reject on failure. If the receipt carries post-quantum signatures
+   (`pq-signatures.md`), decide your **policy** deliberately: `auto` checks them when it
+   can and tells you when it could not; `pq-required` rejects anything without a
+   verified post-quantum signature. Read `pq_status` — an accepted receipt that is
+   `not-checked` rests on Ed25519 alone. If you need protection against a forged
+   Ed25519 signature (A11), use `pq-required` **and** pin each issuer's ML-DSA key now.
 3. **Freshness window:** when accepting a receipt as a live event, require `issued_at`
    within the accept window (default ±300 s) of your current time. This rejects stale
    *and* forward-dated receipts (A4). Tune per deployment. Do not apply it when

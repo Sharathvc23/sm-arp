@@ -1,0 +1,35 @@
+{
+  "id": "pq-09-container-stripped",
+  "description": "The container was removed from a hybrid receipt after it was signed. The Ed25519 signature covers the container, so every verifier, with or without the profile, MUST reject the receipt at the signature stage.",
+  "spec_ref": "pq-signatures.md §4, §9; spec.md §6.1, §12.1",
+  "profile": "pq-signatures",
+  "expected_outcome": "signature_fail",
+  "expected_pq": {
+    "auto": {
+      "outcome": "signature_fail"
+    },
+    "pq-required": {
+      "outcome": "signature_fail"
+    }
+  },
+  "verifier_mode": "strict",
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE=",
+    "pq_issuer": "YXJwLXZlY3Rvci1wcS1pc3N1ZXItc2VlZC0zMmJ5ISE="
+  },
+  "receipt": {
+    "version": "arp/0.1",
+    "receipt_id": "a9a9a9a9-a9a9-4a9a-8a9a-a9a9a9a9a9a9",
+    "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+    "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+    "issued_at": "2026-12-04T10:40:00Z",
+    "action": {
+      "category": "message_sent",
+      "human_summary": "Approved the invoice from the print shop.",
+      "outcome": "completed",
+      "counterparty_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp"
+    },
+    "signature": "FOV4IxwRco7Bw7/vTf3yTKZSnrHeaJWBRMsREuv2TgwNHSaUYogzextP4cpiAkvRpwN3AvMEC2NtievpKW1eBQ=="
+  }
+}

@@ -3,7 +3,8 @@
 Public entry points:
 
     verify_receipt(receipt: dict, *, mode: str = "strict", prior_receipts=None,
-                   originals=None, now=None, max_skew_seconds=None) -> VerificationResult
+                   originals=None, now=None, max_skew_seconds=None,
+                   pq_policy="auto", pq_key_resolver=None) -> VerificationResult
 
 Loads JSON Schemas with $ref resolution, validates the receipt envelope,
 verifies the Ed25519 signature against canonicalized bytes, and then, each only
@@ -11,6 +12,12 @@ when the caller supplies the context it needs: ``issued_at`` freshness against a
 reference instant (``now``, spec §3.3), a reversal's issuer against the original
 it reverses (``originals``, spec §4.2), and the hash chain (``prior_receipts``,
 spec §6.4; ``compute_chain_link(prior_receipt)`` gives the link).
+
+A receipt that carries post-quantum signatures (the optional profile in
+``spec/arp/0.1/pq-signatures.md``) has them checked after the Ed25519 signature,
+under ``pq_policy``. The plain ``arp/0.1`` corpus carries none, so its run is the
+same under every policy. The profile's own vectors live in
+``vectors/arp/0.1-pq-signatures/`` and are run by ``test_arp_v01_pq.py``.
 
 The harness is intentionally framework-agnostic: nothing in this package
 imports any runtime-specific modules. Any ARP implementation can
@@ -23,8 +30,8 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -53,8 +60,15 @@ class VerificationResult:
     """
 
     ok: bool
-    stage: str  # one of: schema, signature, freshness, reversal, hash_chain, accepted
+    # one of: schema, signature, pq_signature, freshness, reversal, hash_chain, accepted
+    stage: str
     detail: str
+    # The post-quantum signature report (pq-signatures.md §6), separate from the
+    # verdict: `ok=True` with `pq_status="not-checked"` means the receipt rests on
+    # its Ed25519 signature only.
+    pq_present: bool = False
+    pq_status: str = "not-checked"  # verified | failed | not-checked
+    pq_reason: str = "not-evaluated"
 
     @classmethod
     def accepted(cls) -> VerificationResult:
@@ -160,6 +174,93 @@ def verify_signature(receipt: dict[str, Any]) -> VerificationResult:
     except InvalidSignature:
         return VerificationResult(False, "signature", "Ed25519 verification failed")
     return VerificationResult.accepted()
+
+
+# ── post-quantum signatures (optional profile, pq-signatures.md) ───
+
+PQ_EXTENSION_KEY = "stellarminds.ai.hybrid_signatures"
+PQ_POLICIES = ("classical", "auto", "pq-required")
+
+
+def _pq_container(receipt: dict[str, Any]) -> tuple[bool, Any]:
+    """``(present, value)`` of the hybrid container in ``receipt['extensions']``."""
+    extensions = receipt.get("extensions") if isinstance(receipt, dict) else None
+    if not isinstance(extensions, dict) or PQ_EXTENSION_KEY not in extensions:
+        return False, None
+    return True, extensions[PQ_EXTENSION_KEY]
+
+
+def verify_pq_signatures(
+    receipt: dict[str, Any],
+    *,
+    policy: str = "auto",
+    key_resolver: Callable[[str, str], bytes | None] | None = None,
+) -> VerificationResult:
+    """Check the post-quantum container of a receipt whose Ed25519 signature has
+    already verified (pq-signatures.md §5).
+
+    The container layout, the signing input and the policies are those of the
+    hybrid profile, implemented by the ``sm-signing`` package (the ``pq`` extra).
+    This function supplies what is ARP's own: where the container lives and how
+    the receipt is canonicalized (§6.1, with every entry's ``sig`` removed).
+
+    Without the ``pq`` extra a container is not examined: ``auto`` accepts and
+    reports ``not-checked`` / ``backend-unavailable``; ``pq-required`` rejects.
+    """
+    if policy not in PQ_POLICIES:
+        raise ValueError(f"unknown pq_policy {policy!r}; expected one of {PQ_POLICIES}")
+    present, container = _pq_container(receipt)
+
+    def done(ok: bool, status: str, reason: str, detail: str) -> VerificationResult:
+        return VerificationResult(
+            ok,
+            "accepted" if ok else "pq_signature",
+            detail,
+            pq_present=present,
+            pq_status=status,
+            pq_reason=reason,
+        )
+
+    required = policy == "pq-required"
+    if policy == "classical":
+        return done(True, "not-checked", "policy-classical", "container ignored by policy")
+    if not present:
+        return done(not required, "not-checked", "no-container", "no post-quantum container")
+    try:
+        from sm_signing import verify_hybrid
+    except ImportError:
+        return done(
+            not required,
+            "not-checked",
+            "backend-unavailable",
+            "post-quantum container not checked: the 'pq' extra is not installed",
+        )
+    if container is None:
+        return done(False, "failed", "malformed-container", "container must be a JSON object")
+
+    def canonical_without_sigs(stripped: dict[str, Any]) -> bytes:
+        body = dict(receipt)
+        body["extensions"] = {**receipt["extensions"], PQ_EXTENSION_KEY: stripped}
+        return _canonical_bytes_for_signing(body)
+
+    try:
+        result = verify_hybrid(
+            container,
+            canonical_without_sigs,
+            classical_ok=True,
+            policy=policy,
+            resolver=key_resolver,
+        )
+    except RecursionError:
+        return done(False, "failed", "malformed-container", "container nested too deeply")
+    return done(
+        bool(result.accepted), str(result.pq_status), str(result.reason), str(result.detail)
+    )
+
+
+def _with_pq(result: VerificationResult, pq: VerificationResult) -> VerificationResult:
+    """``result`` carrying the post-quantum report of ``pq``."""
+    return replace(result, pq_present=pq.pq_present, pq_status=pq.pq_status, pq_reason=pq.pq_reason)
 
 
 def validate_schema(receipt: dict[str, Any]) -> VerificationResult:
@@ -269,19 +370,28 @@ def verify_receipt(
     originals: Mapping[str, dict[str, Any]] | None = None,
     now: datetime | None = None,
     max_skew_seconds: int | None = None,
+    pq_policy: str = "auto",
+    pq_key_resolver: Callable[[str, str], bytes | None] | None = None,
 ) -> VerificationResult:
     """Top-level verification pipeline.
 
     Order:
       1. Schema validation
-      2. Signature verification
-      3. Freshness (only when ``now`` is supplied): ``issued_at`` within
+      2. Signature verification (Ed25519)
+      3. Post-quantum signatures (pq-signatures.md), under ``pq_policy``:
+         ``"auto"`` (default) checks a container when it can and otherwise
+         accepts on the Ed25519 signature; ``"pq-required"`` requires a verified
+         post-quantum signature; ``"classical"`` ignores the container. A receipt
+         without a container passes this step under every policy except
+         ``"pq-required"``. ``pq_key_resolver(alg, kid)`` supplies public keys
+         for entries without ``pub``. See :func:`verify_pq_signatures`.
+      4. Freshness (only when ``now`` is supplied): ``issued_at`` within
          ``max_skew_seconds`` (default 300) of ``now``. Vectors that carry a
          ``verifier_now`` are run with it. Without ``now`` the receipt is being
          verified after the fact and no window applies (spec §3.3).
-      4. Reversal issuer (only when ``originals`` is supplied, keyed by
+      5. Reversal issuer (only when ``originals`` is supplied, keyed by
          ``receipt_id``): see :func:`verify_reversal`.
-      5. Hash chain verification (if previous_receipt_hash present AND
+      6. Hash chain verification (if previous_receipt_hash present AND
          a matching prior receipt is supplied via ``prior_receipts`` keyed
          by hash)
 
@@ -294,11 +404,13 @@ def verify_receipt(
 
     ``mode`` must be ``"strict"`` or ``"tolerant"``; anything else raises
     ``ValueError`` instead of silently behaving as tolerant. A naive ``now``, a
-    negative or non-int ``max_skew_seconds``, or ``max_skew_seconds`` without
-    ``now`` also raise.
+    negative or non-int ``max_skew_seconds``, ``max_skew_seconds`` without
+    ``now``, or an unknown ``pq_policy`` also raise.
     """
     if mode not in VERIFIER_MODES:
         raise ValueError(f"unknown verifier mode {mode!r}; expected one of {VERIFIER_MODES}")
+    if pq_policy not in PQ_POLICIES:
+        raise ValueError(f"unknown pq_policy {pq_policy!r}; expected one of {PQ_POLICIES}")
     window = DEFAULT_MAX_SKEW_SECONDS if max_skew_seconds is None else max_skew_seconds
     if now is None:
         if max_skew_seconds is not None:
@@ -311,42 +423,55 @@ def verify_receipt(
 
     sig_res = verify_signature(receipt)
     if not sig_res.ok:
-        return sig_res
+        return replace(sig_res, pq_present=_pq_container(receipt)[0])
+
+    pq_res = verify_pq_signatures(receipt, policy=pq_policy, key_resolver=pq_key_resolver)
+    if not pq_res.ok:
+        return pq_res
 
     if now is not None:
         fresh_res = verify_freshness(receipt, now=now, max_skew_seconds=window)
         if not fresh_res.ok:
-            return fresh_res
+            return _with_pq(fresh_res, pq_res)
 
     if originals is not None:
         reversal_res = verify_reversal(receipt, originals)
         if not reversal_res.ok:
-            return reversal_res
+            return _with_pq(reversal_res, pq_res)
 
     prev_hash = receipt.get("previous_receipt_hash")
     if prev_hash:
         if prior_receipts is None or prev_hash not in prior_receipts:
             if mode == "strict":
-                return VerificationResult(
-                    False,
-                    "hash_chain",
-                    f"previous_receipt_hash {prev_hash} not satisfied by any provided prior",
+                return _with_pq(
+                    VerificationResult(
+                        False,
+                        "hash_chain",
+                        f"previous_receipt_hash {prev_hash} not satisfied by any provided prior",
+                    ),
+                    pq_res,
                 )
-            return VerificationResult(
-                True,
-                "accepted",
-                "chain claim recorded; prior not provided (tolerant mode)",
+            return _with_pq(
+                VerificationResult(
+                    True,
+                    "accepted",
+                    "chain claim recorded; prior not provided (tolerant mode)",
+                ),
+                pq_res,
             )
         prior = prior_receipts[prev_hash]
         recomputed = compute_chain_link(prior)
         if recomputed != prev_hash:
-            return VerificationResult(
-                False,
-                "hash_chain",
-                f"declared {prev_hash} does not match recomputed {recomputed}",
+            return _with_pq(
+                VerificationResult(
+                    False,
+                    "hash_chain",
+                    f"declared {prev_hash} does not match recomputed {recomputed}",
+                ),
+                pq_res,
             )
 
-    return VerificationResult.accepted()
+    return _with_pq(VerificationResult.accepted(), pq_res)
 
 
 def compute_chain_link(prior_receipt: dict[str, Any]) -> str:
@@ -367,11 +492,14 @@ def compute_chain_link(prior_receipt: dict[str, Any]) -> str:
 
 __all__ = [
     "DEFAULT_MAX_SKEW_SECONDS",
+    "PQ_EXTENSION_KEY",
+    "PQ_POLICIES",
     "VERIFIER_MODES",
     "VerificationResult",
     "compute_chain_link",
     "validate_schema",
     "verify_freshness",
+    "verify_pq_signatures",
     "verify_receipt",
     "verify_reversal",
     "verify_signature",
