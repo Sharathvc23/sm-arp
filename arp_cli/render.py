@@ -135,12 +135,22 @@ def _verify_status(
 
     Returns ``(label, color, detail)`` where ``label`` is one of:
       - "VERIFIED"          — schema + Ed25519 (and any chain link) all pass
+      - "VERIFIED (Ed25519 only)" — as VERIFIED, but the receipt carries a
+                              post-quantum signature that was not checked
       - "FORGED"            — Ed25519 signature does not cover the body shown
       - "MALFORMED"         — schema validation fails; receipt is structurally invalid
       - "CHAIN UNVERIFIED"  — declares previous_receipt_hash but no prior is on hand
       - "UNVERIFIED"        — anything else (defensive fall-through)
     """
     result = verify_receipt(receipt, mode="strict", prior_receipts=priors)
+    if result.ok and result.pq_present and result.pq_status != "verified":
+        # Accurate about Ed25519 and silent about the rest would read as "all
+        # checked" (pq-signatures.md §5.4).
+        return (
+            "VERIFIED (Ed25519 only)",
+            _YELLOW,
+            f"post-quantum signature present, NOT checked: {result.pq_reason}",
+        )
     if result.ok:
         return ("VERIFIED", _GREEN, "schema + Ed25519 signature OK")
     if result.stage == "signature":
