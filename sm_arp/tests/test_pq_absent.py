@@ -138,17 +138,35 @@ def test_the_harness_reports_the_same_without_the_extra(no_pq: None) -> None:
     required = conf_verify(hybrid, pq_policy="pq-required")
     assert (required.ok, required.stage) == (False, "pq_signature")
     assert conf_verify(hybrid, pq_policy="classical").ok
-    # The harness cannot honour a binding store without the extra, so it rejects
-    # instead of accepting a receipt that a pin might forbid.
-    store = cast(Any, type("Store", (), {"get": lambda self, s: None, "pin": None})())
+
+    # Like the library (spec §5.3): a store with no pin for the issuer changes
+    # nothing; a pinned issuer is rejected, because the pin cannot be honoured.
+    def store_pinning(*subjects: str) -> Any:
+        return type(
+            "Store",
+            (),
+            {
+                "get": lambda self, s: object() if s in subjects else None,
+                "pin": lambda *a, **k: None,
+            },
+        )()
+
     for receipt in (hybrid, load_vector(PQ_VECTOR_PATHS[7])["receipt"]):
-        refused = conf_verify(receipt, pq_binding_store=store)
-        assert (refused.ok, refused.stage, refused.pq_status) == (
+        unpinned = conf_verify(receipt, pq_binding_store=store_pinning())
+        assert unpinned.ok and unpinned.pq_status == "not-checked"
+        assert unpinned.pq_pin_required is False
+        pinned_store = store_pinning(receipt["issuer_did"])
+        refused = conf_verify(receipt, pq_binding_store=pinned_store)
+        assert (refused.ok, refused.stage, refused.pq_status, refused.pq_pin_required) == (
             False,
             "pq_signature",
             "not-checked",
+            True,
         )
-        assert conf_verify(receipt, pq_policy="classical", pq_binding_store=store).ok
+        assert conf_verify(receipt, pq_policy="classical", pq_binding_store=pinned_store).ok
+        # An issuer_did in another spelling is not looked up as a second name.
+        aliased = dict(receipt, issuer_did=receipt["issuer_did"] + " ")
+        assert conf_verify(aliased, pq_binding_store=store_pinning()).ok is False
 
 
 # ── defaults that hold with or without the extra ────────────────────────────

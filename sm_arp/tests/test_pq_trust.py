@@ -44,7 +44,7 @@ from __future__ import annotations
 
 import copy
 import sys
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Iterator, Sequence
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, cast
 
@@ -54,6 +54,7 @@ from sm_arp import (
     PQ_EXTENSION_KEY,
     PQ_KEY_SOURCES,
     Identity,
+    PQKeyResolver,
     VerifyResult,
     build_action,
     issue_receipt,
@@ -173,11 +174,18 @@ def test_attacker_supplied_pub_with_a_resolver(
     issuer: Identity, pq: Signer, attacker: Signer
 ) -> None:
     """A verifier that knows the issuer's genuine key. The forger's ``kid`` is not
-    in its resolver, so the forger's key stays untrusted."""
-    trusted = resolver_for(pq)
+    that key, so the receipt fails, under ``auto`` as well; with a resolver that
+    is a bare lookup the forger's key merely stays untrusted."""
+    trusted = resolver_for((issuer, pq))
     forged = _issue(issuer, attacker)
+    for policy in NON_CLASSICAL_POLICIES:
+        res = verify_receipt(forged, pq_policy=policy, pq_key_resolver=trusted)
+        _rejected(res, "kid-mismatch")
+        assert res.pq_key_source == "resolver"
     _rejected(
-        verify_receipt(forged, pq_policy="pq-required", pq_key_resolver=trusted),
+        verify_receipt(
+            forged, pq_policy="pq-required", pq_key_resolver=resolver_for((issuer, pq), exact=True)
+        ),
         "key-untrusted",
         "not-checked",
     )
@@ -209,15 +217,26 @@ def test_a_second_entry_under_the_attackers_key_does_not_help(
 ) -> None:
     """Several entries: one under a key the forger made is not "at least one
     verified entry", and one under a trusted key is."""
+    lookup = resolver_for((issuer, pq), exact=True)
     both = _issue(issuer, [attacker, pq])
-    res = verify_receipt(both, pq_policy="pq-required", pq_key_resolver=resolver_for(pq))
+    res = verify_receipt(both, pq_policy="pq-required", pq_key_resolver=lookup)
     assert res.ok and res.pq_key_source == "resolver"
     only_theirs = _issue(issuer, [attacker, pq_signer("ml-dsa-87")])
     _rejected(
-        verify_receipt(only_theirs, pq_policy="pq-required", pq_key_resolver=resolver_for(pq)),
+        verify_receipt(only_theirs, pq_policy="pq-required", pq_key_resolver=lookup),
         "key-untrusted",
         "not-checked",
     )
+    # The reference resolver answers for the issuer whatever `kid` is asked: an
+    # entry under a key it does not hold for this issuer fails the receipt.
+    for receipt in (both, only_theirs):
+        for policy in NON_CLASSICAL_POLICIES:
+            _rejected(
+                verify_receipt(
+                    receipt, pq_policy=policy, pq_key_resolver=resolver_for((issuer, pq))
+                ),
+                "kid-mismatch",
+            )
 
 
 def test_trusting_inline_keys_is_an_explicit_opt_in(issuer: Identity, attacker: Signer) -> None:
@@ -253,16 +272,16 @@ def test_trusting_inline_keys_is_an_explicit_opt_in(issuer: Identity, attacker: 
 def test_the_resolver_is_consulted_even_when_pub_is_present(issuer: Identity, pq: Signer) -> None:
     r = _issue(issuer, pq)
     assert "pub" in entry(r)
-    asked: list[tuple[str, str]] = []
+    asked: list[tuple[str, str, str]] = []
 
-    def resolve(alg: str, kid: str) -> bytes | None:
-        asked.append((str(alg), kid))
+    def resolve(issuer_did: str, alg: str, kid: str) -> bytes | None:
+        asked.append((issuer_did, alg, kid))
         return bytes(pq.public_key_bytes())
 
     for policy in NON_CLASSICAL_POLICIES:
         res = verify_receipt(r, pq_policy=policy, pq_key_resolver=resolve)
         assert res.ok and res.pq_key_source == "resolver"
-    assert asked == [("ml-dsa-65", kid_of(pq))] * 2
+    assert asked == [(issuer.did, "ml-dsa-65", kid_of(pq))] * 2
     # Not under `classical`: the container is ignored, and so is the resolver.
     assert verify_receipt(r, pq_policy="classical", pq_key_resolver=resolve).ok
     assert len(asked) == 2
@@ -279,7 +298,9 @@ def test_a_resolver_that_disagrees_with_pub_rejects(
 
     conflicted = forge(_issue(issuer, pq), issuer, swap_pub)
     for policy in NON_CLASSICAL_POLICIES:
-        res = verify_receipt(conflicted, pq_policy=policy, pq_key_resolver=resolver_for(pq))
+        res = verify_receipt(
+            conflicted, pq_policy=policy, pq_key_resolver=resolver_for((issuer, pq))
+        )
         _rejected(res, "key-conflict")
         assert res.pq_key_source == "resolver"
         # Without the resolver the same receipt fails on its own inconsistency.
@@ -289,22 +310,24 @@ def test_a_resolver_that_disagrees_with_pub_rejects(
     r = _issue(issuer, pq)
     for policy in NON_CLASSICAL_POLICIES:
         res = verify_receipt(
-            r, pq_policy=policy, pq_key_resolver=lambda alg, kid: attacker.public_key_bytes()
+            r,
+            pq_policy=policy,
+            pq_key_resolver=lambda issuer_did, alg, kid: attacker.public_key_bytes(),
         )
         _rejected(res, "kid-mismatch")
 
 
-def _raises(alg: str, kid: str) -> bytes | None:
+def _raises(issuer_did: str, alg: str, kid: str) -> bytes | None:
     raise ConnectionError("key directory unreachable")
 
 
-def _returns_text(alg: str, kid: str) -> Any:
+def _returns_text(issuer_did: str, alg: str, kid: str) -> Any:
     return "zNotBytes"
 
 
 @pytest.mark.parametrize("resolver", [_raises, _returns_text], ids=["raises", "returns-text"])
 def test_a_resolver_that_fails_rejects_and_does_not_raise(
-    issuer: Identity, pq: Signer, resolver: Callable[[str, str], bytes | None]
+    issuer: Identity, pq: Signer, resolver: PQKeyResolver
 ) -> None:
     """A lookup that failed is not a lookup that found nothing: the receipt is
     rejected under ``auto`` too, with or without ``pub``, and verification
@@ -358,11 +381,12 @@ def test_no_function_pins_unless_asked(pq: Signer) -> None:
     reversal = _issue(agent, pq, action=reversal_action)
     grants, originals = {grant["receipt_id"]: grant}, {original["receipt_id"]: original}
     at = datetime(2026, 12, 3, tzinfo=UTC)
-    trusted = resolver_for(pq, principal_pq)
+    trusted = resolver_for((agent, pq), (principal, principal_pq))
 
     spy, store = _spy()
     for policy in ("classical", "auto", "pq-required"):
-        for inline in (False, True):
+        # `classical` refuses the switch: it could do nothing there.
+        for inline in (False,) if policy == "classical" else (False, True):
             kw: dict[str, Any] = {
                 "pq_policy": policy,
                 "pq_key_resolver": trusted,
@@ -396,7 +420,9 @@ def test_no_function_pins_unless_asked(pq: Signer) -> None:
     spy, store = _spy()
     weak, strong = pq_signer("ml-dsa-44"), pq_signer("ml-dsa-87")
     multi = _issue(agent, [weak, strong])
-    assert verify_receipt(multi, pq_binding_store=store, pq_pin_new=True).ok
+    assert verify_receipt(
+        multi, pq_binding_store=store, pq_pin_new=True, pq_trust_inline_pub=True
+    ).ok
     assert spy.pins == [(agent.did, kid_of(strong))]
 
 
@@ -410,7 +436,7 @@ def test_pinning_under_pq_required_needs_a_trusted_key(issuer: Identity, attacke
         "not-checked",
     )
     assert spy.pins == []
-    # Trust on first use is available, as two explicit switches or under `auto`.
+    # Trust on first use is available, as two explicit switches.
     assert verify_receipt(
         forged,
         pq_policy="pq-required",
@@ -477,12 +503,12 @@ def test_pinned_issuer_with_an_uncheckable_or_foreign_container(
         _rejected(res, "key-unavailable", "not-checked")
         assert res.pq_pin_required is True
     # The resolver can supply it; the key is then the pinned one.
-    res = verify_receipt(small, pq_binding_store=store, pq_key_resolver=resolver_for(pq))
+    res = verify_receipt(small, pq_binding_store=store, pq_key_resolver=resolver_for((issuer, pq)))
     assert res.ok and res.pq_status == "verified"
     # Any other key is refused, whoever vouches for it.
     foreign = _issue(issuer, attacker)
     for policy in NON_CLASSICAL_POLICIES:
-        for resolver in (None, resolver_for(attacker)):
+        for resolver in (None, resolver_for((issuer, attacker))):
             res = verify_receipt(
                 foreign, pq_policy=policy, pq_binding_store=store, pq_key_resolver=resolver
             )
@@ -506,27 +532,27 @@ def test_pinned_issuer_with_an_uncheckable_or_foreign_container(
 
 def test_another_spelling_of_the_issuer_is_not_another_issuer(issuer: Identity, pq: Signer) -> None:
     """An ``issuer_did`` with trailing white space decodes to the same Ed25519
-    key, so the Ed25519 signature verifies. It must not be looked up as a
-    different, unpinned subject."""
+    key. One key has one name: such a spelling is not resolved at all, so the
+    receipt is rejected at the ``signature`` stage, with or without a binding
+    store, and is never looked up as a different, unpinned subject."""
     from sm_signing import InMemoryBindingStore
 
     store = InMemoryBindingStore()
     pin(store, issuer, pq)
-    for alias in (issuer.did + " ", issuer.did + "\n"):
+    for alias in (issuer.did + " ", issuer.did + "\n", issuer.did + "\t  "):
         aliased = _issue(issuer, None)
         aliased["issuer_did"] = alias
         resign(aliased, issuer)
-        assert verify_signature(aliased).ok, "the premise: this spelling verifies"
-        for policy in NON_CLASSICAL_POLICIES:
-            res = verify_signature(aliased, pq_policy=policy, pq_binding_store=store)
-            _rejected(res, "invalid-subject")
+        for policy in ("classical", *NON_CLASSICAL_POLICIES):
+            for with_store in (None, store):
+                res = verify_signature(aliased, pq_policy=policy, pq_binding_store=with_store)
+                assert (res.ok, res.stage, res.classical_ok) == (False, "signature", False)
+                assert "canonical" in res.detail
         assert store.get(alias) is None
         # Asking to pin does not enrol the alias either.
         spy, spying = _spy()
-        _rejected(
-            verify_signature(aliased, pq_binding_store=spying, pq_pin_new=True), "invalid-subject"
-        )
-        assert spy.pins == []
+        assert not verify_signature(aliased, pq_binding_store=spying, pq_pin_new=True).ok
+        assert spy.pins == [] and spy.gets == []
 
 
 # ── 6. limits, and no exceptions ────────────────────────────────────────────
@@ -570,7 +596,7 @@ def test_oversized_and_overfull_containers_are_malformed(issuer: Identity, pq: S
             cursor = cursor["x"]
         entry(r)["note"] = nested
 
-    def spy_resolver(alg: str, kid: str) -> bytes | None:
+    def spy_resolver(issuer_did: str, alg: str, kid: str) -> bytes | None:
         decoded.append(1)
         return None
 
@@ -600,7 +626,7 @@ def test_the_result_names_the_key_source_or_none(issuer: Identity, pq: Signer) -
     r = _issue(issuer, pq)
     sources = {
         "inline": verify_receipt(r),
-        "resolver": verify_receipt(r, pq_key_resolver=resolver_for(pq)),
+        "resolver": verify_receipt(r, pq_key_resolver=resolver_for((issuer, pq))),
         "pinned": verify_receipt(r, pq_binding_store=store),
     }
     for source, res in sources.items():
@@ -621,7 +647,7 @@ def test_the_result_names_the_key_source_or_none(issuer: Identity, pq: Signer) -
     )
     # A later stage keeps the report.
     stale = verify_receipt(
-        r, now=datetime(2031, 1, 1, tzinfo=UTC), pq_key_resolver=resolver_for(pq)
+        r, now=datetime(2031, 1, 1, tzinfo=UTC), pq_key_resolver=resolver_for((issuer, pq))
     )
     assert (stale.stage, stale.pq_status, stale.pq_key_source) == (
         "freshness",
@@ -682,8 +708,8 @@ def test_a_pin_still_binds_when_the_implementation_is_missing(no_pq: None) -> No
     aliased = _issue(issuer, None)
     aliased["issuer_did"] = issuer.did + " "
     resign(aliased, issuer)
-    assert verify_signature(aliased).ok
-    _rejected(verify_signature(aliased, pq_binding_store=cast(Any, store)), "invalid-subject")
+    for kw in ({}, {"pq_binding_store": cast(Any, store)}):
+        assert verify_signature(aliased, **kw).stage == "signature"
     # Asking to pin pins nothing here.
     assert verify_receipt(other, pq_binding_store=cast(Any, store), pq_pin_new=True).ok
     assert store.writes == 0

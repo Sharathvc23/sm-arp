@@ -55,6 +55,7 @@ from sm_arp import (
     PQ_POLICIES,
     PQ_PROFILE,
     Identity,
+    PQKeyResolver,
     VerifyResult,
     build_action,
     canonical_bytes,
@@ -286,7 +287,9 @@ def test_wrong_key_for_kid_from_the_resolver(issuer: Identity, pq: Signer) -> No
     other = pq_signer()
     for policy in NON_CLASSICAL_POLICIES:
         res = verify_receipt(
-            r, pq_policy=policy, pq_key_resolver=lambda alg, kid: other.public_key_bytes()
+            r,
+            pq_policy=policy,
+            pq_key_resolver=lambda issuer_did, alg, kid: other.public_key_bytes(),
         )
         _rejected_at_pq(res, "kid-mismatch")
 
@@ -306,9 +309,20 @@ def test_substituted_key_is_caught_by_a_trusted_key_or_a_pin(
     seen = verify_receipt(forged, pq_policy="auto")
     assert seen.ok and (seen.pq_status, seen.pq_key_source) == ("verified", "inline")
     _rejected_at_pq(verify_receipt(forged, pq_policy="pq-required"), "key-untrusted", "not-checked")
-    # A verifier that knows the issuer's key: the forger's `kid` is not in its resolver.
+    # A verifier that knows the issuer's key. The forger's `kid` is not that key:
+    # the receipt fails, and under `auto` too, where it passed a moment ago.
+    for policy in NON_CLASSICAL_POLICIES:
+        res = verify_receipt(forged, pq_policy=policy, pq_key_resolver=resolver_for((issuer, pq)))
+        _rejected_at_pq(res, "kid-mismatch")
+        assert res.pq_key_source == "resolver"
+    # A resolver that is a bare lookup has nothing to say about that `kid`: the
+    # forger's key stays untrusted, which rejects under `pq-required` only.
     _rejected_at_pq(
-        verify_receipt(forged, pq_policy="pq-required", pq_key_resolver=resolver_for(pq)),
+        verify_receipt(
+            forged,
+            pq_policy="pq-required",
+            pq_key_resolver=resolver_for((issuer, pq), exact=True),
+        ),
         "key-untrusted",
         "not-checked",
     )
@@ -446,7 +460,7 @@ def test_reissued_under_another_ed25519_identity(pq: Signer, hybrid: dict[str, A
 def test_one_bad_entry_among_good_ones_rejects(issuer: Identity) -> None:
     signers = [pq_signer("ml-dsa-44"), pq_signer("ml-dsa-65")]
     r = issue_receipt(issuer, principal_did=issuer.did, action=_action(), pq_signer=signers)
-    trusted = resolver_for(*signers)
+    trusted = resolver_for(*((issuer, s) for s in signers))
     assert verify_receipt(r, pq_policy="pq-required", pq_key_resolver=trusted).ok
 
     def break_second(x: dict[str, Any]) -> None:
@@ -541,7 +555,7 @@ def test_unknown_members_in_the_container_are_signed_and_ignored(
         box, pq, canonical_bytes(r, include_signature=False)
     )
     resign(r, issuer)
-    res = verify_receipt(r, pq_policy="pq-required", pq_key_resolver=resolver_for(pq))
+    res = verify_receipt(r, pq_policy="pq-required", pq_key_resolver=resolver_for((issuer, pq)))
     assert res.ok and res.pq_status == "verified"
     forged = forge(r, issuer, lambda x: entry(x).__setitem__("label", "secondary"))
     _rejected_at_pq(verify_receipt(forged), "bad-signature")
@@ -553,10 +567,13 @@ def test_unknown_members_in_the_container_are_signed_and_ignored(
 def test_unverifiable_without_a_key(issuer: Identity, pq: Signer) -> None:
     r = _issue(issuer, pq, include_pq_pub=False)
     assert "pub" not in entry(r)
-    resolvers: list[Callable[[str, str], bytes | None] | None] = [
+    resolvers: list[PQKeyResolver | None] = [
         None,
-        lambda alg, kid: None,
-        resolver_for(pq_signer()),  # knows a key, not this one
+        lambda issuer_did, alg, kid: None,
+        # Knows this very key, for another issuer: that is not a key for this one.
+        resolver_for((Identity.generate(), pq)),
+        # A bare lookup that knows another key of this issuer.
+        resolver_for((issuer, pq_signer()), exact=True),
     ]
     for resolver in resolvers:
         res = verify_receipt(r, pq_policy="auto", pq_key_resolver=resolver)
@@ -611,7 +628,7 @@ def test_hybrid_round_trip_under_every_policy(
 ) -> None:
     assert pq_available() is True
     # (resolver, policy) -> (pq_status, pq_reason, pq_verified, pq_key_source)
-    trusted = resolver_for(pq)
+    trusted = resolver_for((hybrid["issuer_did"], pq))
     expected: dict[tuple[bool, str], tuple[str, str, bool | None, str | None]] = {
         (False, "classical"): ("not-checked", "policy-classical", None, None),
         (False, "auto"): ("verified", "verified", True, "inline"),
@@ -672,17 +689,19 @@ def test_signing_order_is_nested(issuer: Identity, pq: Signer, hybrid: dict[str,
 def test_without_pub_and_a_resolver(issuer: Identity, pq: Signer) -> None:
     r = _issue(issuer, pq, include_pq_pub=False)
     assert list(entry(r)) == ["alg", "kid", "sig"]
-    seen: list[tuple[str, str]] = []
+    seen: list[tuple[str, str, str]] = []
 
-    def resolve(alg: str, kid: str) -> bytes | None:
-        seen.append((str(alg), kid))
+    def resolve(issuer_did: str, alg: str, kid: str) -> bytes | None:
+        # Plain strings, and the issuer of the receipt being checked.
+        assert type(alg) is str and type(issuer_did) is str
+        seen.append((issuer_did, alg, kid))
         return bytes(pq.public_key_bytes())
 
     for policy in NON_CLASSICAL_POLICIES:
         res = verify_receipt(r, pq_policy=policy, pq_key_resolver=resolve)
         assert res.ok and (res.pq_status, res.pq_key_source) == ("verified", "resolver")
-    assert seen == [("ml-dsa-65", kid_of(pq))] * 2
-    assert verify_receipt(r, pq_policy="pq-required", pq_key_resolver=resolver_for(pq)).ok
+    assert seen == [(issuer.did, "ml-dsa-65", kid_of(pq))] * 2
+    assert verify_receipt(r, pq_policy="pq-required", pq_key_resolver=resolver_for((issuer, pq))).ok
     # The small form is meaningfully smaller: no 1,952-byte key.
     with_pub = _issue(issuer, pq)
     assert len(json.dumps(with_pub)) - len(json.dumps(r)) > 2600
@@ -693,7 +712,7 @@ def test_other_extensions_ride_along(issuer: Identity, pq: Signer) -> None:
     r = _issue(issuer, pq, extensions=mine)
     assert mine == {"acme.example.workflow-id": "WF-1"}  # the caller's dict is not touched
     assert r["extensions"]["acme.example.workflow-id"] == "WF-1"
-    assert verify_receipt(r, pq_policy="pq-required", pq_key_resolver=resolver_for(pq)).ok
+    assert verify_receipt(r, pq_policy="pq-required", pq_key_resolver=resolver_for((issuer, pq))).ok
     # Both signatures cover the other extension.
     forged = forge(
         r, issuer, lambda x: x["extensions"].__setitem__("acme.example.workflow-id", "WF-2")
@@ -709,7 +728,7 @@ def test_every_ml_dsa_parameter_set(issuer: Identity, alg: str) -> None:
     signer = pq_signer(alg)
     r = _issue(issuer, signer)
     assert entry(r)["alg"] == alg
-    res = verify_receipt(r, pq_policy="pq-required", pq_key_resolver=resolver_for(signer))
+    res = verify_receipt(r, pq_policy="pq-required", pq_key_resolver=resolver_for((issuer, signer)))
     assert res.ok and res.pq_status == "verified"
     assert verify_receipt(r).pq_status == "verified"
 
@@ -721,6 +740,19 @@ def test_several_post_quantum_signers(issuer: Identity) -> None:
     assert verify_receipt(r).ok
     # `pq-required` needs one entry under a trusted key, and none that fails.
     for known in (signers, signers[:1], signers[1:]):
-        res = verify_receipt(r, pq_policy="pq-required", pq_key_resolver=resolver_for(*known))
+        pairs = [(issuer, s) for s in known]
+        res = verify_receipt(
+            r, pq_policy="pq-required", pq_key_resolver=resolver_for(*pairs, exact=True)
+        )
         assert res.ok and (res.pq_status, res.pq_key_source) == ("verified", "resolver")
+    # The reference resolver holds the issuer's keys and answers with one of them
+    # for any `kid`: an entry under a key it does not hold for this issuer fails,
+    # so every key the issuer signs with has to be registered.
+    everything = resolver_for(*((issuer, s) for s in signers))
+    assert verify_receipt(r, pq_policy="pq-required", pq_key_resolver=everything).ok
+    for policy in NON_CLASSICAL_POLICIES:
+        _rejected_at_pq(
+            verify_receipt(r, pq_policy=policy, pq_key_resolver=resolver_for((issuer, signers[0]))),
+            "kid-mismatch",
+        )
     _rejected_at_pq(verify_receipt(r, pq_policy="pq-required"), "key-untrusted", "not-checked")

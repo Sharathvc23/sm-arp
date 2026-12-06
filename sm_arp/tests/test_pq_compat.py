@@ -190,7 +190,11 @@ def test_hash_chain_over_hybrid_receipts(issuer: Identity, pq: Signer) -> None:
         assert res.ok, res
         assert old.verify_receipt_0_4_0(r, prior=prior, check_chain=True).ok
     assert verify_receipt(
-        r2, prior=r1, check_chain=True, pq_policy="pq-required", pq_key_resolver=resolver_for(pq)
+        r2,
+        prior=r1,
+        check_chain=True,
+        pq_policy="pq-required",
+        pq_key_resolver=resolver_for((issuer, pq)),
     ).ok
     # §6.4 unchanged: the link is the SHA-256 of the JCS bytes including `signature`,
     # so it covers the container, and the post-quantum signatures with it.
@@ -250,7 +254,7 @@ def test_witnesses_detach_from_both_signatures(issuer: Identity, pq: Signer) -> 
     assert chain_link(witnessed) == link
     assert canonical_bytes(witnessed, include_signature=False) == ed_input
     assert pq_signing_input(witnessed) == pq_input
-    trusted = resolver_for(pq)
+    trusted = resolver_for((issuer, pq))
     res = verify_receipt(witnessed, pq_policy="pq-required", pq_key_resolver=trusted)
     assert res.ok and res.pq_status == "verified"
     assert is_corroborated(witnessed) is True
@@ -287,7 +291,7 @@ def test_reversal_original_is_authenticated_under_the_same_policy(
     original = _issue(issuer, pq)
     reversal = _reversal_of(issuer, pq, original)
     held = {original["receipt_id"]: original}
-    trusted = resolver_for(pq)
+    trusted = resolver_for((issuer, pq))
     for policy in ("classical", "auto", "pq-required"):
         assert verify_receipt(
             reversal, originals=held, pq_policy=policy, pq_key_resolver=trusted
@@ -310,24 +314,39 @@ def test_reversal_original_is_authenticated_under_the_same_policy(
     )
     assert (res.ok, res.stage) == (False, "reversal")
     # Neither does an original whose key only the original itself vouches for:
-    # a forger of the Ed25519 key can make one with a key of its own.
+    # a forger of the Ed25519 key can make one with a key of its own. A verifier
+    # whose resolver is a bare lookup has no key for that `kid`.
+    lookup = resolver_for((issuer, pq), exact=True)
     self_vouched = _issue(issuer, pq_signer())
     reversal_of_it = _reversal_of(issuer, pq, self_vouched)
     held = {self_vouched["receipt_id"]: self_vouched}
-    assert verify_receipt(reversal_of_it, originals=held, pq_key_resolver=trusted).ok  # auto
+    assert verify_receipt(reversal_of_it, originals=held, pq_key_resolver=lookup).ok  # auto
     res = verify_receipt(
-        reversal_of_it, originals=held, pq_policy="pq-required", pq_key_resolver=trusted
+        reversal_of_it, originals=held, pq_policy="pq-required", pq_key_resolver=lookup
     )
     assert (res.ok, res.stage) == (False, "reversal")
     assert "pub" in res.detail and res.pq_status == "verified"
+    assert [(d.role, d.pq_status, d.pq_reason) for d in res.pq_dependencies] == [
+        ("original", "not-checked", "key-untrusted")
+    ]
     # `pq_trust_inline_pub` reaches the original too.
     assert verify_receipt(
         reversal_of_it,
         originals=held,
         pq_policy="pq-required",
-        pq_key_resolver=trusted,
+        pq_key_resolver=lookup,
         pq_trust_inline_pub=True,
     ).ok
+    # The reference resolver knows the issuer's key and is asked about another
+    # one: the original fails outright, under `auto` as well.
+    for policy in ("auto", "pq-required"):
+        res = verify_receipt(
+            reversal_of_it, originals=held, pq_policy=policy, pq_key_resolver=trusted
+        )
+        assert (res.ok, res.stage) == (False, "reversal"), policy
+        assert [(d.pq_status, d.pq_reason) for d in res.pq_dependencies] == [
+            ("failed", "kid-mismatch")
+        ]
 
 
 def _grant_and_action(
@@ -365,7 +384,7 @@ def test_authority_grant_is_authenticated_under_the_same_policy(pq: Signer) -> N
     principal, agent, principal_pq = Identity.generate(), Identity.generate(), pq_signer()
     grant, action = _grant_and_action(principal, principal_pq, agent, pq)
     grants = {grant["receipt_id"]: grant}
-    trusted = resolver_for(pq, principal_pq)
+    trusted = resolver_for((agent, pq), (principal, principal_pq))
     for policy in ("classical", "auto", "pq-required"):
         res = verify_receipt(action, grants=grants, pq_policy=policy, pq_key_resolver=trusted)
         assert res.ok, res
@@ -389,12 +408,12 @@ def test_authority_grant_is_authenticated_under_the_same_policy(pq: Signer) -> N
     # A verifier that trusts the agent's key but has none for the principal: the
     # grant carries a key of its own, which authorizes nothing under `pq-required`.
     res = verify_receipt(
-        action, grants=grants, pq_policy="pq-required", pq_key_resolver=resolver_for(pq)
+        action, grants=grants, pq_policy="pq-required", pq_key_resolver=resolver_for((agent, pq))
     )
     assert (res.ok, res.stage) == (False, "authority_chain")
     assert (res.pq_status, res.pq_key_source) == ("verified", "resolver")  # the action's own
     assert not verify_authority_chain(
-        action, grants, pq_policy="pq-required", pq_key_resolver=resolver_for(pq)
+        action, grants, pq_policy="pq-required", pq_key_resolver=resolver_for((agent, pq))
     ).ok
 
 
@@ -402,7 +421,7 @@ def test_direct_grant_under_each_policy(pq: Signer) -> None:
     principal, agent, principal_pq = Identity.generate(), Identity.generate(), pq_signer()
     at = datetime(2026, 12, 3, tzinfo=UTC)
     grant, action = _grant_and_action(principal, principal_pq, agent, pq)
-    trusted = resolver_for(pq, principal_pq)
+    trusted = resolver_for((agent, pq), (principal, principal_pq))
     res = verify_direct_grant(
         action, grant, at=at, pq_policy="pq-required", pq_key_resolver=trusted
     )
@@ -435,7 +454,7 @@ def test_binding_store_is_only_read_unless_asked_to_pin(issuer: Identity, pq: Si
     from sm_signing import InMemoryBindingStore
 
     r = _issue(issuer, pq)
-    trusted = resolver_for(pq)
+    trusted = resolver_for((issuer, pq))
     store = InMemoryBindingStore()
     # Verification reads the store. Accepting a receipt, under any policy and with
     # any source for the key, pins nothing.
@@ -453,9 +472,11 @@ def test_binding_store_is_only_read_unless_asked_to_pin(issuer: Identity, pq: Si
     unpinned = verify_receipt(r, pq_binding_store=store)
     assert (unpinned.pq_key_source, unpinned.pq_pin_required) == ("inline", False)
 
-    # With `pq_pin_new`: never under `classical`, never from a receipt that is
-    # rejected, never a key that was not verified.
-    assert verify_receipt(r, pq_policy="classical", pq_binding_store=store, pq_pin_new=True).ok
+    # With `pq_pin_new`: not under `classical`, where asking for it is an error
+    # (nothing could be pinned), never from a receipt that is rejected, never a
+    # key that was not verified.
+    with pytest.raises(ValueError, match="no effect under pq_policy='classical'"):
+        verify_receipt(r, pq_policy="classical", pq_binding_store=store, pq_pin_new=True)
     forged = forge(r, issuer, flip_pq_signature)
     assert not verify_receipt(forged, pq_binding_store=store, pq_pin_new=True).ok
     broken = copy.deepcopy(r)
@@ -484,7 +505,7 @@ def test_binding_store_is_only_read_unless_asked_to_pin(issuer: Identity, pq: Si
     rotated_key = pq_signer()
     rotated = _issue(issuer, rotated_key)
     for policy in ("auto", "pq-required"):
-        for resolver in (None, resolver_for(rotated_key)):
+        for resolver in (None, resolver_for((issuer, rotated_key))):
             res = verify_receipt(
                 rotated, pq_policy=policy, pq_binding_store=store, pq_key_resolver=resolver
             )
@@ -520,7 +541,7 @@ def test_binding_store_covers_the_grant_issuer_too(pq: Signer) -> None:
         grants=grants,
         pq_policy="pq-required",
         pq_binding_store=fresh,
-        pq_key_resolver=resolver_for(pq, principal_pq),
+        pq_key_resolver=resolver_for((agent, pq), (principal, principal_pq)),
         pq_pin_new=True,
     ).ok
     agent_pin, principal_pin = fresh.get(agent.did), fresh.get(principal.did)

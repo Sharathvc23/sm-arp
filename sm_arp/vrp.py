@@ -17,6 +17,13 @@ the two are different commitments and MUST NEVER be interchanged:
 Purity: nothing here imports the ARP verifier. "A receipt is valid" is supplied
 by the caller as an ``is_valid`` callable, so this module composes with any
 verifier without a cross-package import.
+
+A ledger is recomputed by a second party, so ``is_valid`` must give the same
+verdict on both sides. Under the default ``pq_policy="auto"`` it need not: a
+receipt with a wrong post-quantum signature is accepted where the ``pq`` extra is
+missing and rejected where it is installed. Fix the policy explicitly in
+``is_valid`` (``"classical"``, or ``"pq-required"`` with keys both sides trust).
+Attestations and witness co-signatures here are Ed25519 only.
 """
 
 from __future__ import annotations
@@ -296,13 +303,10 @@ def did_key_from_pubkey(pubkey: bytes) -> str:
 
 def pubkey_from_did_key(did: str) -> bytes:
     """Inverse of :func:`did_key_from_pubkey`: the 32-byte Ed25519 public key behind
-    a ``did:key:z…``. Raises ``ValueError`` on a non-Ed25519 did:key."""
-    if not did.startswith("did:key:z"):
-        raise ValueError("not a did:key")
-    decoded = base58.b58decode(did[len("did:key:z") :])
-    if decoded[:2] != _ED25519_MULTICODEC:
-        raise ValueError("not an Ed25519 did:key")
-    return decoded[2:]
+    a ``did:key:z…``. Raises ``ValueError`` on anything but the canonical spelling
+    of an Ed25519 did:key; a value longer than an Ed25519 did:key can be is refused
+    before it is decoded (see :func:`sm_arp.identity.pubkey_from_did`)."""
+    return pubkey_from_did(did).public_bytes_raw()
 
 
 def _corroboration_payload(receipt: dict[str, Any]) -> bytes:

@@ -14,9 +14,10 @@ not change that corpus or its digest.
 randomized, so each run produces different ``sig`` values, and with them
 different Ed25519 signatures and chain links. The committed files are the
 reference; tests read them and never regenerate. For that reason this tool never
-re-signs an existing vector unless ``--force`` is given: it keeps the ``receipt``
-that is on disk, byte for byte, and rewrites only what is stated about it (the
-description, the expected verdicts, the keys a verifier is given).
+re-signs an existing vector unless it is told to (``--force`` for all of them,
+``--resign <id>`` for the ones named): it keeps the ``receipt`` that is on disk,
+byte for byte, and rewrites only what is stated about it (the description, the
+expected verdicts, the keys a verifier is given).
 
 Like ``_vector_gen.py``, this builds receipts directly (JCS + raw keys) and does
 not call ``sm_arp.issue_receipt``: the library is then tested against receipts it
@@ -30,7 +31,7 @@ Each output file extends the plain vector shape with::
                          profile: any arp/0.1 verifier, policy "classical">,
     "expected_pq": {    <verdict of a verifier that implements the profile and
                          has an ML-DSA backend, per policy, in the vector's base
-                         configuration: a key resolver over "pq_public_keys" if
+                         configuration: a key resolver over "pq_trusted_keys" if
                          the vector has that member, otherwise no resolver; no
                          binding store; a receipt's own "pub" not trusted>
       "auto":        {"outcome": ..., "pq_status": ..., "pq_reason": ...,
@@ -38,15 +39,18 @@ Each output file extends the plain vector shape with::
       "pq-required": {"outcome": ..., "pq_status": ..., "pq_reason": ...,
                       "pq_key_source": ...}
     },
-    "pq_public_keys":   {"<kid>": "<multibase>"}   # optional: the keys the
+    "pq_trusted_keys":  {"<issuer did>": {"<kid>": "<multibase>"}}
+                                                   # optional: the keys the
                                                    # verifier trusts (its key
-                                                   # resolver)
+                                                   # resolver), each for the
+                                                   # issuer it is listed under
+                                                   # and for nobody else
     "pq_variants": {    <optional: the same receipt judged by a verifier that is
                          configured differently. Each variant states its whole
                          configuration and the verdicts under it>
       "<name>": {
         "description":         "...",
-        "pq_public_keys":      {"<kid>": "<multibase>"},          # optional
+        "pq_trusted_keys":     {"<issuer did>": {"<kid>": "<multibase>"}},  # optional
         "pq_pinned_keys":      {"<issuer did>": {"alg": ..., "kid": ...,
                                                  "pub": ...}},    # optional
         "pq_trust_inline_pub": true,                              # optional
@@ -65,6 +69,10 @@ Usage (from the repo root, with the ``pq`` extra installed)::
                                                         # refresh what is stated
                                                         # about existing ones
     python -m conformance.arp._pq_vector_gen --force    # re-sign and overwrite all
+    python -m conformance.arp._pq_vector_gen --resign pq-01-hybrid-with-pub \\
+        --resign pq-10-hybrid-chain-linked              # re-sign only these two
+                                                        # (pq-10 links to pq-01,
+                                                        # so they go together)
 """
 
 from __future__ import annotations
@@ -94,6 +102,7 @@ from conformance.arp._vector_gen import (
     COUNTERPARTY_DID,
     ISSUER_DID,
     ISSUER_SK,
+    OTHER_ISSUER_DID,
     base_receipt,
     keys_b64,
     receipt_hash_chain_link,
@@ -124,9 +133,18 @@ ISSUER_PUB = multikey_encode(PQ_ALG, PQ_ISSUER.public_key_bytes())
 OTHER_KID = key_id(PQ_OTHER.public_key_bytes())
 OTHER_PUB = multikey_encode(PQ_ALG, PQ_OTHER.public_key_bytes())
 
-# What a verifier may hold before it sees a receipt.
-ISSUER_KEY_RESOLVED = {ISSUER_KID: ISSUER_PUB}
-OTHER_KEY_RESOLVED = {OTHER_KID: OTHER_PUB}
+# What a verifier may hold before it sees a receipt. A resolver's keys are held
+# per issuer: `{issuer_did: {kid: pub}}`. OTHER_ISSUER_DID is another identity the
+# verifier also knows; it issues none of these receipts.
+ISSUER_KEY_RESOLVED = {ISSUER_DID: {ISSUER_KID: ISSUER_PUB}}
+OTHER_KEY_RESOLVED = {ISSUER_DID: {OTHER_KID: OTHER_PUB}}
+# The issuer's real key, registered for somebody else only.
+ISSUER_KEY_FOR_ANOTHER_ISSUER = {OTHER_ISSUER_DID: {ISSUER_KID: ISSUER_PUB}}
+# Both identities are known, and the key that signed belongs to the other one.
+KEYS_SWAPPED = {
+    ISSUER_DID: {OTHER_KID: OTHER_PUB},
+    OTHER_ISSUER_DID: {ISSUER_KID: ISSUER_PUB},
+}
 ISSUER_KEY_PINNED = {ISSUER_DID: {"alg": str(PQ_ALG), "kid": ISSUER_KID, "pub": ISSUER_PUB}}
 OTHER_KEY_PINNED = {ISSUER_DID: {"alg": str(PQ_ALG), "kid": OTHER_KID, "pub": OTHER_PUB}}
 
@@ -159,18 +177,28 @@ def _inline_only() -> dict:
     }
 
 
+def _both_untrusted() -> dict:
+    """A signature that verifies only under the receipt's own ``pub``, judged by
+    a verifier whose resolver holds no key for the issuer: ``auto`` accepts on
+    the Ed25519 signature without counting it, ``pq-required`` rejects."""
+    return {
+        "auto": _expect("verify_pass", "not-checked", "key-untrusted", "inline"),
+        "pq-required": _pq_fail("key-untrusted", status="not-checked", key_source="inline"),
+    }
+
+
 def _variant(
     description: str,
     expected_pq: dict,
     *,
-    pq_public_keys: dict | None = None,
+    pq_trusted_keys: dict | None = None,
     pq_pinned_keys: dict | None = None,
     pq_trust_inline_pub: bool = False,
 ) -> dict:
     """One alternative verifier configuration for a vector, and its verdicts."""
     variant: dict[str, Any] = {"description": description}
-    if pq_public_keys is not None:
-        variant["pq_public_keys"] = pq_public_keys
+    if pq_trusted_keys is not None:
+        variant["pq_trusted_keys"] = pq_trusted_keys
     if pq_pinned_keys is not None:
         variant["pq_pinned_keys"] = pq_pinned_keys
     if pq_trust_inline_pub:
@@ -238,20 +266,22 @@ def emit(
     expected_pq: dict,
     build: Callable[[], dict],
     *,
-    force: bool,
-    pq_public_keys: dict | None = None,
+    resign: Resign,
+    pq_trusted_keys: dict | None = None,
     pq_variants: dict | None = None,
     with_signing_input: bool = True,
 ) -> dict:
     """Write one vector and return the receipt that is on disk afterwards.
 
     ``build`` makes (and signs) the receipt. It is called only when the vector
-    does not exist yet, or with ``--force``. Otherwise the receipt already on
-    disk is kept exactly as it is, and only what is stated about it is rewritten,
-    so a vector that links to it links to the committed bytes.
+    does not exist yet, with ``--force``, or when the vector is named by
+    ``--resign``. Otherwise the receipt already on disk is kept exactly as it is,
+    and only what is stated about it is rewritten, so a vector that links to it
+    links to the committed bytes.
     """
     path = OUTPUT_DIR / f"{name}.json"
     before = path.read_text() if path.exists() else None
+    force = resign.applies_to(name)
     receipt: dict = build() if before is None or force else json.loads(before)["receipt"]
     body: dict = {
         "id": name,
@@ -262,8 +292,8 @@ def emit(
         "expected_pq": expected_pq,
         "verifier_mode": "strict",
     }
-    if pq_public_keys is not None:
-        body["pq_public_keys"] = pq_public_keys
+    if pq_trusted_keys is not None:
+        body["pq_trusted_keys"] = pq_trusted_keys
     if pq_variants is not None:
         body["pq_variants"] = pq_variants
     if with_signing_input:
@@ -282,22 +312,38 @@ def emit(
     return receipt
 
 
+class Resign:
+    """Which vectors to sign again: all of them, or the ones named."""
+
+    def __init__(self, everything: bool = False, names: tuple[str, ...] = ()) -> None:
+        self.everything = everything
+        self.names = set(names)
+
+    def applies_to(self, name: str) -> bool:
+        return self.everything or name in self.names
+
+
 # ── individual vectors ─────────────────────────────────────────────
 
 TRUSTED_KEY = (
-    "The verifier's key resolver holds the issuer's ML-DSA key, so the key is one the "
-    "verifier trusts and the resolver is where it comes from, although the receipt also "
-    "carries it in 'pub'."
+    "The verifier's key resolver holds the issuer's ML-DSA key, registered for this "
+    "issuer, so the key is one the verifier trusts and the resolver is where it comes "
+    "from, although the receipt also carries it in 'pub'."
+)
+KEY_FOR_ANOTHER_ISSUER = (
+    "The verifier's key resolver holds this very ML-DSA key, registered for a different "
+    "issuer. A key is trusted for the issuer it is registered for and for nobody else, so "
+    "for this receipt the verifier has no trusted key at all."
 )
 
 
-def vector_pq_01_hybrid_with_pub(force: bool) -> dict:
+def vector_pq_01_hybrid_with_pub(resign: Resign) -> dict:
     def build() -> dict:
         return hybrid_sign(
             _message(
                 "a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1",
                 "2026-12-04T10:00:00Z",
-                "Sent the signed supplier agreement to Northwind Paper.",
+                "Sent the signed supplier agreement to Example Stationery Ltd.",
             )
         )
 
@@ -308,18 +354,38 @@ def vector_pq_01_hybrid_with_pub(force: bool) -> dict:
         "and has no key of its own for the issuer verifies the ML-DSA signature under the "
         "key in 'pub': 'auto' accepts and reports the key as 'inline'; 'pq-required' MUST "
         "reject, because nothing but the receipt vouches for that key. The variants give "
-        "the verdicts of a verifier that trusts the key, pinned it, pinned another key, or "
-        "opted in to trusting 'pub'.",
+        "the verdicts of a verifier that trusts the key for this issuer, trusts it for a "
+        "different issuer only, holds another key for this issuer, pinned it, pinned "
+        "another key, or opted in to trusting 'pub'.",
         f"{SPEC} §3, §4, §5, §6.3; spec.md §12.1",
         "verify_pass",
         _inline_only(),
         build,
-        force=force,
+        resign=resign,
         pq_variants={
             "trusted-key": _variant(
                 TRUSTED_KEY,
                 _both(_verified("resolver")),
-                pq_public_keys=ISSUER_KEY_RESOLVED,
+                pq_trusted_keys=ISSUER_KEY_RESOLVED,
+            ),
+            "key-trusted-for-another-issuer": _variant(
+                KEY_FOR_ANOTHER_ISSUER + " 'pq-required' MUST reject. A verifier that has a "
+                "resolver and finds no key for this issuer does not fall back to 'pub' as if "
+                "it had none: the key is unknown, not inline, so 'auto' accepts on the "
+                "Ed25519 signature and reports the post-quantum signature as not checked "
+                "('key-untrusted').",
+                _both_untrusted(),
+                pq_trusted_keys=ISSUER_KEY_FOR_ANOTHER_ISSUER,
+            ),
+            "issuer-registered-with-another-key": _variant(
+                "The verifier's key resolver holds a key for the receipt's issuer, and it "
+                "is not the key that signed; the key that signed is registered for a "
+                "different issuer. This is what one registered participant signing in "
+                "another's name looks like. The resolver answers with the key it holds for "
+                "the receipt's issuer, which is not the key 'kid' names: rejected under "
+                "'auto' as well as 'pq-required'.",
+                _both(_pq_fail("kid-mismatch", key_source="resolver")),
+                pq_trusted_keys=KEYS_SWAPPED,
             ),
             "pinned-key": _variant(
                 "The verifier's binding store holds this ML-DSA key as the pin for the "
@@ -344,7 +410,7 @@ def vector_pq_01_hybrid_with_pub(force: bool) -> dict:
     )
 
 
-def vector_pq_02_without_pub_key_resolved(force: bool) -> None:
+def vector_pq_02_without_pub_key_resolved(resign: Resign) -> None:
     def build() -> dict:
         return hybrid_sign(
             _message(
@@ -358,18 +424,32 @@ def vector_pq_02_without_pub_key_resolved(force: bool) -> None:
     emit(
         "pq-02-hybrid-without-pub-key-resolved",
         "Hybrid receipt without 'pub' (the small form). The verifier is given the key in "
-        "pq_public_keys, as its key resolver would supply it by (alg, kid), and verifies the "
-        "ML-DSA signature.",
+        "pq_trusted_keys, as its key resolver would supply it by (issuer, alg, kid), and "
+        "verifies the ML-DSA signature. The variant registers the same key for a different "
+        "issuer only: the signature can then not be checked for this receipt.",
         f"{SPEC} §3, §5, §8",
         "verify_pass",
         _both(_verified("resolver")),
         build,
-        force=force,
-        pq_public_keys=ISSUER_KEY_RESOLVED,
+        resign=resign,
+        pq_trusted_keys=ISSUER_KEY_RESOLVED,
+        pq_variants={
+            "key-trusted-for-another-issuer": _variant(
+                KEY_FOR_ANOTHER_ISSUER + " The receipt carries no 'pub', so there is no "
+                "key to check the signature with: 'auto' accepts on the Ed25519 signature "
+                "and reports the post-quantum signature as not checked; 'pq-required' "
+                "MUST reject. Reporting 'verified' here is the defect this variant is for.",
+                {
+                    "auto": _expect("verify_pass", "not-checked", "key-unavailable"),
+                    "pq-required": _pq_fail("key-unavailable", status="not-checked"),
+                },
+                pq_trusted_keys=ISSUER_KEY_FOR_ANOTHER_ISSUER,
+            ),
+        },
     )
 
 
-def vector_pq_03_without_pub_key_unavailable(force: bool) -> None:
+def vector_pq_03_without_pub_key_unavailable(resign: Resign) -> None:
     def build() -> dict:
         return hybrid_sign(
             _message(
@@ -392,7 +472,7 @@ def vector_pq_03_without_pub_key_unavailable(force: bool) -> None:
             "pq-required": _pq_fail("key-unavailable", status="not-checked"),
         },
         build,
-        force=force,
+        resign=resign,
         pq_variants={
             "pinned-key": _variant(
                 "The verifier's binding store holds the issuer's ML-DSA key as the pin for "
@@ -405,7 +485,7 @@ def vector_pq_03_without_pub_key_unavailable(force: bool) -> None:
     )
 
 
-def vector_pq_04_pq_signature_tampered(force: bool) -> None:
+def vector_pq_04_pq_signature_tampered(resign: Resign) -> None:
     def build() -> dict:
         r = hybrid_sign(
             _message(
@@ -433,18 +513,18 @@ def vector_pq_04_pq_signature_tampered(force: bool) -> None:
         "verify_pass",
         _both(_pq_fail("bad-signature", key_source="inline")),
         build,
-        force=force,
+        resign=resign,
         pq_variants={
             "trusted-key": _variant(
                 TRUSTED_KEY,
                 _both(_pq_fail("bad-signature", key_source="resolver")),
-                pq_public_keys=ISSUER_KEY_RESOLVED,
+                pq_trusted_keys=ISSUER_KEY_RESOLVED,
             ),
         },
     )
 
 
-def vector_pq_05_kid_mismatch(force: bool) -> None:
+def vector_pq_05_kid_mismatch(resign: Resign) -> None:
     def build() -> dict:
         r = _message(
             "a5a5a5a5-a5a5-4a5a-8a5a-a5a5a5a5a5a5",
@@ -468,20 +548,21 @@ def vector_pq_05_kid_mismatch(force: bool) -> None:
         "verify_pass",
         _both(_pq_fail("kid-mismatch", key_source="inline")),
         build,
-        force=force,
+        resign=resign,
         pq_variants={
             "resolver-has-named-key": _variant(
-                "The verifier's key resolver holds the key that 'kid' names. The receipt "
+                "The verifier's key resolver holds, for this issuer, the key that 'kid' "
+                "names. The receipt "
                 "carries another key in 'pub'. The resolver's key is the one that counts, "
                 "and a 'pub' that differs from it rejects the receipt.",
                 _both(_pq_fail("key-conflict", key_source="resolver")),
-                pq_public_keys=OTHER_KEY_RESOLVED,
+                pq_trusted_keys=OTHER_KEY_RESOLVED,
             ),
         },
     )
 
 
-def vector_pq_06_unknown_alg(force: bool) -> None:
+def vector_pq_06_unknown_alg(resign: Resign) -> None:
     def build() -> dict:
         r = _message(
             "a6a6a6a6-a6a6-4a6a-8a6a-a6a6a6a6a6a6",
@@ -500,11 +581,11 @@ def vector_pq_06_unknown_alg(force: bool) -> None:
         "verify_pass",
         _both(_pq_fail("unknown-alg")),
         build,
-        force=force,
+        resign=resign,
     )
 
 
-def vector_pq_07_malformed_container(force: bool) -> None:
+def vector_pq_07_malformed_container(resign: Resign) -> None:
     def build() -> dict:
         r = _message(
             "a7a7a7a7-a7a7-4a7a-8a7a-a7a7a7a7a7a7",
@@ -523,12 +604,12 @@ def vector_pq_07_malformed_container(force: bool) -> None:
         "verify_pass",
         _both(_pq_fail("malformed-container")),
         build,
-        force=force,
+        resign=resign,
         with_signing_input=False,
     )
 
 
-def vector_pq_08_no_container(force: bool) -> None:
+def vector_pq_08_no_container(resign: Resign) -> None:
     def build() -> dict:
         r = _message(
             "a8a8a8a8-a8a8-4a8a-8a8a-a8a8a8a8a8a8",
@@ -548,7 +629,7 @@ def vector_pq_08_no_container(force: bool) -> None:
             "pq-required": _pq_fail("no-container", status="not-checked"),
         },
         build,
-        force=force,
+        resign=resign,
         pq_variants={
             "pinned-key": _variant(
                 "The verifier's binding store holds a pin for the receipt's issuer_did. A "
@@ -563,7 +644,7 @@ def vector_pq_08_no_container(force: bool) -> None:
     )
 
 
-def vector_pq_09_container_stripped(force: bool) -> None:
+def vector_pq_09_container_stripped(resign: Resign) -> None:
     def build() -> dict:
         r = hybrid_sign(
             _message(
@@ -584,17 +665,17 @@ def vector_pq_09_container_stripped(force: bool) -> None:
         "signature_fail",
         _both({"outcome": "signature_fail"}),
         build,
-        force=force,
+        resign=resign,
         with_signing_input=False,
     )
 
 
-def vector_pq_10_hybrid_chain_linked(prior: dict, force: bool) -> None:
+def vector_pq_10_hybrid_chain_linked(prior: dict, resign: Resign) -> None:
     def build() -> dict:
         r = _message(
             "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
             "2026-12-04T10:45:00Z",
-            "Sent Northwind Paper the countersigned agreement.",
+            "Sent Example Stationery Ltd the countersigned agreement.",
         )
         r["previous_receipt_hash"] = receipt_hash_chain_link(prior)
         return hybrid_sign(r)
@@ -609,36 +690,68 @@ def vector_pq_10_hybrid_chain_linked(prior: dict, force: bool) -> None:
         "verify_pass",
         _inline_only(),
         build,
-        force=force,
+        resign=resign,
         pq_variants={
             "trusted-key": _variant(
                 TRUSTED_KEY,
                 _both(_verified("resolver")),
-                pq_public_keys=ISSUER_KEY_RESOLVED,
+                pq_trusted_keys=ISSUER_KEY_RESOLVED,
             ),
         },
     )
 
 
+VECTOR_IDS = frozenset(
+    {
+        "pq-01-hybrid-with-pub",
+        "pq-02-hybrid-without-pub-key-resolved",
+        "pq-03-hybrid-without-pub-key-unavailable",
+        "pq-04-pq-signature-tampered",
+        "pq-05-kid-mismatch",
+        "pq-06-unknown-alg",
+        "pq-07-malformed-container",
+        "pq-08-no-container",
+        "pq-09-container-stripped",
+        "pq-10-hybrid-chain-linked",
+    }
+)
+
+
+def _parse_args(args: list[str]) -> Resign | None:
+    everything, names, rest = False, [], list(args)
+    while rest:
+        arg = rest.pop(0)
+        if arg == "--force":
+            everything = True
+        elif arg == "--resign" and rest:
+            names.append(rest.pop(0))
+        else:
+            return None
+    return Resign(everything, tuple(names))
+
+
 def main(argv: list[str] | None = None) -> int:
-    args = sys.argv[1:] if argv is None else argv
-    if any(a not in ("--force",) for a in args):
+    resign = _parse_args(sys.argv[1:] if argv is None else argv)
+    if resign is None:
         print(__doc__)
         return 2
-    force = "--force" in args
+    unknown = resign.names - VECTOR_IDS
+    if unknown:
+        print(f"unknown vector id(s) for --resign: {sorted(unknown)}")
+        return 2
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     print(f"Post-quantum signatures profile vectors in {OUTPUT_DIR}\n")
 
-    first = vector_pq_01_hybrid_with_pub(force)
-    vector_pq_02_without_pub_key_resolved(force)
-    vector_pq_03_without_pub_key_unavailable(force)
-    vector_pq_04_pq_signature_tampered(force)
-    vector_pq_05_kid_mismatch(force)
-    vector_pq_06_unknown_alg(force)
-    vector_pq_07_malformed_container(force)
-    vector_pq_08_no_container(force)
-    vector_pq_09_container_stripped(force)
-    vector_pq_10_hybrid_chain_linked(first, force)
+    first = vector_pq_01_hybrid_with_pub(resign)
+    vector_pq_02_without_pub_key_resolved(resign)
+    vector_pq_03_without_pub_key_unavailable(resign)
+    vector_pq_04_pq_signature_tampered(resign)
+    vector_pq_05_kid_mismatch(resign)
+    vector_pq_06_unknown_alg(resign)
+    vector_pq_07_malformed_container(resign)
+    vector_pq_08_no_container(resign)
+    vector_pq_09_container_stripped(resign)
+    vector_pq_10_hybrid_chain_linked(first, resign)
 
     print("\nDone. 10 vectors.")
     return 0

@@ -21,11 +21,12 @@ Outcomes add ``pq_signature_fail`` (stage ``pq_signature``) to those of
 
 What such a verifier reports depends on which ML-DSA keys it trusts, so each
 expectation belongs to a configuration. The base configuration of a vector is: a
-key resolver over exactly its ``pq_public_keys`` if it has that member, otherwise
+key resolver over exactly its ``pq_trusted_keys`` if it has that member, otherwise
 no resolver; no binding store; a receipt's own ``pub`` not trusted. Under it,
 ``pq-required`` rejects a receipt whose key only the receipt itself vouches for.
 ``pq_variants`` restates the expectation for other configurations of the same
-receipt: a resolver that holds the key (``pq_public_keys``), a binding store with
+receipt: a resolver that holds keys per issuer (``pq_trusted_keys``: each key is
+trusted for the issuer it is listed under and for nobody else), a binding store with
 a pin for the issuer (``pq_pinned_keys``), or the opt-in ``pq_trust_inline_pub``.
 
 Run::
@@ -98,22 +99,38 @@ def _require_pq() -> None:
 def _configurations(v: dict) -> list[tuple[str, dict]]:
     """``(name, configuration)`` for a vector: its base configuration, then each
     of its ``pq_variants``. A configuration holds ``expected_pq`` and whichever of
-    ``pq_public_keys``, ``pq_pinned_keys`` and ``pq_trust_inline_pub`` it sets."""
+    ``pq_trusted_keys``, ``pq_pinned_keys`` and ``pq_trust_inline_pub`` it sets."""
     base = {"expected_pq": v["expected_pq"]}
-    if "pq_public_keys" in v:
-        base["pq_public_keys"] = v["pq_public_keys"]
+    if "pq_trusted_keys" in v:
+        base["pq_trusted_keys"] = v["pq_trusted_keys"]
     return [("base", base), *v.get("pq_variants", {}).items()]
 
 
 def _resolver(config: dict):
-    """The key resolver a configuration prescribes: its ``pq_public_keys``, or none."""
-    published = config.get("pq_public_keys")
-    if not published:
+    """The key resolver a configuration prescribes, or none.
+
+    ``pq_trusted_keys`` is ``{issuer_did: {kid: multibase}}``. The resolver
+    answers for the issuer it is asked about and for nobody else: an issuer that
+    is not listed gets ``None``; a listed issuer gets the key for ``kid``, or, for
+    a ``kid`` it does not hold, its own (first) key, so that the entry fails with
+    ``kid-mismatch`` (``conformance.md`` §2.1)."""
+    trusted = config.get("pq_trusted_keys")
+    if not trusted:
         return None
     from sm_signing import multikey_decode
 
-    keys = {kid: multikey_decode(encoded)[1] for kid, encoded in published.items()}
-    return lambda alg, kid: keys.get(kid)
+    keys = {
+        issuer: {kid: bytes(multikey_decode(encoded)[1]) for kid, encoded in held.items()}
+        for issuer, held in trusted.items()
+    }
+
+    def resolve(issuer_did: str, alg: str, kid: str) -> bytes | None:
+        held = keys.get(issuer_did)
+        if not held:
+            return None
+        return held.get(kid, next(iter(held.values())))
+
+    return resolve
 
 
 def _store(config: dict):
@@ -180,7 +197,7 @@ def test_profile_vectors_are_present_marked_and_separate() -> None:
             assert set(config) <= {
                 "description",
                 "expected_pq",
-                "pq_public_keys",
+                "pq_trusted_keys",
                 "pq_pinned_keys",
                 "pq_trust_inline_pub",
             }, f"{v['id']}/{name}: a member this harness would silently ignore"
@@ -222,7 +239,13 @@ def test_profile_vectors_state_the_trusted_key_rule() -> None:
         required = expected["pq-required"]
         if required["outcome"] == "verify_pass" and required["pq_key_source"] == "inline":
             assert name == "trust-inline-pub", (vector, name)
-    assert len(stated) == 19  # 10 base configurations and 9 variants
+    # A key registered for another issuer is no trusted key for this one (§5.1).
+    foreign = [key for key in stated if key[1] == "key-trusted-for-another-issuer"]
+    assert len(foreign) == 2
+    for key in foreign:
+        assert stated[key]["pq-required"]["outcome"] == "pq_signature_fail", key
+        assert stated[key]["auto"]["pq_status"] != "verified", key
+    assert len(stated) == 22  # 10 base configurations and 12 variants
 
 
 def test_plain_corpus_is_untouched_by_the_profile() -> None:

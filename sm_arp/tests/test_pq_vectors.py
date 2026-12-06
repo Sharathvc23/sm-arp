@@ -9,7 +9,7 @@ Each vector states two things: ``expected_outcome``, what a verifier that does
 not implement the profile reports, and ``expected_pq``, what one that does
 reports under ``auto`` and ``pq-required``. The second depends on which ML-DSA
 keys the verifier trusts, so it is stated per configuration: the vector's base
-configuration (a resolver over ``pq_public_keys`` if it has one, nothing else)
+configuration (a resolver over ``pq_trusted_keys`` if it has one, nothing else)
 and each of its ``pq_variants`` (a resolver that holds the key, a binding store
 with a pin for the issuer, or the opt-in to trust ``pub``). The first half runs
 everywhere, with no extra installed. Break-it list: a classical-only verifier

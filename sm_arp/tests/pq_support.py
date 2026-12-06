@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 
-from sm_arp import PQ_EXTENSION_KEY, Identity, canonical_bytes
+from sm_arp import PQ_EXTENSION_KEY, Identity, PQKeyResolver, canonical_bytes, pq_available
 
 if TYPE_CHECKING:
     from sm_signing import BindingStore, Signer
@@ -38,7 +38,13 @@ NON_CLASSICAL_POLICIES = ("auto", "pq-required")
 
 
 def pq_usable() -> Exception | None:
-    """``None`` when ML-DSA signing works here, else the reason it does not."""
+    """``None`` when hybrid receipts can be issued and checked here, else the
+    reason they cannot. It asks the library first (:func:`sm_arp.pq_available`),
+    so an installed profile implementation that the library treats as absent (one
+    older than the ``pq`` extra requires) skips these tests instead of failing
+    them, and then that ML-DSA itself works."""
+    if not pq_available():
+        return RuntimeError("sm_arp.pq_available() is False: the 'pq' extra is missing or too old")
     try:
         from sm_signing import SigAlg, load_signer
 
@@ -121,24 +127,56 @@ def flip_pq_signature(receipt: dict[str, Any]) -> None:
     target["sig"] = base64.b64encode(bytes(sig)).decode("ascii")
 
 
-def resolver_for(*signers: Signer) -> Callable[[str, str], bytes | None]:
-    """A key resolver that knows the public keys of ``signers`` by ``kid``."""
-    keys = {kid_of(s): s.public_key_bytes() for s in signers}
+def did_of(issuer: Identity | str) -> str:
+    return issuer if isinstance(issuer, str) else issuer.did
 
-    def resolve(alg: str, kid: str) -> bytes | None:
-        return keys.get(kid)
+
+def keys_resolver(keys: dict[str, dict[str, bytes]], *, exact: bool = False) -> PQKeyResolver:
+    """The reference key resolver over ``{issuer_did: {kid: raw public key}}``
+    (``conformance.md`` §2.1).
+
+    A key is trusted for the issuer it is listed under and for nobody else:
+
+    * an issuer that is not listed: no key (``None``);
+    * a listed issuer and one of its ``kid`` values: that key;
+    * a listed issuer and any other ``kid``: the verifier knows this issuer's
+      keys and the entry names none of them, so it answers with the issuer's
+      (first) key. The entry then fails with ``kid-mismatch``, under ``auto`` as
+      well as ``pq-required``.
+
+    ``exact=True`` gives the other legitimate resolver: a bare lookup that
+    answers ``None`` in the third case, leaving such an entry to the receipt's
+    own ``pub``.
+    """
+
+    def resolve(issuer_did: str, alg: str, kid: str) -> bytes | None:
+        held = keys.get(issuer_did)
+        if not held:
+            return None
+        if kid in held or exact:
+            return held.get(kid)
+        return next(iter(held.values()))
 
     return resolve
+
+
+def resolver_for(*trusted: tuple[Identity | str, Signer], exact: bool = False) -> PQKeyResolver:
+    """A key resolver that trusts each ``(issuer, signer)`` pair: the signer's
+    public key **for that issuer only**. See :func:`keys_resolver`."""
+    keys: dict[str, dict[str, bytes]] = {}
+    for issuer, signer in trusted:
+        keys.setdefault(did_of(issuer), {})[kid_of(signer)] = bytes(signer.public_key_bytes())
+    return keys_resolver(keys, exact=exact)
 
 
 def vector_configurations(vector: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
     """``(name, configuration)`` for a profile vector: its base configuration,
     then each of its ``pq_variants`` (``conformance.md`` §2.1). A configuration
-    holds ``expected_pq`` and whichever of ``pq_public_keys``, ``pq_pinned_keys``
+    holds ``expected_pq`` and whichever of ``pq_trusted_keys``, ``pq_pinned_keys``
     and ``pq_trust_inline_pub`` it sets."""
     base: dict[str, Any] = {"expected_pq": vector["expected_pq"]}
-    if "pq_public_keys" in vector:
-        base["pq_public_keys"] = vector["pq_public_keys"]
+    if "pq_trusted_keys" in vector:
+        base["pq_trusted_keys"] = vector["pq_trusted_keys"]
     return [("base", base), *vector.get("pq_variants", {}).items()]
 
 
@@ -151,20 +189,20 @@ def vector_cases() -> list[Any]:
     ]
 
 
-def vector_resolver(config: dict[str, Any]) -> Callable[[str, str], bytes | None] | None:
-    """The key resolver a vector configuration prescribes (``pq_public_keys``),
-    or ``None``."""
-    published = config.get("pq_public_keys")
-    if not published:
+def vector_resolver(config: dict[str, Any]) -> PQKeyResolver | None:
+    """The key resolver a vector configuration prescribes (``pq_trusted_keys``:
+    ``{issuer_did: {kid: multibase}}``), or ``None``."""
+    trusted = config.get("pq_trusted_keys")
+    if not trusted:
         return None
     from sm_signing import multikey_decode
 
-    keys = {kid: multikey_decode(encoded)[1] for kid, encoded in published.items()}
-
-    def resolve(alg: str, kid: str) -> bytes | None:
-        return keys.get(kid)
-
-    return resolve
+    return keys_resolver(
+        {
+            issuer_did: {kid: bytes(multikey_decode(encoded)[1]) for kid, encoded in held.items()}
+            for issuer_did, held in trusted.items()
+        }
+    )
 
 
 def vector_store(config: dict[str, Any]) -> BindingStore | None:

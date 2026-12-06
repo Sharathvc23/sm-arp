@@ -19,9 +19,10 @@ Receipts are signed with Ed25519. With the ``pq`` extra (``pip install
 ``issue_receipt(..., pq_signer=...)`` adds it, and ``verify_receipt(...,
 pq_policy=...)`` says what a verifier requires of it. A hybrid receipt is still a
 valid ``arp/0.1`` receipt for every existing verifier. ``pq_policy="pq-required"``
-needs an ML-DSA key the verifier trusts (``pq_key_resolver`` or a pin in
-``pq_binding_store``); the key a receipt carries itself is not one. See
-``spec/arp/0.1/pq-signatures.md``.
+needs an ML-DSA key the verifier trusts for the receipt's issuer
+(``pq_key_resolver(issuer_did, alg, kid)`` or a pin in ``pq_binding_store``); the
+key a receipt carries itself is not one, and neither is a key the verifier holds
+for some other issuer. See ``spec/arp/0.1/pq-signatures.md``.
 """
 
 from __future__ import annotations
@@ -46,6 +47,7 @@ from .receipts import (
     KNOWN_TOP_LEVEL_MEMBERS,
     OUTCOMES,
     VERIFIER_MODES,
+    PQDependency,
     VerifyResult,
     build_action,
     canonical_bytes,
@@ -100,6 +102,7 @@ __all__ = [
     "AppendRefused",
     "Identity",
     "IssuerLog",
+    "PQDependency",
     "PQKeyResolver",
     "PQUnavailableError",
     "ReceiptLog",
