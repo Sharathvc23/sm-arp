@@ -631,7 +631,8 @@ def test_hybrid_round_trip_under_every_policy(
     trusted = resolver_for((hybrid["issuer_did"], pq))
     expected: dict[tuple[bool, str], tuple[str, str, bool | None, str | None]] = {
         (False, "classical"): ("not-checked", "policy-classical", None, None),
-        (False, "auto"): ("verified", "verified", True, "inline"),
+        # Verified under the receipt's own key only: pq_verified does not claim it.
+        (False, "auto"): ("verified", "verified", None, "inline"),
         (True, "classical"): ("not-checked", "policy-classical", None, None),
         (True, "auto"): ("verified", "verified", True, "resolver"),
         (True, "pq-required"): ("verified", "verified", True, "resolver"),

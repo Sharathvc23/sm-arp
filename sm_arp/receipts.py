@@ -360,7 +360,14 @@ class VerifyResult:
 
     @property
     def pq_verified(self) -> bool | None:
-        """``True`` verified, ``False`` failed, ``None`` not checked."""
+        """``True`` verified under a key the verifier vouches for
+        (``pq_key_source`` ``resolver`` or ``pinned``), ``False`` failed, ``None``
+        otherwise: not checked, or verified only under the receipt's own ``pub``
+        (``pq_key_source == "inline"``), which anyone who can forge the Ed25519
+        signature can produce. ``pq_status`` still says ``verified`` for the
+        latter; this property is the one to read for "did a trusted key sign"."""
+        if self.pq_status == _pq.PQ_VERIFIED and self.pq_key_source == _pq.PQ_KEY_INLINE:
+            return None
         if self.pq_status == _pq.PQ_VERIFIED:
             return True
         if self.pq_status == _pq.PQ_FAILED:
@@ -608,7 +615,7 @@ def _signatures(r: dict[str, Any], pq: _PQ) -> VerifyResult:
         # The post-quantum check is not run on a receipt whose Ed25519 signature
         # failed: it is rejected either way, and nothing may be pinned from it.
         return replace(classical, classical_ok=False, pq_present=present)
-    checked = _pq.check(
+    checked = _pq._check(
         present,
         container,
         _canonical_for(r),
@@ -696,11 +703,15 @@ def verify_signature(
     ``pq_trust_inline_pub=True`` lets a key from ``pub`` alone satisfy
     ``"pq-required"``. That is trust on first use: it shows that *some* ML-DSA key
     signed the receipt, not that the key is the issuer's, and adds nothing against
-    a forged Ed25519 signature. ``pq_pin_new=True`` pins the issuer's key when it
-    has no pin yet, the receipt is accepted and every entry verified (the
-    strongest suite present), and only a key the resolver returned for this
-    issuer, under every policy: a key from ``pub`` alone is pinned only when
-    ``pq_trust_inline_pub`` is also set. It needs
+    a forged Ed25519 signature. It applies only to an issuer the verifier has no
+    record of: for an issuer that is pinned, or for which the resolver raised
+    :class:`sm_arp.PQKeyNotEnrolledError`, a receipt key that differs from the
+    enrolled one is never trusted (``key-untrusted`` / ``binding-mismatch``),
+    never satisfies ``"pq-required"`` and is never pinned. ``pq_pin_new=True``
+    pins the issuer's key when it has no pin yet, the receipt is accepted and
+    every entry verified (the strongest suite present), and only a key the
+    resolver returned for this issuer, under every policy: a key from ``pub``
+    alone is pinned only when ``pq_trust_inline_pub`` is also set. It needs
     ``pq_binding_store``. The pin is written last, after everything the function
     checks has accepted the receipt; here that is the two signatures, and in
     :func:`verify_receipt` every stage that runs.
@@ -1105,7 +1116,8 @@ def verify_receipt(
     A key the verifier holds for one issuer does not vouch for another.
     ``pq_binding_store`` holds one pinned ML-DSA key per ``issuer_did``; it is
     only read unless ``pq_pin_new=True``. ``pq_trust_inline_pub=True`` lets a key
-    from ``pub`` alone satisfy ``pq-required`` (trust on first use). A
+    from ``pub`` alone satisfy ``pq-required`` (trust on first use), only for an
+    issuer that is neither pinned nor known to the resolver. A
     post-quantum failure is reported at stage ``pq_signature``. The same policy,
     resolver, store and switches authenticate the receipts this one depends on
     (the original of a reversal, the grant of an authority chain), each under

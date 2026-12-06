@@ -195,3 +195,98 @@ def test_switches_that_could_do_nothing_are_refused() -> None:
     with pytest.raises(TypeError):
         verify_receipt(r, pq_key_resolver="not callable")  # type: ignore[arg-type]
     assert verify_receipt(copy.deepcopy(r)).ok
+
+
+# ── nothing is pinned without Ed25519; inline keys never override (§5.1) ─────
+
+
+def test_verify_pq_signatures_checks_ed25519_before_anything_is_pinned() -> None:
+    require_pq()
+    import base64
+
+    from conformance.arp import verify_pq_signatures
+
+    victim, attacker = Identity.generate(), pq_signer()
+    fake = _issue(victim, attacker)
+    fake["signature"] = base64.b64encode(b"\0" * 64).decode()
+    store = _store()
+    res = verify_pq_signatures(fake, binding_store=store, trust_inline_pub=True, pin_new=True)
+    assert (res.ok, res.stage, res.classical_ok) == (False, "signature", False)
+    assert store.get(victim.did) is None
+    # A genuine receipt still pins through the same entry point.
+    genuine = _issue(victim, attacker)
+    ok = verify_pq_signatures(genuine, binding_store=store, trust_inline_pub=True, pin_new=True)
+    assert ok.ok and store.get(victim.did) is not None
+
+
+class PQKeyNotEnrolledError(LookupError):
+    """A resolver's own exception: the harness matches it by class name."""
+
+
+def _enrolled(issuer: Identity, key: Any, error: type[Exception]) -> Any:
+    def resolve(issuer_did: str, alg: str, kid: str) -> bytes | None:
+        if issuer_did != issuer.did:
+            return None
+        if kid == kid_of(key):
+            return bytes(key.public_key_bytes())
+        raise error(kid)
+
+    return resolve
+
+
+@pytest.mark.parametrize("error", ["harness-local", "sm_arp"])
+def test_an_inline_key_never_overrides_an_enrolled_signer(error: str) -> None:
+    require_pq()
+    import sm_arp
+
+    exc = PQKeyNotEnrolledError if error == "harness-local" else sm_arp.PQKeyNotEnrolledError
+    issuer, enrolled, attacker = Identity.generate(), pq_signer(), pq_signer()
+    forged = _issue(issuer, attacker)
+    for policy in ("auto", "pq-required"):
+        store = _store()
+        kw: dict[str, Any] = {
+            "pq_policy": policy,
+            "pq_binding_store": store,
+            "pq_trust_inline_pub": True,
+            "pq_pin_new": True,
+        }
+        res = verify_receipt(forged, pq_key_resolver=_enrolled(issuer, enrolled, exc), **kw)
+        assert (res.pq_status, res.pq_reason) == ("not-checked", "key-untrusted"), policy
+        assert res.ok is (policy == "auto"), policy
+        assert store.get(issuer.did) is None, policy
+        # The library gives the same verdict for its own exception class. (It
+        # matches by class, not name: another class is a resolver-error.)
+        lib = sm_arp.verify_receipt(forged, pq_key_resolver=_enrolled(issuer, enrolled, exc), **kw)
+        if error == "sm_arp":
+            assert (lib.ok, lib.pq_status, lib.pq_reason) == (res.ok, res.pq_status, res.pq_reason)
+        else:
+            assert (lib.ok, lib.pq_reason) == (False, "resolver-error")
+        # A pinned issuer: the inline key is a binding mismatch.
+        pinned = _store()
+        pinned.pin(issuer.did, enrolled.alg, kid_of(enrolled))
+        res = verify_receipt(
+            forged, pq_policy=policy, pq_binding_store=pinned, pq_trust_inline_pub=True
+        )
+        assert (res.ok, res.pq_reason) == (False, "binding-mismatch"), policy
+        assert pinned.get(issuer.did).kid == kid_of(enrolled)
+    # Any other exception from the resolver is still a rejection.
+    res = verify_receipt(forged, pq_key_resolver=_enrolled(issuer, enrolled, KeyError))
+    assert (res.ok, res.pq_reason) == (False, "resolver-error")
+
+
+def test_a_concurrent_pin_during_commit_is_a_rejection() -> None:
+    """The harness's stage reads every issuer before writing (pq-signatures.md
+    §6.3): a conflict that exists by then writes nothing."""
+    require_pq()
+    from conformance.arp import _PinStage
+
+    a, b = Identity.generate(), Identity.generate()
+    ka, kb, other = pq_signer(), pq_signer(), pq_signer()
+    store = _store()
+    stage = _PinStage(store)
+    stage.pin(a.did, ka.alg, kid_of(ka))
+    stage.pin(b.did, kb.alg, kid_of(kb))
+    store.pin(b.did, other.alg, kid_of(other))  # another writer, mid-verification
+    assert stage.commit() is not None
+    assert store.get(a.did) is None
+    assert store.get(b.did).kid == kid_of(other)

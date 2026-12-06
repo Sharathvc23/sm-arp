@@ -102,8 +102,15 @@ PQ_KEY_SOURCES = (PQ_KEY_RESOLVER, PQ_KEY_PINNED, PQ_KEY_INLINE)
 #: issuer and is asked about another ``kid`` may return the issuer's key all the
 #: same: the entry then fails (``kid-mismatch``) under ``auto`` as well. The
 #: simplest resolver, a map from ``issuer_did`` to that issuer's key, does exactly
-#: that. If it raises, or returns anything but key bytes or ``None``, the receipt
-#: is rejected (``resolver-error``).
+#: that. A resolver that holds keys for the issuer may instead raise
+#: :class:`PQKeyNotEnrolledError` for a ``kid`` that is none of them: the entry
+#: then has no key, as with ``None``, and trust on first use
+#: (``pq_trust_inline_pub``) is refused for that issuer. A resolver that returns
+#: ``None`` for an issuer it holds keys for cannot be told apart from one that
+#: has never heard of the issuer, so ``pq_trust_inline_pub`` would then let the
+#: receipt's own key stand in for the enrolled one. If it raises anything else,
+#: or returns anything but key bytes or ``None``, the receipt is rejected
+#: (``resolver-error``).
 PQKeyResolver = Callable[[str, str, str], bytes | None]
 
 _INSTALL_HINT = "install the 'pq' extra: pip install 'sm-arp[pq]'"
@@ -111,6 +118,20 @@ _INSTALL_HINT = "install the 'pq' extra: pip install 'sm-arp[pq]'"
 
 class PQUnavailableError(RuntimeError):
     """A post-quantum operation was requested but the ``pq`` extra is not installed."""
+
+
+class PQKeyNotEnrolledError(LookupError):
+    """Raised by a key resolver: it holds ML-DSA keys for this issuer, and the
+    key named by ``kid`` is not one of them.
+
+    For that entry it means "no key", as ``None`` does, with one difference: the
+    issuer is enrolled, so a key that only the receipt's own ``pub`` vouches for
+    is never trusted for it, even with ``pq_trust_inline_pub=True``. Trust on
+    first use applies only to an issuer the verifier has no record of. Under
+    ``auto`` such an entry is ``not-checked`` / ``key-untrusted``, under
+    ``pq-required`` the receipt is rejected, and with ``pq_pin_new`` the
+    receipt's key is never pinned.
+    """
 
 
 @dataclass(frozen=True)
@@ -245,6 +266,17 @@ class PinStage:
         the meantime. The store is read for every staged issuer before anything
         is written, so a conflict that already exists writes nothing. Each write
         is the store's own atomic compare-and-set.
+
+        The writes are not one transaction across issuers: a
+        :class:`sm_signing.BindingStore` has no way to take a pin back. If another
+        writer pins a different key for one staged issuer after that read and
+        before its write, the result is a rejection, and the pins already written
+        for the other issuers in this verification stay. Each of those is a pin
+        this verification was entitled to write: every entry of that issuer's
+        receipt verified under a key the verifier trusts for that issuer, and
+        every other check of the verification passed. The losing issuer's pin is
+        never written, and the store is never left holding two keys for one
+        issuer.
         """
         staged, self._staged = self._staged, {}
         if not staged:
@@ -274,19 +306,26 @@ class PinStage:
 
 
 def _resolver_for_issuer(
-    resolver: PQKeyResolver | None, issuer_did: str
+    resolver: PQKeyResolver | None, issuer_did: str, enrolled: set[tuple[str, str]]
 ) -> Callable[[Any, str], bytes | None] | None:
     """The verifier's resolver, narrowed to one issuer.
 
     The profile implementation asks ``(alg, kid)``. What it is given is a closure
     over the ``issuer_did`` of the receipt being checked, so the verifier's
     resolver always answers the question "is this the key of *this* issuer".
+    A :class:`PQKeyNotEnrolledError` is answered with ``None`` and noted in
+    ``enrolled``: no key for that entry, and no trust on first use for this
+    issuer.
     """
     if resolver is None:
         return None
 
     def resolve(alg: Any, kid: str) -> bytes | None:
-        return resolver(issuer_did, str(alg), kid)
+        try:
+            return resolver(issuer_did, str(alg), kid)
+        except PQKeyNotEnrolledError:
+            enrolled.add((str(alg), kid))
+            return None
 
     return resolve
 
@@ -386,7 +425,52 @@ def check(
     pin_new: bool = False,
 ) -> PQCheck:
     """Decide what the container adds, under ``policy``, for a receipt whose
+    Ed25519 signature the caller has already verified.
+
+    This function never sees the Ed25519 signature, so it cannot know that it
+    verified. It therefore never pins: ``pin_new=True`` raises ``ValueError``.
+    Pin through :func:`sm_arp.verify_signature`, :func:`sm_arp.verify_receipt`
+    and the other ``verify_*`` functions, which check the Ed25519 signature first
+    and pin only after every check has accepted the receipt.
+
+    See :func:`_check` for the rest of the contract.
+    """
+    if pin_new:
+        raise ValueError(
+            "check() never pins: it cannot see the Ed25519 signature. Pass "
+            "pq_pin_new to sm_arp.verify_signature or sm_arp.verify_receipt instead"
+        )
+    return _check(
+        present,
+        container,
+        canonical_for,
+        policy=policy,
+        resolver=resolver,
+        binding_store=binding_store,
+        subject=subject,
+        trust_inline_pub=trust_inline_pub,
+    )
+
+
+def _check(
+    present: bool,
+    container: Any,
+    canonical_for: Callable[[dict[str, Any]], bytes],
+    *,
+    policy: str,
+    resolver: PQKeyResolver | None,
+    binding_store: BindingStore | None,
+    subject: str,
+    trust_inline_pub: bool = False,
+    pin_new: bool = False,
+) -> PQCheck:
+    """Decide what the container adds, under ``policy``, for a receipt whose
     Ed25519 signature has already verified.
+
+    Only the ``verify_*`` functions of :mod:`sm_arp.receipts` call this, each
+    after the receipt's Ed25519 signature has verified. With ``pin_new``,
+    ``binding_store`` must be a :class:`PinStage`: the pin is only staged here,
+    and written by the caller once every check has accepted the receipt.
 
     ``subject`` is the receipt's ``issuer_did``: the Ed25519 identity whose key
     verified the signature. It is the issuer ``resolver`` is asked about, and
@@ -396,7 +480,11 @@ def check(
     as a second, unpinned name.
 
     ``trust_inline_pub`` lets a key that only the receipt's own ``pub`` vouches
-    for satisfy ``pq-required``. When ``resolver`` is given and holds no key for
+    for satisfy ``pq-required`` (trust on first use). It applies only to an
+    issuer the verifier has no record of: when the resolver raised
+    :class:`PQKeyNotEnrolledError` for this issuer, or the issuer is pinned, a
+    receipt key that differs from the enrolled one is treated exactly as without
+    the switch (never trusted, never pinned). When ``resolver`` is given and holds no key for
     this issuer, a signature that verifies only under ``pub`` is ``not-checked`` /
     ``key-untrusted`` under ``auto`` too (accepted on the Ed25519 signature,
     unless the issuer is pinned), not ``verified``: an unknown key is not an
@@ -434,6 +522,9 @@ def check(
             "no-container",
             "the receipt carries no post-quantum container",
         )
+    if pin_new and not isinstance(binding_store, PinStage):
+        # A pin is written only by the caller that saw every check pass.
+        raise ValueError("pin_new needs a PinStage in front of the binding store")
     verify_hybrid = _load_verify_hybrid()
     if verify_hybrid is None:
         return _check_without_implementation(
@@ -443,7 +534,8 @@ def check(
         return PQCheck(
             False, True, PQ_FAILED, "malformed-container", "container must be a JSON object"
         )
-    narrowed = _resolver_for_issuer(resolver, subject)
+    enrolled: set[tuple[str, str]] = set()
+    narrowed = _resolver_for_issuer(resolver, subject, enrolled)
     resolved: dict[tuple[str, str], bytes] = {}
 
     def remembering(alg: Any, kid: str) -> bytes | None:
@@ -484,27 +576,37 @@ def check(
         key_source=None if result.key_source is None else str(result.key_source),
         pin_required=bool(result.pin_required),
     )
+    # Trust on first use is for an issuer the verifier has no record of. When the
+    # resolver said it holds keys for this issuer, a receipt key is treated as
+    # without the switch. (A pinned issuer needs nothing here: the profile
+    # implementation already refuses any key but the pinned one.)
+    trust_inline = trust_inline_pub and not enrolled
     if (
         resolver is not None
-        and not trust_inline_pub
+        and not trust_inline
         and checked.status == PQ_VERIFIED
         and checked.key_source == PQ_KEY_INLINE
     ):
         # The verifier has a resolver, and it holds no key for this issuer under
         # any ``kid`` that verified. An unknown key is not an inline key: the
         # signature is not counted as if there were no resolver at all.
+        holds = (
+            "holds other keys for this issuer, so pq_trust_inline_pub does not apply"
+            if enrolled
+            else "holds no such key for this issuer"
+        )
         checked = PQCheck(
             policy == "auto" and not checked.pin_required,
             present,
             PQ_NOT_CHECKED,
             "key-untrusted",
             f"the ML-DSA signature verifies only under the receipt's own 'pub'; the key "
-            f"resolver holds no such key for {subject}",
+            f"resolver {holds} ({subject}); the post-quantum signature is not trusted",
             key_source=PQ_KEY_INLINE,
             pin_required=checked.pin_required,
         )
     if pin_new and binding_store is not None and checked.accepted and not checked.pin_required:
-        return _pin(checked, result, container, binding_store, subject, resolved, trust_inline_pub)
+        return _pin(checked, result, container, binding_store, subject, resolved, trust_inline)
     return checked
 
 

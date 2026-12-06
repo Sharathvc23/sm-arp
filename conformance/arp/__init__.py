@@ -262,8 +262,18 @@ def _pq_container(receipt: dict[str, Any]) -> tuple[bool, Any]:
 
 #: ``resolver(issuer_did, alg, kid) -> raw public key | None``: the ML-DSA key the
 #: verifier trusts **for that issuer**. A key is trusted only for the issuer it
-#: was registered for (pq-signatures.md §5.1).
+#: was registered for (pq-signatures.md §5.1). A resolver that holds keys for the
+#: issuer, and is asked about a ``kid`` that is none of them, may raise an
+#: exception whose class is named ``PQKeyNotEnrolledError`` (such as
+#: ``sm_arp.PQKeyNotEnrolledError``; the harness matches the name so that it
+#: imports no implementation): that entry then has no key, and trust on first use
+#: is refused for the issuer (pq-signatures.md §5.1).
 PQKeyResolver = Callable[[str, str, str], "bytes | None"]
+
+
+def _is_not_enrolled(exc: BaseException) -> bool:
+    """Whether ``exc`` is a resolver's "issuer enrolled, kid unknown" answer."""
+    return any(cls.__name__ == "PQKeyNotEnrolledError" for cls in type(exc).__mro__)
 
 
 class _PinStage:
@@ -295,12 +305,23 @@ class _PinStage:
         return binding
 
     def commit(self) -> str | None:
-        """Write the staged pins. ``None`` on success, else why one was refused."""
+        """Write the staged pins. ``None`` on success, else why one was refused.
+
+        Every staged issuer is read first, so a conflict that already exists
+        writes nothing. The writes are not one transaction: if another writer
+        pins a different key for a staged issuer between that read and its write,
+        the result is a rejection and pins already written for the other issuers
+        stay (pq-signatures.md §6.3).
+        """
         staged, self._staged = self._staged, {}
         if not staged:
             return None
         from sm_signing import BindingConflict
 
+        for subject, binding in staged.items():
+            current = self._store.get(subject)
+            if current is not None and (current.alg, current.kid) != (binding.alg, binding.kid):
+                return f"{subject} was pinned to {current.alg} {current.kid} during verification"
         for subject, binding in staged.items():
             try:
                 written = self._store.pin(subject, binding.alg, binding.kid, pub=binding.pub)
@@ -342,8 +363,37 @@ def verify_pq_signatures(
     trust_inline_pub: bool = False,
     pin_new: bool = False,
 ) -> VerificationResult:
+    """Check both signatures of a receipt: Ed25519 first, then the post-quantum
+    container (pq-signatures.md §5, §6.3).
+
+    The Ed25519 signature is always checked first. A receipt whose Ed25519
+    signature fails is rejected at stage ``signature``, its container is not
+    examined, and nothing is pinned. Only the signatures are checked here; with
+    ``pin_new``, :func:`verify_receipt` pins after every other stage as well.
+    """
+    _check_pq_args(policy, key_resolver, binding_store, trust_inline_pub, pin_new)
+    return _authenticate(
+        receipt,
+        policy=policy,
+        key_resolver=key_resolver,
+        binding_store=binding_store,
+        trust_inline_pub=trust_inline_pub,
+        pin_new=pin_new,
+    )
+
+
+def _verify_pq(
+    receipt: dict[str, Any],
+    *,
+    policy: str,
+    key_resolver: PQKeyResolver | None,
+    binding_store: Any,
+    trust_inline_pub: bool,
+    pin_new: bool,
+) -> VerificationResult:
     """Check the post-quantum container of a receipt whose Ed25519 signature has
-    already verified (pq-signatures.md §5, §6.3).
+    already verified (pq-signatures.md §5, §6.3). Called only by
+    :func:`_authenticate`, after :func:`verify_signature` accepted the receipt.
 
     The container layout, the signing input and the policies are those of the
     hybrid profile, implemented by the ``sm-signing`` package (the ``pq`` extra).
@@ -364,11 +414,15 @@ def verify_pq_signatures(
     pin, unless ``trust_inline_pub`` is set; for a pinned issuer ``auto`` is as
     strict.
 
+    ``trust_inline_pub`` applies only to an issuer the verifier has no record of:
+    when the resolver raised ``PQKeyNotEnrolledError`` for this issuer, or the
+    issuer is pinned, a receipt key that differs from the enrolled one is never
+    trusted and never pinned.
+
     Without the ``pq`` extra a container is not examined: ``auto`` accepts and
     reports ``not-checked`` / ``backend-unavailable``, unless the issuer is pinned
     in ``binding_store``; ``pq-required`` rejects.
     """
-    _check_pq_args(policy, key_resolver, binding_store, trust_inline_pub, pin_new)
     present, container = _pq_container(receipt)
     subject = receipt.get("issuer_did") if isinstance(receipt, dict) else None
 
@@ -426,6 +480,7 @@ def verify_pq_signatures(
         return _canonical_bytes_for_signing(body)
 
     resolved: dict[tuple[str, str], bytes] = {}
+    enrolled: list[str] = []
     resolver = None
     if key_resolver is not None:
         issuer = subject if isinstance(subject, str) else ""
@@ -433,7 +488,13 @@ def verify_pq_signatures(
         def resolver(alg: Any, kid: str) -> Any:
             # Narrowed to this receipt's issuer: a key held for another issuer
             # is never an answer for this one.
-            key = key_resolver(issuer, str(alg), kid)
+            try:
+                key = key_resolver(issuer, str(alg), kid)
+            except Exception as exc:
+                if not _is_not_enrolled(exc):
+                    raise
+                enrolled.append(kid)  # no key; and no trust on first use
+                return None
             if isinstance(key, bytes | bytearray | memoryview):
                 resolved[(str(alg), kid)] = bytes(key)
             return key
@@ -455,23 +516,22 @@ def verify_pq_signatures(
     ok, status, reason = bool(result.accepted), str(result.pq_status), str(result.reason)
     source = None if result.key_source is None else str(result.key_source)
     detail, pin_required = str(result.detail), bool(result.pin_required)
-    if (
-        key_resolver is not None
-        and not trust_inline_pub
-        and (status, source) == ("verified", "inline")
-    ):
+    # Trust on first use is only for an issuer the resolver does not know (§5.1).
+    trust_inline = trust_inline_pub and not enrolled
+    if key_resolver is not None and not trust_inline and (status, source) == ("verified", "inline"):
         # An unknown key is not an inline key (§5.1).
         ok, status, reason = policy == "auto" and not pin_required, "not-checked", "key-untrusted"
-        detail = (
-            "the signature verifies only under the receipt's own 'pub'; "
-            "the resolver holds no such key for this issuer"
+        detail = "the signature verifies only under the receipt's own 'pub'; " + (
+            "the resolver holds other keys for this issuer"
+            if enrolled
+            else "the resolver holds no such key for this issuer"
         )
     if not (pin_new and ok and status == "verified" and not pin_required):
         return done(ok, status, reason, detail, source, pin_required)
     entries = tuple(result.entries)
     if any(str(e.status) != "verified" for e in entries):
         return done(ok, status, reason, detail, source, pin_required)
-    if any(str(e.key_source) == "inline" for e in entries) and not trust_inline_pub:
+    if any(str(e.key_source) == "inline" for e in entries) and not trust_inline:
         # Never pin a key that only the receipt vouches for (§6.3).
         return done(ok, status, reason, detail, source, pin_required)
     from sm_signing import BindingConflict, SigAlg, multikey_decode, multikey_encode
@@ -523,7 +583,7 @@ def _authenticate(
     sig = verify_signature(receipt)
     if not sig.ok:
         return replace(sig, pq_present=_pq_container(receipt)[0])
-    return verify_pq_signatures(
+    return _verify_pq(
         receipt,
         policy=policy,
         key_resolver=key_resolver,
