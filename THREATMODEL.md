@@ -127,7 +127,9 @@ Steps 1–4 are the normative `MUST` of §6.3; 5–10 are where most RPs under-r
    key). `pq_pin_new` pins a key that only the receipt vouches for only together with
    `pq_trust_inline_pub=True`, and writes nothing for a receipt that any stage
    rejects. Once an issuer is pinned, a receipt from it without the pinned key's
-   signature is rejected under `auto` too. Keep `pq_trust_inline_pub` off. Under
+   signature is rejected under `auto` too. Keep `pq_trust_inline_pub` off; if you turn
+   it on, it still never replaces the key of a pinned issuer or of one your resolver
+   holds keys for (have the resolver raise `PQKeyNotEnrolledError`). Under
    `auto` the verdict on a receipt with a wrong post-quantum signature depends on
    whether the `pq` extra is installed: where two parties must agree on a verdict, fix
    the policy. `pq-required` covers the receipt, its grant and the original it

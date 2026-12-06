@@ -50,6 +50,15 @@ vectors are byte-identical. Specified in `spec/arp/0.1/pq-signatures.md`.
   unless another signature verifies under a trusted key. With neither a resolver nor a
   pin, `pq-required` rejects every receipt. `pq_trust_inline_pub=True` opts out of the
   rule; the key is then still reported as `inline`.
+- **Trust on first use never overrides an enrolled issuer.** `pq_trust_inline_pub`
+  applies only to an issuer the verifier has no record of. For a pinned issuer, a
+  different key in the receipt is rejected (`binding-mismatch`). For an issuer whose
+  keys the resolver holds, it is `not-checked` / `key-untrusted`: rejected under
+  `pq-required`, accepted on Ed25519 under `auto`, and never pinned. A resolver tells
+  the verifier that it holds keys for an issuer by raising the new
+  `PQKeyNotEnrolledError` for a `kid` that is none of them, or by returning the
+  issuer's key (the entry then fails, `kid-mismatch`); a resolver that returns `None`
+  cannot be told apart from one that has never heard of the issuer.
 - **A key is trusted for one issuer.** The resolver is
   `pq_key_resolver(issuer_did, alg, kid) -> bytes | None` and answers for the issuer of
   the receipt being checked: a key the verifier holds for one issuer never verifies a
@@ -64,7 +73,9 @@ vectors are byte-identical. Specified in `spec/arp/0.1/pq-signatures.md`.
   defaults: `classical_ok`, `pq_present`, `pq_status` (`verified` / `failed` /
   `not-checked`), `pq_reason`, `pq_detail`, `pq_key_source` (`resolver` / `pinned` /
   `inline`, or `None`), `pq_pin_required`, and the property `pq_verified`. "Not
-  checked" is never reported as verified. Positional construction and equality with
+  checked" is never reported as verified, and `pq_verified` is `True` only for a key
+  the verifier vouches for (`resolver` or `pinned`); a signature that verified only
+  under the receipt's own key gives `None`. Positional construction and equality with
   `VerifyResult(ok, stage, detail)` are unchanged (the new fields do not take part in
   `==`). `pq_reason` values: `verified`, `policy-classical`, `no-container`,
   `key-unavailable`, `key-untrusted`, `backend-unavailable`, `malformed-container`,
@@ -81,7 +92,13 @@ vectors are byte-identical. Specified in `spec/arp/0.1/pq-signatures.md`.
   use). The pin is written last, after every stage of the call has accepted the
   receipt: a receipt rejected for freshness, reversal, authority chain or hash chain,
   and the grant or original of a rejected receipt, leave no pin. `pq_pin_new` without
-  a store raises `ValueError`.
+  a store raises `ValueError`. Nothing is ever pinned from a receipt whose Ed25519
+  signature did not verify: the low-level `sm_arp.pq.check` never pins
+  (`pin_new=True` raises `ValueError`), and the harness's `verify_pq_signatures`
+  checks the Ed25519 signature first. When one verification pins for two issuers and
+  another writer pins one of them in between, the verification is rejected and the
+  pin already written for the other issuer stays; the spec (§6.3) and `PinStage`
+  document this.
 - **A pin makes `auto` strict for that issuer.** When the store holds a pin for the
   issuer, a signature from the pinned key must verify under `auto` as well as
   `pq-required`: a receipt with no container, with its container removed, or that cannot
@@ -99,7 +116,8 @@ vectors are byte-identical. Specified in `spec/arp/0.1/pq-signatures.md`.
   rejected under `pq-required`, and issuing a hybrid receipt raises
   `PQUnavailableError`. An installed `sm-signing` older than 0.3.1 is treated the same
   way. New exports: `PQ_EXTENSION_KEY`, `PQ_KEY_SOURCES`, `PQ_POLICIES`, `PQ_PROFILE`,
-  `PQKeyResolver`, `PQUnavailableError`, `pq_available`, `pq_signing_input`.
+  `PQKeyNotEnrolledError`, `PQKeyResolver`, `PQUnavailableError`, `pq_available`,
+  `pq_signing_input`.
 - **Verification no longer raises on hostile data.** A receipt that cannot be
   canonicalized (a NaN, a non-string member name, a lone surrogate, nesting too deep to
   process) is rejected at the `signature` stage; a wrong-typed `human_summary`,
@@ -114,8 +132,12 @@ vectors are byte-identical. Specified in `spec/arp/0.1/pq-signatures.md`.
 - **Command line.** `arp verify` gains `--pq-policy` and `--pq-key ISSUER_DID=MULTIBASE`
   and prints, for every accepted receipt, what its post-quantum signature established.
   A signature that was present but not checked is reported as not checked, and the
-  summary then does not say "verified". `arp render` marks such a receipt
-  `VERIFIED (Ed25519 only)`.
+  summary then does not say "verified"; one that verifies only under the receipt's own
+  key is reported as "key NOT trusted" and is not counted as verified. `arp render`
+  gains the same `--pq-policy` and `--pq-key` options, marks both kinds of receipt
+  `VERIFIED (Ed25519 only)`, and shows a receipt rejected for its post-quantum
+  signature as `PQ SIGNATURE FAILED` or `PQ REQUIRED, NOT MET`, never with the
+  outcome glyph.
 - **Conformance.** Ten vectors for the profile in `vectors/arp/0.1-pq-signatures/`,
   each marked `"profile": "pq-signatures"` and stating both the verdict of a verifier
   without the profile and the verdict of one with it (`conformance.md` §2.1). The

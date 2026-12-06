@@ -104,6 +104,7 @@ r["extensions"]["stellarminds.ai.hybrid_signatures"]
 res = verify_receipt(r)                      # pq_policy="auto" is the default
 res.ok, res.classical_ok, res.pq_status      # True, True, "verified"
 res.pq_key_source                            # "inline": only the receipt vouches for the key
+res.pq_verified                              # None: no key you trust signed it
 
 verify_receipt(r, pq_policy="classical")     # ignore it: what a pre-0.5 verifier does
 
@@ -129,7 +130,9 @@ The three policies:
 The result always reports the two signatures separately: `classical_ok`, `pq_present`,
 `pq_status` (`"verified"`, `"failed"` or `"not-checked"`), `pq_reason`,
 `pq_key_source` (`"resolver"`, `"pinned"`, `"inline"` or `None`), `pq_pin_required`,
-and `pq_verified` (`True` / `False` / `None`). `ok=True` with
+and `pq_verified` (`True` / `False` / `None`). `pq_verified` is `True` only when the
+signature verified under a key you vouch for (`pq_key_source` `"resolver"` or
+`"pinned"`); under the receipt's own key it is `None`. `ok=True` with
 `pq_status="not-checked"` means the receipt rests on its Ed25519 signature only. A
 post-quantum rejection has `stage == "pq_signature"`.
 
@@ -142,7 +145,9 @@ Things to know:
   `pq_status="not-checked"`, `pq_reason="key-untrusted"`, and the receipt is rejected.
   Give the verifier the issuer's key (`pq_key_resolver`) or pin it
   (`pq_binding_store`). `pq_trust_inline_pub=True` turns the rule off; it then proves
-  only that *some* ML-DSA key signed the receipt.
+  only that *some* ML-DSA key signed the receipt. It applies only to an issuer you have
+  no record of: for a pinned issuer, or one whose keys your resolver holds, a different
+  key in the receipt is never trusted and never pinned.
 - **A key is trusted for one issuer, and the resolver wins.**
   `pq_key_resolver(issuer_did, alg, kid)` returns the raw public key bytes of the key
   you trust **for that issuer**, or `None`. `issuer_did` is the issuer of the receipt
@@ -155,8 +160,12 @@ Things to know:
   one that is used; a `pub` that differs from it rejects the receipt (`key-conflict`).
   When it returns `None`, the receipt's own `pub` is not trusted in its place: the
   signature is `"not-checked"` / `key-untrusted` (accepted on Ed25519 under `auto`,
-  rejected under `pq-required`). If it raises, the receipt is rejected
-  (`resolver-error`), under `auto` too.
+  rejected under `pq-required`). A resolver that holds keys for the issuer, asked
+  about a `kid` that is none of them, should raise `sm_arp.PQKeyNotEnrolledError`
+  (or return the issuer's key): `None` would read as "never heard of this issuer", and
+  `pq_trust_inline_pub` would then let the receipt's own key stand in for the issuer's.
+  If it raises anything else, the receipt is rejected (`resolver-error`), under `auto`
+  too.
 - **Pinning is explicit.** `pq_binding_store` (any object with `get` and `pin`, such as
   `sm_signing.InMemoryBindingStore`) holds one pinned ML-DSA key per `issuer_did`.
   Verifying a receipt only reads it. To pin, either write the pin yourself
@@ -168,7 +177,10 @@ Things to know:
   is pinned. A key that only the receipt's own `pub` vouches for is pinned only if you
   also pass `pq_trust_inline_pub=True`: that is trust on first use, and without the
   opt-in anyone who can produce the issuer's Ed25519 signature could pin a key of their
-  own and lock the real issuer out. Pin while Ed25519 still holds: once it is
+  own and lock the real issuer out. A verification that pins for two issuers (a receipt
+  and its grant) is not one transaction: if another writer pins one of them in
+  between, the verification is rejected and the other issuer's pin stays (spec §6.3).
+  Pin while Ed25519 still holds: once it is
   breakable, a binding is only as good as the record of it made before that point.
 - **A pin makes `auto` strict for that issuer.** Once an issuer is pinned, its receipts
   must carry a signature from the pinned key under `auto` as well: a receipt with the
@@ -192,7 +204,11 @@ Things to know:
 - **The command line.** `arp verify FILE --pq-policy pq-required --pq-key
   ISSUER_DID=MULTIBASE` checks under a policy and a key trusted for that issuer. Every
   accepted receipt gets a line that says what its post-quantum signature established; a
-  signature that was present but not checked is reported as such, never as verified.
+  signature that was present but not checked is reported as such, never as verified,
+  and so is one that verifies only under the receipt's own key ("key NOT trusted").
+  `arp render` takes the same `--pq-policy` and `--pq-key` options, and shows a receipt
+  rejected for its post-quantum signature with a red warning, never with the outcome
+  glyph.
 - **Size and limits.** An ML-DSA-65 signature adds about 7.3 KB to a receipt, or about
   4.6 KB with `issue_receipt(..., include_pq_pub=False)`, which leaves the public key
   out; the verifier then gets it from its resolver or from a pin that recorded it. Do
