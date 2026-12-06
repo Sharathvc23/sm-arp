@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from conformance.arp import compute_chain_link, verify_receipt
+from conformance.arp import PQKeyResolver, compute_chain_link, verify_receipt
 
 # Minimal ANSI styling — keeps render.py free of typer/click so the
 # module can be reused outside the CLI (e.g. a future web Agency Log).
@@ -126,25 +126,63 @@ def _summary(receipt: dict, *, lang: str | None = None) -> str:
     return _CATEGORY_VERB.get(cat, cat).capitalize() + "."
 
 
+#: Labels under which a receipt's body is shown for reference only, with a red
+#: "?" in place of the outcome glyph.
+_REJECTED = frozenset({"FORGED", "MALFORMED", "PQ SIGNATURE FAILED", "PQ REQUIRED, NOT MET"})
+
+
 def _verify_status(
     receipt: dict,
     *,
     priors: dict[str, dict] | None = None,
+    pq_policy: str = "auto",
+    pq_key_resolver: PQKeyResolver | None = None,
 ) -> tuple[str, str, str]:
     """Verify the receipt and classify the outcome for the human-facing view.
 
     Returns ``(label, color, detail)`` where ``label`` is one of:
       - "VERIFIED"          — schema + Ed25519 (and any chain link) all pass
+      - "VERIFIED (Ed25519 only)" — as VERIFIED, but the receipt carries a
+                              post-quantum signature that was not checked, or
+                              that verifies only under the receipt's own key
       - "FORGED"            — Ed25519 signature does not cover the body shown
+      - "PQ SIGNATURE FAILED" — the post-quantum signature does not verify
+      - "PQ REQUIRED, NOT MET" — ``pq-required`` (or a pin) asks for a verified
+                              post-quantum signature under a trusted key, and
+                              there is none
       - "MALFORMED"         — schema validation fails; receipt is structurally invalid
       - "CHAIN UNVERIFIED"  — declares previous_receipt_hash but no prior is on hand
       - "UNVERIFIED"        — anything else (defensive fall-through)
     """
-    result = verify_receipt(receipt, mode="strict", prior_receipts=priors)
+    result = verify_receipt(
+        receipt,
+        mode="strict",
+        prior_receipts=priors,
+        pq_policy=pq_policy,
+        pq_key_resolver=pq_key_resolver,
+    )
+    if result.ok and result.pq_present and result.pq_status != "verified":
+        # Accurate about Ed25519 and silent about the rest would read as "all
+        # checked" (pq-signatures.md §5.4).
+        return (
+            "VERIFIED (Ed25519 only)",
+            _YELLOW,
+            f"post-quantum signature present, NOT checked: {result.pq_reason}",
+        )
+    if result.ok and result.pq_present and result.pq_key_source == "inline":
+        return (
+            "VERIFIED (Ed25519 only)",
+            _YELLOW,
+            "post-quantum signature verifies only under the receipt's own key: key NOT trusted",
+        )
     if result.ok:
         return ("VERIFIED", _GREEN, "schema + Ed25519 signature OK")
     if result.stage == "signature":
         return ("FORGED", _RED, "Ed25519 signature does not cover the body shown")
+    if result.stage == "pq_signature" and result.pq_status == "failed":
+        return ("PQ SIGNATURE FAILED", _RED, f"post-quantum: {result.detail}")
+    if result.stage == "pq_signature":
+        return ("PQ REQUIRED, NOT MET", _RED, f"post-quantum: {result.detail}")
     if result.stage == "schema":
         return ("MALFORMED", _RED, f"schema: {result.detail}")
     if result.stage == "hash_chain":
@@ -166,6 +204,8 @@ def render_receipt(
     priors: dict[str, dict] | None = None,
     lang: str | None = None,
     indent: str = "",
+    pq_policy: str = "auto",
+    pq_key_resolver: PQKeyResolver | None = None,
 ) -> str:
     """Render a single receipt as a diary entry.
 
@@ -179,20 +219,23 @@ def render_receipt(
     trace and threaded through by ``render_trace``).
 
     ``lang`` (BCP 47) selects an alt_summaries entry when present.
+    ``pq_policy`` and ``pq_key_resolver`` are passed to ``verify_receipt``.
     """
     action = receipt.get("action", {})
     outcome = action.get("outcome", "completed")
     glyph = _OUTCOME_GLYPH.get(outcome, "·")
 
-    status_label, status_color, status_detail = _verify_status(receipt, priors=priors)
+    status_label, status_color, status_detail = _verify_status(
+        receipt, priors=priors, pq_policy=pq_policy, pq_key_resolver=pq_key_resolver
+    )
     status_pill = f"{status_color}{_BOLD}{status_label}{_RESET}"
 
     lines: list[str] = []
     ts = _format_timestamp(receipt.get("issued_at", "?"))
     lines.append(f"{indent}{ts}  {status_pill}")
 
-    if status_label in {"FORGED", "MALFORMED"}:
-        # Use "?" not the outcome glyph: a green ✓ next to a FORGED body
+    if status_label in _REJECTED:
+        # Use "?" not the outcome glyph: a green ✓ next to a rejected body
         # would imply success, contradicting the status pill above.
         lines.append(f"{indent}  {_RED}?{_RESET} {_summary(receipt, lang=lang)}")
         lines.append(f"{indent}    {_RED}⚠ {status_detail}{_RESET}")
@@ -250,6 +293,8 @@ def render_trace(
     *,
     show_crypto: bool = False,
     lang: str | None = None,
+    pq_policy: str = "auto",
+    pq_key_resolver: PQKeyResolver | None = None,
 ) -> str:
     """Render a chronological trace, surfacing both edge types inline.
 
@@ -270,7 +315,14 @@ def render_trace(
 
     blocks: list[str] = []
     for r in sorted_trace:
-        block = render_receipt(r, show_crypto=show_crypto, priors=by_chain_link, lang=lang)
+        block = render_receipt(
+            r,
+            show_crypto=show_crypto,
+            priors=by_chain_link,
+            lang=lang,
+            pq_policy=pq_policy,
+            pq_key_resolver=pq_key_resolver,
+        )
 
         gid = r.get("action", {}).get("granted_by_receipt_id")
         if gid and gid in by_id:

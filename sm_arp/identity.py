@@ -27,8 +27,29 @@ def did_from_sk(sk_bytes: bytes) -> str:
     return "did:key:z" + base58.b58encode(_PREFIX + pk).decode()
 
 
+#: Longest ``did:key`` text that is decoded at all. An Ed25519 ``did:key`` is 56
+#: characters; anything longer is refused before base58 decoding, whose cost grows
+#: with the square of the length. The value is a sender-controlled field of every
+#: receipt, so the bound is what keeps one hostile receipt cheap to reject.
+MAX_DID_KEY_CHARS = 64
+
+
 def pubkey_from_did(did: str) -> Ed25519PublicKey:
-    """Resolve a did:key to its Ed25519 public key (inverse of ``did_from_sk``)."""
+    """Resolve a did:key to its Ed25519 public key (inverse of ``did_from_sk``).
+
+    Only the one canonical spelling of an Ed25519 ``did:key`` is accepted: the
+    string ``did_from_sk`` produces for the key. A value that is not a string, is
+    longer than :data:`MAX_DID_KEY_CHARS` (checked before anything is decoded), or
+    decodes to the key but is spelled differently (trailing whitespace, for one)
+    raises ``ValueError``. One key therefore has one name.
+    """
+    if not isinstance(did, str):
+        raise ValueError(f"did:key must be a string, got {type(did).__name__}")
+    if len(did) > MAX_DID_KEY_CHARS:
+        raise ValueError(
+            f"did:key is {len(did)} characters; the limit is {MAX_DID_KEY_CHARS} "
+            "(an Ed25519 did:key has 56)"
+        )
     if not did.startswith("did:key:z"):
         raise ValueError(f"not a did:key: {did!r}")
     raw = base58.b58decode(did[len("did:key:z") :])
@@ -37,6 +58,8 @@ def pubkey_from_did(did: str) -> Ed25519PublicKey:
     pk = raw[len(_PREFIX) :]
     if len(pk) != 32:
         raise ValueError(f"decoded key has wrong length: {len(pk)}")
+    if did != "did:key:z" + base58.b58encode(raw).decode("ascii"):
+        raise ValueError("did:key is not in canonical form")
     return Ed25519PublicKey.from_public_bytes(pk)
 
 

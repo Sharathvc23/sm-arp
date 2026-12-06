@@ -13,7 +13,14 @@ import typer
 from arp_cli import corpus, narrate
 from arp_cli import issue as _issue
 from arp_cli import render as _render
-from conformance.arp import VERIFIER_MODES, compute_chain_link, verify_receipt
+from conformance.arp import (
+    PQ_POLICIES,
+    VERIFIER_MODES,
+    PQKeyResolver,
+    VerificationResult,
+    compute_chain_link,
+    verify_receipt,
+)
 
 app = typer.Typer(
     name="arp",
@@ -67,6 +74,96 @@ def _verify_one(
     return result.ok, result.stage, result.detail
 
 
+def _pq_line(result: VerificationResult) -> str:
+    """What the receipt's post-quantum signature established, in one line.
+
+    Never says "verified" for a signature that was present but not checked
+    (pq-signatures.md §5.4).
+    """
+    if not result.pq_present:
+        return "post-quantum: no signature on this receipt (Ed25519 only)"
+    if result.pq_status == "verified" and result.pq_key_source == "inline":
+        # Only the receipt itself vouches for the key; whoever can forge the
+        # Ed25519 signature can put a key of their own there.
+        return (
+            "post-quantum signature verifies only under the receipt's own key: "
+            "key NOT trusted (no --pq-key for this issuer)"
+        )
+    if result.pq_status == "verified":
+        return f"post-quantum: signature verified (key from {result.pq_key_source})"
+    if result.pq_status == "not-checked":
+        return f"post-quantum signature present, NOT checked: {result.pq_reason}"
+    return f"post-quantum: {result.pq_status} ({result.pq_reason})"
+
+
+def _parse_pq_keys(specs: list[str]) -> dict[str, dict[str, bytes]]:
+    """``--pq-key ISSUER_DID=MULTIBASE`` values as ``{issuer_did: {kid: key}}``."""
+    if not specs:
+        return {}
+    try:
+        from sm_signing import key_id, multikey_decode
+    except ImportError:
+        typer.secho(
+            "error: --pq-key needs the 'pq' extra: pip install 'sm-arp[pq]'",
+            fg=typer.colors.RED,
+            err=True,
+        )
+        raise typer.Exit(code=2) from None
+    keys: dict[str, dict[str, bytes]] = {}
+    for spec in specs:
+        issuer, sep, encoded = spec.partition("=")
+        if not sep or not issuer.startswith("did:key:") or not encoded:
+            typer.secho(
+                f"error: --pq-key expects ISSUER_DID=MULTIBASE_PUBLIC_KEY, got {spec[:80]!r}",
+                fg=typer.colors.RED,
+                err=True,
+            )
+            raise typer.Exit(code=2)
+        try:
+            key = bytes(multikey_decode(encoded)[1])
+        except Exception as exc:
+            typer.secho(f"error: --pq-key for {issuer}: {exc}", fg=typer.colors.RED, err=True)
+            raise typer.Exit(code=2) from exc
+        keys.setdefault(issuer, {})[key_id(key)] = key
+    return keys
+
+
+def _pq_resolver(trusted: dict[str, dict[str, bytes]]) -> PQKeyResolver | None:
+    """The key resolver over the ``--pq-key`` values, or ``None`` when there are none."""
+    if not trusted:
+        return None
+
+    def resolver(issuer_did: str, alg: str, kid: str) -> bytes | None:
+        held = trusted.get(issuer_did)
+        if not held:
+            return None
+        # A key held for this issuer under another kid: answer with it, so the
+        # entry fails instead of being left to the receipt's own key.
+        return held.get(kid, next(iter(held.values())))
+
+    return resolver
+
+
+def _check_pq_policy(pq_policy: str) -> None:
+    if pq_policy not in PQ_POLICIES:
+        typer.secho(
+            f"error: unknown --pq-policy {pq_policy!r}; expected one of {', '.join(PQ_POLICIES)}",
+            fg=typer.colors.RED,
+            err=True,
+        )
+        raise typer.Exit(code=2)
+
+
+_PQ_POLICY_HELP = (
+    "Post-quantum policy: classical (ignore ML-DSA signatures), auto (check them "
+    "when possible) or pq-required (require one under a trusted key)."
+)
+_PQ_KEY_HELP = (
+    "A trusted ML-DSA public key, ISSUER_DID=MULTIBASE. Trusted for that issuer "
+    "only. Repeat for more keys."
+)
+
+
 # ── verify ─────────────────────────────────────────────────────────
 
 
@@ -74,14 +171,23 @@ def _verify_one(
 def verify(
     file: Path = typer.Argument(..., help="Path to a receipt JSON file (or an array of receipts)."),
     mode: str = typer.Option("strict", "--mode", "-m", help="Verifier mode: strict or tolerant."),
+    pq_policy: str = typer.Option("auto", "--pq-policy", help=_PQ_POLICY_HELP),
+    pq_key: list[str] = typer.Option([], "--pq-key", help=_PQ_KEY_HELP),
 ) -> None:
     """Verify a single receipt or a trace (array of receipts).
 
-    Runs schema validation, Ed25519 signature check, (if present) the
-    previous_receipt_hash chain check, and, for a reversal whose original is in
-    the same file, the spec §4.2 issuer check. Auto-detects single vs. trace by
+    Runs schema validation, Ed25519 signature check, the post-quantum signatures
+    under --pq-policy, (if present) the previous_receipt_hash chain check, and,
+    for a reversal whose original is in the same file, the spec §4.2 issuer check
+    (the original under the same policy). Auto-detects single vs. trace by
     inspecting the JSON root. No freshness window is applied: this verifies
     receipts after the fact (spec §3.3).
+
+    Each accepted receipt gets a line saying what its post-quantum signature
+    established. A signature that is present but was not checked (no key, no
+    ML-DSA support) is reported as such, never as verified, and so is one that
+    verifies only under the key the receipt itself carries (no --pq-key for its
+    issuer): that key is not trusted.
     """
     if mode not in VERIFIER_MODES:
         typer.secho(
@@ -90,12 +196,17 @@ def verify(
             err=True,
         )
         raise typer.Exit(code=2)
+    _check_pq_policy(pq_policy)
+    resolver = _pq_resolver(_parse_pq_keys(pq_key))
+
     body = _load(file)
     receipts: list[dict] = body if isinstance(body, list) else [body]
 
     typer.echo()
     plural = "s" if len(receipts) != 1 else ""
-    typer.echo(f"verifying {file}  (mode={mode}, {len(receipts)} receipt{plural})")
+    typer.echo(
+        f"verifying {file}  (mode={mode}, pq-policy={pq_policy}, {len(receipts)} receipt{plural})"
+    )
     typer.echo()
 
     # Build a priors map from the trace itself so hash-chain links can resolve.
@@ -103,7 +214,10 @@ def verify(
         (r["receipt"] if isinstance(r, dict) and "receipt" in r and "version" not in r else r)
         for r in receipts
     ]
-    priors = {compute_chain_link(a): a for a in actuals}
+    priors: dict[str, dict] = {}
+    for a in actuals:
+        with contextlib.suppress(Exception):
+            priors[compute_chain_link(a)] = a
     # The receipts in the file are the originals this verifier holds (spec §4.2).
     originals = {
         a["receipt_id"]: a
@@ -112,20 +226,55 @@ def verify(
     }
 
     failures = 0
+    unchecked = 0
+    untrusted = 0
+    pq_verified = 0
     for idx, actual in enumerate(actuals, start=1):
-        ok_flag, stage, detail = _verify_one(actual, mode, priors=priors, originals=originals)
-        rid = actual.get("receipt_id", "<no-id>")
-        if ok_flag:
+        result = verify_receipt(
+            actual,
+            mode=mode,
+            prior_receipts=priors,
+            originals=originals,
+            pq_policy=pq_policy,
+            pq_key_resolver=resolver,
+        )
+        rid = actual.get("receipt_id", "<no-id>") if isinstance(actual, dict) else "<not-an-object>"
+        if result.ok:
             narrate.ok(f"Receipt {idx} [{rid}] → accepted")
+            narrate.note(_pq_line(result), indent=4)
+            if result.pq_present and result.pq_status == "not-checked":
+                unchecked += 1
+            elif result.pq_status == "verified" and result.pq_key_source == "inline":
+                untrusted += 1
+            elif result.pq_status == "verified":
+                pq_verified += 1
         else:
-            narrate.fail(f"Receipt {idx} [{rid}] → {stage}: {detail}")
+            narrate.fail(f"Receipt {idx} [{rid}] → {result.stage}: {result.detail}")
             failures += 1
 
     typer.echo()
     if failures:
         typer.secho(f"{failures} of {len(receipts)} failed verification.", fg=typer.colors.RED)
         raise typer.Exit(code=1)
-    typer.secho(f"All {len(receipts)} receipt(s) verified.", fg=typer.colors.GREEN)
+    if unchecked or untrusted:
+        notes = []
+        if unchecked:
+            notes.append(f"{unchecked} carry a post-quantum signature that was NOT checked")
+        if untrusted:
+            notes.append(
+                f"{untrusted} carry a post-quantum signature under a key that is NOT trusted"
+            )
+        typer.secho(
+            f"All {len(receipts)} receipt(s) accepted on their Ed25519 signatures; "
+            + "; ".join(notes)
+            + ".",
+            fg=typer.colors.YELLOW,
+        )
+        return
+    suffix = f"; post-quantum signature verified on {pq_verified}" if pq_verified else ""
+    typer.secho(
+        f"All {len(receipts)} receipt(s) verified (Ed25519{suffix}).", fg=typer.colors.GREEN
+    )
 
 
 # ── inspect ────────────────────────────────────────────────────────
@@ -247,6 +396,8 @@ def render(
             "the primary summary (spec §9.2)."
         ),
     ),
+    pq_policy: str = typer.Option("auto", "--pq-policy", help=_PQ_POLICY_HELP),
+    pq_key: list[str] = typer.Option([], "--pq-key", help=_PQ_KEY_HELP),
 ) -> None:
     """Render a receipt or trace as a human-facing diary entry.
 
@@ -260,17 +411,23 @@ def render(
     body is still shown for reference but the human is told not to rely on
     it. For arrays of receipts, sorts by issued_at and surfaces both
     authority links and previous_receipt_hash links inline.
+
+    Receipts are verified under --pq-policy, with the --pq-key keys. A receipt
+    rejected for its post-quantum signature is shown with a red warning, never
+    with the outcome glyph.
     """
+    _check_pq_policy(pq_policy)
+    pq = {"pq_policy": pq_policy, "pq_key_resolver": _pq_resolver(_parse_pq_keys(pq_key))}
     body = _load(file)
     if isinstance(body, list):
-        text = _render.render_trace(body, show_crypto=show_crypto, lang=lang)
+        text = _render.render_trace(body, show_crypto=show_crypto, lang=lang, **pq)
     else:
         receipt = (
             body["receipt"]
             if isinstance(body, dict) and "receipt" in body and "version" not in body
             else body
         )
-        text = _render.render_receipt(receipt, show_crypto=show_crypto, lang=lang)
+        text = _render.render_receipt(receipt, show_crypto=show_crypto, lang=lang, **pq)
     typer.echo(text)
 
 

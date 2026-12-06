@@ -1,6 +1,161 @@
 # Changelog — sm-arp
 
-## Unreleased — verifier MUSTs: freshness, reversal issuer, append-only logs
+## 0.5.0 — optional post-quantum signatures; verifier MUSTs: freshness, reversal issuer, append-only logs
+
+### Post-quantum signatures (optional, additive)
+
+A receipt can now carry a post-quantum signature, ML-DSA (FIPS 204), next to its
+Ed25519 signature. Nothing is replaced. The wire version stays `arp/0.1`, identities
+stay Ed25519 `did:key` values, and every receipt that verified before verifies now.
+Without the new arguments, issuing is byte-for-byte unchanged and the 29 existing
+vectors are byte-identical. Specified in `spec/arp/0.1/pq-signatures.md`.
+
+- **The container lives in `extensions`.** A hybrid receipt has
+  `extensions["stellarminds.ai.hybrid_signatures"] = {"v": 1, "signatures": [{"alg",
+  "kid", "sig", "pub"?}]}`. `extensions` is inside the signed body (spec §12.1), so the
+  Ed25519 signature covers the container, and a verifier that has never heard of it
+  accepts the receipt as before. The released 0.4.0 verifier was run against the new
+  vectors and reaches the documented verdict on each.
+- **`issue_receipt(..., pq_signer=, include_pq_pub=True, extensions=)`.** `pq_signer` is
+  an ML-DSA signer (or several) from the new `pq` extra. Signing is nested: ML-DSA
+  signs the profile prefix plus the receipt's normal canonical bytes without any `sig`;
+  the Ed25519 signature is then computed as always, over the finished container.
+  `include_pq_pub=False` leaves the 1,952-byte public key out. `extensions` sets the
+  receipt's §12.1 extensions object. New `pq_signing_input(receipt)`.
+- **`verify_receipt(..., pq_policy="auto", pq_key_resolver=, pq_binding_store=,
+  pq_trust_inline_pub=False, pq_pin_new=False)`**, and the same five keyword arguments
+  on `verify_signature`, `verify_reversal`, `verify_authority_chain` and
+  `verify_direct_grant`. The Ed25519 signature must verify under every policy. Then:
+  - `"classical"` ignores the container, the resolver and the store;
+  - `"auto"` (default) requires a container that can be checked to verify. A wrong
+    signature, a `kid` that does not match the key, a malformed container or an unknown
+    `alg` rejects. A container that cannot be checked (no `pq` extra, or no key) leaves
+    the receipt accepted on its Ed25519 signature and reported as not checked. Without
+    a resolver, the receipt's own `pub` is accepted as the key here, and reported as
+    such; with a resolver that has no key for the issuer, it is not (`key-untrusted`);
+  - `"pq-required"` requires a post-quantum signature that verifies **under a key the
+    verifier trusts for the receipt's issuer**: one returned by `pq_key_resolver`, or
+    the one pinned for the issuer in `pq_binding_store`. A missing container, key or
+    `pq` extra rejects.
+  The same policy, resolver, store and switches authenticate the receipts a verdict
+  depends on: the original of a reversal and the grant of an authority chain, each
+  under its own issuer. Their reports are in the new `VerifyResult.pq_dependencies`
+  (`PQDependency`). An unknown policy raises `ValueError`, and so does
+  `pq_trust_inline_pub` or `pq_pin_new` under `"classical"`, where neither could do
+  anything. A post-quantum rejection is reported at the new `pq_signature` stage.
+- **A key that only the receipt vouches for does not satisfy `pq-required`.** Whoever
+  can forge the Ed25519 signature can replace the container with one made by an ML-DSA
+  key of their own and put that key in `pub`. Such a signature is reported as
+  `pq_status="not-checked"`, `pq_reason="key-untrusted"`, and the receipt is rejected
+  unless another signature verifies under a trusted key. With neither a resolver nor a
+  pin, `pq-required` rejects every receipt. `pq_trust_inline_pub=True` opts out of the
+  rule; the key is then still reported as `inline`.
+- **Trust on first use never overrides an enrolled issuer.** `pq_trust_inline_pub`
+  applies only to an issuer the verifier has no record of. For a pinned issuer, a
+  different key in the receipt is rejected (`binding-mismatch`). For an issuer whose
+  keys the resolver holds, it is `not-checked` / `key-untrusted`: rejected under
+  `pq-required`, accepted on Ed25519 under `auto`, and never pinned. A resolver tells
+  the verifier that it holds keys for an issuer by raising the new
+  `PQKeyNotEnrolledError` for a `kid` that is none of them, or by returning the
+  issuer's key (the entry then fails, `kid-mismatch`); a resolver that returns `None`
+  cannot be told apart from one that has never heard of the issuer.
+- **A key is trusted for one issuer.** The resolver is
+  `pq_key_resolver(issuer_did, alg, kid) -> bytes | None` and answers for the issuer of
+  the receipt being checked: a key the verifier holds for one issuer never verifies a
+  receipt, grant or original in another issuer's name, under `pq-required` or under
+  `auto`. When it answers `None`, the receipt's own `pub` is not trusted in its place.
+- **The key resolver is always asked, and its key wins.** The resolver
+  is consulted for every signature, with or without `pub`. A `pub` that is not the key
+  the resolver returned rejects the receipt (`key-conflict`). A resolver that raises,
+  or returns something other than key bytes or `None`, rejects it (`resolver-error`)
+  instead of raising or being read as "no key".
+- **`VerifyResult` reports the two signatures separately.** New fields, all with
+  defaults: `classical_ok`, `pq_present`, `pq_status` (`verified` / `failed` /
+  `not-checked`), `pq_reason`, `pq_detail`, `pq_key_source` (`resolver` / `pinned` /
+  `inline`, or `None`), `pq_pin_required`, and the property `pq_verified`. "Not
+  checked" is never reported as verified, and `pq_verified` is `True` only for a key
+  the verifier vouches for (`resolver` or `pinned`); a signature that verified only
+  under the receipt's own key gives `None`. Positional construction and equality with
+  `VerifyResult(ok, stage, detail)` are unchanged (the new fields do not take part in
+  `==`). `pq_reason` values: `verified`, `policy-classical`, `no-container`,
+  `key-unavailable`, `key-untrusted`, `backend-unavailable`, `malformed-container`,
+  `unknown-alg`, `kid-mismatch`, `key-conflict`, `bad-signature`, `binding-mismatch`,
+  `invalid-subject`, `resolver-error`, `canonicalizer-error`.
+- **Key binding, without implicit pinning.** `pq_binding_store` holds one pinned ML-DSA
+  key per `issuer_did`, looked up under the receipt's `issuer_did` in its canonical
+  spelling (any other spelling of the same key is rejected, `invalid-subject`).
+  Verification only reads the store. A pin is written by the caller, or by
+  `pq_pin_new=True`: for an issuer without a pin, when the receipt is accepted and every
+  post-quantum signature verified under a key the resolver returned for that issuer,
+  the key of the strongest parameter set is pinned. A key that only the receipt's own
+  `pub` vouches for is pinned only with `pq_trust_inline_pub=True` (trust on first
+  use). The pin is written last, after every stage of the call has accepted the
+  receipt: a receipt rejected for freshness, reversal, authority chain or hash chain,
+  and the grant or original of a rejected receipt, leave no pin. `pq_pin_new` without
+  a store raises `ValueError`. Nothing is ever pinned from a receipt whose Ed25519
+  signature did not verify: the low-level `sm_arp.pq.check` never pins
+  (`pin_new=True` raises `ValueError`), and the harness's `verify_pq_signatures`
+  checks the Ed25519 signature first. When one verification pins for two issuers and
+  another writer pins one of them in between, the verification is rejected and the
+  pin already written for the other issuer stays; the spec (§6.3) and `PinStage`
+  document this.
+- **A pin makes `auto` strict for that issuer.** When the store holds a pin for the
+  issuer, a signature from the pinned key must verify under `auto` as well as
+  `pq-required`: a receipt with no container, with its container removed, or that cannot
+  be checked is rejected (`pq_pin_required` is true), and a signature from any other key
+  is rejected with `binding-mismatch`. Issuers without a pin are unaffected. This also
+  holds when the `pq` extra is missing. The spec states the limit plainly: once Ed25519
+  is breakable, a binding is only as good as the record of it made before that point.
+- **Input limits.** A container is bounded before anything in it is decoded: at most 8
+  signatures; `pub` 4,096, `sig` 8,192 and `kid` exactly 71 characters; 32 levels of
+  nesting and 1,024 nested objects and arrays. A container over a limit is rejected as
+  `malformed-container`. Issuing with more than 8 post-quantum signers is refused.
+- **New optional extra `pq`** (`pip install 'sm-arp[pq]'`, which brings in
+  `sm-signing[pq]>=0.3.1`). The core dependencies are unchanged. Without the extra the
+  library imports and works: a container is reported as not checked under `auto`,
+  rejected under `pq-required`, and issuing a hybrid receipt raises
+  `PQUnavailableError`. An installed `sm-signing` older than 0.3.1 is treated the same
+  way. New exports: `PQ_EXTENSION_KEY`, `PQ_KEY_SOURCES`, `PQ_POLICIES`, `PQ_PROFILE`,
+  `PQKeyNotEnrolledError`, `PQKeyResolver`, `PQUnavailableError`, `pq_available`,
+  `pq_signing_input`.
+- **Verification no longer raises on hostile data.** A receipt that cannot be
+  canonicalized (a NaN, a non-string member name, a lone surrogate, nesting too deep to
+  process) is rejected at the `signature` stage; a wrong-typed `human_summary`,
+  `outcome` or `category` at `structure`; a wrong-typed `granted_by_receipt_id` at
+  `authority_chain`; a predecessor that cannot be canonicalized at `hash_chain`. The
+  conformance harness returns a verdict for the same inputs.
+- **`issuer_did` has one spelling and a length limit.** `pubkey_from_did` (and
+  `vrp.pubkey_from_did_key`) refuse a non-string, anything longer than 64 characters
+  before decoding it (base58 decoding costs the square of the length), and any spelling
+  of a key other than the canonical one, such as one with trailing whitespace. New
+  `identity.MAX_DID_KEY_CHARS`.
+- **Command line.** `arp verify` gains `--pq-policy` and `--pq-key ISSUER_DID=MULTIBASE`
+  and prints, for every accepted receipt, what its post-quantum signature established.
+  A signature that was present but not checked is reported as not checked, and the
+  summary then does not say "verified"; one that verifies only under the receipt's own
+  key is reported as "key NOT trusted" and is not counted as verified. `arp render`
+  gains the same `--pq-policy` and `--pq-key` options, marks both kinds of receipt
+  `VERIFIED (Ed25519 only)`, and shows a receipt rejected for its post-quantum
+  signature as `PQ SIGNATURE FAILED` or `PQ REQUIRED, NOT MET`, never with the
+  outcome glyph.
+- **Conformance.** Ten vectors for the profile in `vectors/arp/0.1-pq-signatures/`,
+  each marked `"profile": "pq-signatures"` and stating both the verdict of a verifier
+  without the profile and the verdict of one with it (`conformance.md` §2.1). The
+  second is stated per verifier configuration: a vector that carries its key in `pub`
+  is rejected under `pq-required` by a verifier with no key of its own
+  (`key-untrusted`), and its `pq_variants` give the verdicts of a verifier whose
+  resolver holds the key, whose store has a pin for the issuer, or that opted in to
+  trusting `pub`, holds the key for a different issuer only, or holds another key for
+  this issuer. Trusted keys are given per issuer (`pq_trusted_keys`). The harness gains
+  `pq_policy` / `pq_key_resolver` / `pq_binding_store` / `pq_trust_inline_pub` /
+  `pq_pin_new`, the `pq_signature` stage, `pq_key_source`, `classical_ok` and
+  `pq_pin_required`; it applies the policy to the original of a reversal, writes pins
+  only for an accepted receipt, and without the `pq` extra rejects only a pinned issuer,
+  as the library does. The `arp/0.1` corpus, its count and its suite digest are
+  unchanged. New schema `schema/arp/0.1/pq-signatures.schema.json` for the extension
+  value, carrying the limits above; no existing schema changed.
+
+### Verifier MUSTs: freshness, reversal issuer, append-only logs
 
 Public API changes are additive except the log behaviour below. No receipt bytes,
 signature or chain link changes; the 25 existing vectors are byte-identical.

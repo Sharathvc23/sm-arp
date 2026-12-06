@@ -12,7 +12,8 @@ do not address.
 - [Portable Evidence, Local Trust](https://datatracker.ietf.org/doc/draft-chandra-portable-evidence-local-trust/) — related IETF Internet-Draft that cites ARP receipts and the verifiable reputation module.
 - **[WHITEPAPER.md](./WHITEPAPER.md)** — motivation, design choices, and how ARP fits the portfolio.
 - **[spec/arp/0.1/spec.md](./spec/arp/0.1/spec.md)** — the canonical normative document (RFC-style).
-- **[THREATMODEL.md](./THREATMODEL.md)** — what a receipt does and does not prove, threats A1–A10, the delegation/transparency trust-rung roadmap, and a verifier checklist.
+- **[spec/arp/0.1/pq-signatures.md](./spec/arp/0.1/pq-signatures.md)** — optional extension: a post-quantum (ML-DSA, FIPS 204) signature next to the Ed25519 one. The wire version stays `arp/0.1`.
+- **[THREATMODEL.md](./THREATMODEL.md)** — what a receipt does and does not prove, threats A1–A11, the delegation/transparency trust-rung roadmap, and a verifier checklist.
 
 ## Use it as a library
 
@@ -74,17 +75,166 @@ read and write them.
 reach the conformance harness's verdict on every vector, so the library and the harness
 cannot disagree on any vector.
 
+### Post-quantum signatures (optional)
+
+Receipts are long-lived, and an Ed25519 signature would not survive a large quantum
+computer. A receipt can carry a second signature, ML-DSA (FIPS 204), next to the
+Ed25519 one. Nothing is replaced: the wire version stays `arp/0.1`, identities stay
+Ed25519 `did:key` values, and a receipt with the extra signature is still a valid
+receipt for every existing verifier. The full rules are in
+[`spec/arp/0.1/pq-signatures.md`](./spec/arp/0.1/pq-signatures.md).
+
+It needs the optional `pq` extra, which installs the `sm-signing` package (0.3.1 or
+later) from PyPI:
+
+```bash
+pip install 'sm-arp[pq]'
+```
+
+```python
+from sm_signing import SigAlg, generate_secret, load_signer
+
+# An ML-DSA-65 key. The secret is a 32-byte seed; store it like any signing key.
+pq = load_signer(SigAlg.ML_DSA_65, generate_secret(SigAlg.ML_DSA_65))
+
+r = issue_receipt(me, principal_did=me.did, action=action, pq_signer=pq)
+r["extensions"]["stellarminds.ai.hybrid_signatures"]
+# {"v": 1, "signatures": [{"alg": "ml-dsa-65", "kid": "sha256:…", "sig": "…", "pub": "z…"}]}
+
+res = verify_receipt(r)                      # pq_policy="auto" is the default
+res.ok, res.classical_ok, res.pq_status      # True, True, "verified"
+res.pq_key_source                            # "inline": only the receipt vouches for the key
+res.pq_verified                              # None: no key you trust signed it
+
+verify_receipt(r, pq_policy="classical")     # ignore it: what a pre-0.5 verifier does
+
+# Require it. The verifier must already trust the issuer's ML-DSA key: here, a
+# resolver over the keys it holds, one per issuer. The key a receipt carries in
+# "pub" is not enough, and neither is a key held for some other issuer.
+trusted = {me.did: pq.public_key_bytes()}
+res = verify_receipt(r, pq_policy="pq-required",
+                     pq_key_resolver=lambda issuer_did, alg, kid: trusted.get(issuer_did))
+res.ok, res.pq_key_source                    # True, "resolver"
+
+verify_receipt(r, pq_policy="pq-required").ok   # False: pq_reason == "key-untrusted"
+```
+
+The three policies:
+
+| `pq_policy` | What it requires |
+|---|---|
+| `"classical"` | The Ed25519 signature. The post-quantum signature is ignored. |
+| `"auto"` (default) | The Ed25519 signature. If a post-quantum signature is present and can be checked, it must verify: a wrong signature, a `kid` that does not match its key, a malformed container or an unknown `alg` rejects the receipt. If it cannot be checked (the `pq` extra is not installed, or the key is not available), the receipt is accepted and `pq_status` is `"not-checked"`. With no resolver, the receipt's own `pub` is accepted as the key, and reported as `pq_key_source == "inline"`; with a resolver that has no key for the issuer, it is not (`"not-checked"`, `pq_reason == "key-untrusted"`). |
+| `"pq-required"` | Both, and the post-quantum signature must verify under **a key the verifier trusts for the receipt's issuer**: one returned by `pq_key_resolver`, or the one pinned for the issuer in `pq_binding_store`. A receipt without one is rejected, including when the `pq` extra is missing. With neither a resolver nor a pin, every receipt is rejected. |
+
+The result always reports the two signatures separately: `classical_ok`, `pq_present`,
+`pq_status` (`"verified"`, `"failed"` or `"not-checked"`), `pq_reason`,
+`pq_key_source` (`"resolver"`, `"pinned"`, `"inline"` or `None`), `pq_pin_required`,
+and `pq_verified` (`True` / `False` / `None`). `pq_verified` is `True` only when the
+signature verified under a key you vouch for (`pq_key_source` `"resolver"` or
+`"pinned"`); under the receipt's own key it is `None`. `ok=True` with
+`pq_status="not-checked"` means the receipt rests on its Ed25519 signature only. A
+post-quantum rejection has `stage == "pq_signature"`.
+
+Things to know:
+
+- **`pq-required` needs a key from you, not from the receipt.** Anyone who can forge the
+  Ed25519 signature can also replace the post-quantum signature with one made by a key
+  of their own and put that key in `pub`. So a signature that verifies only under the
+  receipt's own `pub` does not satisfy `pq-required`: it is reported as
+  `pq_status="not-checked"`, `pq_reason="key-untrusted"`, and the receipt is rejected.
+  Give the verifier the issuer's key (`pq_key_resolver`) or pin it
+  (`pq_binding_store`). `pq_trust_inline_pub=True` turns the rule off; it then proves
+  only that *some* ML-DSA key signed the receipt. It applies only to an issuer you have
+  no record of: for a pinned issuer, or one whose keys your resolver holds, a different
+  key in the receipt is never trusted and never pinned.
+- **A key is trusted for one issuer, and the resolver wins.**
+  `pq_key_resolver(issuer_did, alg, kid)` returns the raw public key bytes of the key
+  you trust **for that issuer**, or `None`. `issuer_did` is the issuer of the receipt
+  being checked (for a grant or an original, its own issuer). Never answer for one
+  issuer with a key you hold for another: if you did, every party whose key you hold
+  could sign in every other party's name. The simplest resolver is a map from
+  `issuer_did` to that issuer's key; it answers with the issuer's key whatever the
+  `kid`, so a signature under any other key fails (`kid-mismatch`) under `auto` too.
+  The resolver is asked for every signature, with or without `pub`, and its key is the
+  one that is used; a `pub` that differs from it rejects the receipt (`key-conflict`).
+  When it returns `None`, the receipt's own `pub` is not trusted in its place: the
+  signature is `"not-checked"` / `key-untrusted` (accepted on Ed25519 under `auto`,
+  rejected under `pq-required`). A resolver that holds keys for the issuer, asked
+  about a `kid` that is none of them, should raise `sm_arp.PQKeyNotEnrolledError`
+  (or return the issuer's key): `None` would read as "never heard of this issuer", and
+  `pq_trust_inline_pub` would then let the receipt's own key stand in for the issuer's.
+  If it raises anything else, the receipt is rejected (`resolver-error`), under `auto`
+  too.
+- **Pinning is explicit.** `pq_binding_store` (any object with `get` and `pin`, such as
+  `sm_signing.InMemoryBindingStore`) holds one pinned ML-DSA key per `issuer_did`.
+  Verifying a receipt only reads it. To pin, either write the pin yourself
+  (`store.pin(issuer_did, alg, kid, pub=...)`) or pass `pq_pin_new=True`, which pins
+  the key of an accepted receipt whose every post-quantum signature verified, for an
+  issuer that has no pin yet. The pin is written last, after every check of the call
+  has accepted the receipt (freshness, reversal, authority chain, hash chain); a
+  rejected receipt never leaves one. Only a key your resolver returned for that issuer
+  is pinned. A key that only the receipt's own `pub` vouches for is pinned only if you
+  also pass `pq_trust_inline_pub=True`: that is trust on first use, and without the
+  opt-in anyone who can produce the issuer's Ed25519 signature could pin a key of their
+  own and lock the real issuer out. A verification that pins for two issuers (a receipt
+  and its grant) is not one transaction: if another writer pins one of them in
+  between, the verification is rejected and the other issuer's pin stays (spec §6.3).
+  Pin while Ed25519 still holds: once it is
+  breakable, a binding is only as good as the record of it made before that point.
+- **A pin makes `auto` strict for that issuer.** Once an issuer is pinned, its receipts
+  must carry a signature from the pinned key under `auto` as well: a receipt with the
+  container removed, one that cannot be checked, and one signed by another key are all
+  rejected. Issuers without a pin are unaffected.
+- **`auto` is a migration policy.** It catches a post-quantum signature that is present
+  and wrong. It does not stop an attacker who can forge Ed25519 from removing the
+  container, or replacing it with their own, and re-signing. Use `pq-required` with
+  trusted keys, or pin the issuers you care about, for that.
+- **Referenced receipts.** The policy, resolver and store you pass also apply to the
+  grant (`grants=`) and to the original of a reversal (`originals=`), each under its
+  own issuer. Under `pq-required` the verifier needs a trusted key for each issuer
+  involved. The result's `pq_status` is about the receipt you verified; the grant's or
+  original's report is in `pq_dependencies`, so a hybrid action backed by a
+  classical-only grant is visible under `auto`.
+- **Same verdict in two places.** Under `auto` the verdict on a receipt with a wrong
+  post-quantum signature depends on whether the `pq` extra is installed. Where two
+  parties must reach the same verdict (for example, one builds a reputation ledger and
+  another recomputes it), fix the policy explicitly: `"classical"`, or
+  `"pq-required"` with keys both trust.
+- **The command line.** `arp verify FILE --pq-policy pq-required --pq-key
+  ISSUER_DID=MULTIBASE` checks under a policy and a key trusted for that issuer. Every
+  accepted receipt gets a line that says what its post-quantum signature established; a
+  signature that was present but not checked is reported as such, never as verified,
+  and so is one that verifies only under the receipt's own key ("key NOT trusted").
+  `arp render` takes the same `--pq-policy` and `--pq-key` options, and shows a receipt
+  rejected for its post-quantum signature with a red warning, never with the outcome
+  glyph.
+- **Size and limits.** An ML-DSA-65 signature adds about 7.3 KB to a receipt, or about
+  4.6 KB with `issue_receipt(..., include_pq_pub=False)`, which leaves the public key
+  out; the verifier then gets it from its resolver or from a pin that recorded it. Do
+  not put a hybrid receipt in an HTTP header unless you have checked the size limits
+  end to end. A verifier bounds what it reads before decoding it: at most 8
+  signatures, 4,096 characters of `pub`, 8,192 of `sig`, 32 levels of nesting. A
+  container over a limit is rejected as malformed.
+- **Without the extra** everything else works. `verify_receipt` reports a post-quantum
+  signature as `"not-checked"` (reason `backend-unavailable`) under `auto` and rejects
+  under `pq-required`; `issue_receipt(pq_signer=...)` raises `PQUnavailableError`. A
+  pin still binds: a receipt from a pinned issuer is rejected, because nothing can be
+  verified.
+
 ## Layout
 
-- `sm_arp/` — the consumable library: `identity` (Ed25519 + did:key), `receipts` (build/sign/verify/canonical/chain), `store` (SQLite Issuer/Agency Log).
+- `sm_arp/` — the consumable library: `identity` (Ed25519 + did:key), `receipts` (build/sign/verify/canonical/chain), `pq` (optional post-quantum signatures), `store` (SQLite Issuer/Agency Log).
 - `arp_cli/` — the `arp` command-line tool (`pip install 'sm-arp[cli]'`).
 - `WHITEPAPER.md` — design rationale and portfolio positioning.
 - `spec/arp/0.1/spec.md` — the canonical normative receipt spec (RFC-style).
+- `spec/arp/0.1/pq-signatures.md` — optional extension: post-quantum (ML-DSA) signatures carried in `extensions`.
 - `spec/arp/0.1/conformance.md` — ARP conformance criteria; points at `sm-conformance` for the badge.
 - `spec/arp/0.1/governance.md` — stewardship and the path to public publication.
 - `spec/arp/0.1/dat-companion.md` — the Delegated Authority Token sketch the authority chain references.
 - `schema/arp/0.1/` — JSON Schemas (Draft 2020-12) for the receipt envelope.
 - `vectors/arp/0.1/` — 29 language-agnostic receipt vectors.
+- `vectors/arp/0.1-pq-signatures/` — 10 vectors for the optional post-quantum signatures extension (not part of the corpus above).
 - `conformance/arp/` — framework-agnostic Python conformance harness for receipts.
 
 ## The conformance badge lives in sm-conformance

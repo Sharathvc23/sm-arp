@@ -18,7 +18,9 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
           cache: pip
-      - run: pip install -e ".[conformance,cli,dev]"
+      # `pq` is the optional post-quantum signatures extra. It is installed here so
+      # the hybrid-signature tests run in CI instead of being skipped.
+      - run: pip install -e ".[conformance,cli,dev,pq]"
       # Lint + format gate over the whole tree (lib + harness + CLI + tests).
       - run: ruff check .
       - run: ruff format --check .
@@ -27,3 +29,7 @@ jobs:
       # Full suite via testpaths (sm_arp lib + conformance + cli) — not just
       # conformance/, so the consumable library's own tests gate every PR.
       - run: pytest -v
+        env:
+          # The post-quantum tests skip when the `pq` extra is missing. In CI that
+          # must be a failure, never a skip.
+          SM_ARP_REQUIRE_PQ: "1"

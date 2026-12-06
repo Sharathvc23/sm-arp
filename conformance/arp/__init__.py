@@ -3,7 +3,9 @@
 Public entry points:
 
     verify_receipt(receipt: dict, *, mode: str = "strict", prior_receipts=None,
-                   originals=None, now=None, max_skew_seconds=None) -> VerificationResult
+                   originals=None, now=None, max_skew_seconds=None,
+                   pq_policy="auto", pq_key_resolver=None, pq_binding_store=None,
+                   pq_trust_inline_pub=False, pq_pin_new=False) -> VerificationResult
 
 Loads JSON Schemas with $ref resolution, validates the receipt envelope,
 verifies the Ed25519 signature against canonicalized bytes, and then, each only
@@ -11,6 +13,14 @@ when the caller supplies the context it needs: ``issued_at`` freshness against a
 reference instant (``now``, spec §3.3), a reversal's issuer against the original
 it reverses (``originals``, spec §4.2), and the hash chain (``prior_receipts``,
 spec §6.4; ``compute_chain_link(prior_receipt)`` gives the link).
+
+A receipt that carries post-quantum signatures (the optional profile in
+``spec/arp/0.1/pq-signatures.md``) has them checked after the Ed25519 signature,
+under ``pq_policy``. ``pq-required`` counts only a key the verifier trusts (its
+``pq_key_resolver``, or a pin in ``pq_binding_store``), not the key a receipt
+carries itself. The plain ``arp/0.1`` corpus carries no post-quantum signature,
+so its run is the same under every policy. The profile's own vectors live in
+``vectors/arp/0.1-pq-signatures/`` and are run by ``test_arp_v01_pq.py``.
 
 The harness is intentionally framework-agnostic: nothing in this package
 imports any runtime-specific modules. Any ARP implementation can
@@ -23,8 +33,8 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -53,8 +63,24 @@ class VerificationResult:
     """
 
     ok: bool
-    stage: str  # one of: schema, signature, freshness, reversal, hash_chain, accepted
+    # one of: schema, signature, pq_signature, freshness, reversal, hash_chain, accepted
+    stage: str
     detail: str
+    # The post-quantum signature report (pq-signatures.md §6), separate from the
+    # verdict: `ok=True` with `pq_status="not-checked"` means the receipt rests on
+    # its Ed25519 signature only.
+    pq_present: bool = False
+    pq_status: str = "not-checked"  # verified | failed | not-checked
+    pq_reason: str = "not-evaluated"
+    # Where the key behind `pq_status` came from: resolver | pinned | inline, or
+    # None when no key was used. "inline" means only the receipt's own `pub`
+    # vouches for the key.
+    pq_key_source: str | None = None
+    # The Ed25519 signature: True verified, False did not, None not reached.
+    classical_ok: bool | None = None
+    # The binding store held a pin for the issuer, so a verified signature from
+    # the pinned key was required, under `auto` as well.
+    pq_pin_required: bool = False
 
     @classmethod
     def accepted(cls) -> VerificationResult:
@@ -118,53 +144,464 @@ def _canonical_bytes_for_signing(receipt: dict[str, Any]) -> bytes:
     return jcs.canonicalize(body)
 
 
-def _pubkey_from_did(did_key: str) -> Ed25519PublicKey:
+#: Longest ``issuer_did`` that is decoded at all. An Ed25519 ``did:key`` has 56
+#: characters; base58 decoding costs the square of the length, so anything longer
+#: is refused before it is decoded (pq-signatures.md §5.6).
+MAX_DID_KEY_CHARS = 64
+_ED25519_MULTICODEC = b"\xed\x01"
+# base64 of a 64-byte Ed25519 signature.
+_ED25519_SIGNATURE_CHARS = 88
+# Why a receipt cannot be canonicalized or validated: not JSON (NaN, Infinity, a
+# lone surrogate, an integer out of range) or nested too deeply. A verdict, never
+# an error.
+_UNPROCESSABLE = (ValueError, TypeError, RecursionError, OverflowError)
+
+
+def _pubkey_from_did(did_key: object) -> Ed25519PublicKey:
     """Decode a did:key string into an Ed25519PublicKey.
 
-    Expects the multibase-z-base58btc form over multicodec 0xed01 || pubkey32.
+    Expects the multibase-z-base58btc form over multicodec 0xed01 || pubkey32, in
+    its one canonical spelling. A non-string, a value longer than
+    :data:`MAX_DID_KEY_CHARS` (refused before decoding) or another spelling of the
+    same key (trailing whitespace, for one) raises ``ValueError``.
     """
     import base58
 
+    if not isinstance(did_key, str):
+        raise ValueError(f"issuer_did must be a string, got {type(did_key).__name__}")
+    if len(did_key) > MAX_DID_KEY_CHARS:
+        raise ValueError(
+            f"issuer_did is {len(did_key)} characters; the limit is {MAX_DID_KEY_CHARS}"
+        )
     if not did_key.startswith("did:key:z"):
         raise ValueError(f"Unsupported DID method: {did_key!r}")
     body = did_key[len("did:key:z") :]
     decoded = base58.b58decode(body)
-    if len(decoded) != 34 or decoded[:2] != b"\xed\x01":
+    if len(decoded) != 34 or decoded[:2] != _ED25519_MULTICODEC:
         raise ValueError("Not a did:key Ed25519 record")
+    if base58.b58encode(decoded).decode("ascii") != body:
+        raise ValueError("issuer_did is not the canonical spelling of its key")
     pubkey32 = decoded[2:]
     return Ed25519PublicKey.from_public_bytes(pubkey32)
 
 
+def _canonical_issuer(did_key: object) -> bool:
+    """Whether ``did_key`` is an Ed25519 did:key in its one canonical spelling."""
+    try:
+        _pubkey_from_did(did_key)
+    except Exception:
+        return False
+    return True
+
+
 def verify_signature(receipt: dict[str, Any]) -> VerificationResult:
-    """Verify the Ed25519 signature over canonical bytes (no schema check)."""
+    """Verify the Ed25519 signature over canonical bytes (no schema check).
+
+    Never raises for a bad receipt: every sender-controlled field is bounded
+    before it is decoded, and a receipt that cannot be canonicalized is a
+    ``signature`` failure."""
+    if not isinstance(receipt, dict):
+        return VerificationResult(
+            False, "signature", "receipt is not a JSON object", classical_ok=False
+        )
     sig_b64 = receipt.get("signature", "")
     issuer_did = receipt.get("issuer_did", "")
     if not sig_b64 or not issuer_did:
-        return VerificationResult(False, "signature", "missing signature or issuer_did")
+        return VerificationResult(
+            False, "signature", "missing signature or issuer_did", classical_ok=False
+        )
     try:
         pubkey = _pubkey_from_did(issuer_did)
     except Exception as e:
-        return VerificationResult(False, "signature", f"invalid issuer_did: {e}")
+        return VerificationResult(
+            False, "signature", f"invalid issuer_did: {e}", classical_ok=False
+        )
 
     try:
+        if isinstance(sig_b64, str) and len(sig_b64) > _ED25519_SIGNATURE_CHARS:
+            raise ValueError(f"{len(sig_b64)} characters")
         sig_bytes = base64.b64decode(sig_b64, validate=True)
     except Exception as e:
-        return VerificationResult(False, "signature", f"signature base64 decode failed: {e}")
+        return VerificationResult(
+            False, "signature", f"signature base64 decode failed: {e}", classical_ok=False
+        )
 
     if len(sig_bytes) != 64:
-        return VerificationResult(False, "signature", f"signature length {len(sig_bytes)} ≠ 64")
+        return VerificationResult(
+            False, "signature", f"signature length {len(sig_bytes)} ≠ 64", classical_ok=False
+        )
 
-    canonical = _canonical_bytes_for_signing(receipt)
+    try:
+        canonical = _canonical_bytes_for_signing(receipt)
+    except _UNPROCESSABLE as e:
+        return VerificationResult(
+            False, "signature", f"receipt cannot be canonicalized: {e}", classical_ok=False
+        )
     try:
         pubkey.verify(sig_bytes, canonical)
     except InvalidSignature:
-        return VerificationResult(False, "signature", "Ed25519 verification failed")
-    return VerificationResult.accepted()
+        return VerificationResult(
+            False, "signature", "Ed25519 verification failed", classical_ok=False
+        )
+    return replace(VerificationResult.accepted(), classical_ok=True)
+
+
+# ── post-quantum signatures (optional profile, pq-signatures.md) ───
+
+PQ_EXTENSION_KEY = "stellarminds.ai.hybrid_signatures"
+PQ_POLICIES = ("classical", "auto", "pq-required")
+
+
+def _pq_container(receipt: dict[str, Any]) -> tuple[bool, Any]:
+    """``(present, value)`` of the hybrid container in ``receipt['extensions']``."""
+    extensions = receipt.get("extensions") if isinstance(receipt, dict) else None
+    if not isinstance(extensions, dict) or PQ_EXTENSION_KEY not in extensions:
+        return False, None
+    return True, extensions[PQ_EXTENSION_KEY]
+
+
+#: ``resolver(issuer_did, alg, kid) -> raw public key | None``: the ML-DSA key the
+#: verifier trusts **for that issuer**. A key is trusted only for the issuer it
+#: was registered for (pq-signatures.md §5.1). A resolver that holds keys for the
+#: issuer, and is asked about a ``kid`` that is none of them, may raise an
+#: exception whose class is named ``PQKeyNotEnrolledError`` (such as
+#: ``sm_arp.PQKeyNotEnrolledError``; the harness matches the name so that it
+#: imports no implementation): that entry then has no key, and trust on first use
+#: is refused for the issuer (pq-signatures.md §5.1).
+PQKeyResolver = Callable[[str, str, str], "bytes | None"]
+
+
+def _is_not_enrolled(exc: BaseException) -> bool:
+    """Whether ``exc`` is a resolver's "issuer enrolled, kid unknown" answer."""
+    return any(cls.__name__ == "PQKeyNotEnrolledError" for cls in type(exc).__mro__)
+
+
+class _PinStage:
+    """A binding store that holds new pins back until the verdict is in.
+
+    Reads go through to the verifier's store; a pin requested while verifying is
+    kept here and is visible to the rest of that verification. :meth:`commit`
+    writes it, and is called only when the whole receipt has been accepted.
+    """
+
+    def __init__(self, store: Any) -> None:
+        self._store = store
+        self._staged: dict[str, Any] = {}
+
+    def get(self, subject: str) -> Any:
+        staged = self._staged.get(subject)
+        return staged if staged is not None else self._store.get(subject)
+
+    def pin(self, subject: str, alg: Any, kid: str, *, pub: str | None = None) -> Any:
+        from sm_signing import BindingConflict, PinnedBinding
+
+        existing = self.get(subject)
+        if existing is not None:
+            if (existing.alg, existing.kid) == (alg, kid):
+                return existing
+            raise BindingConflict(f"{subject} is already pinned to {existing.alg} {existing.kid}")
+        binding = PinnedBinding(subject=subject, alg=alg, kid=kid, first_seen=0.0, pub=pub)
+        self._staged[subject] = binding
+        return binding
+
+    def commit(self) -> str | None:
+        """Write the staged pins. ``None`` on success, else why one was refused.
+
+        Every staged issuer is read first, so a conflict that already exists
+        writes nothing. The writes are not one transaction: if another writer
+        pins a different key for a staged issuer between that read and its write,
+        the result is a rejection and pins already written for the other issuers
+        stay (pq-signatures.md §6.3).
+        """
+        staged, self._staged = self._staged, {}
+        if not staged:
+            return None
+        from sm_signing import BindingConflict
+
+        for subject, binding in staged.items():
+            current = self._store.get(subject)
+            if current is not None and (current.alg, current.kid) != (binding.alg, binding.kid):
+                return f"{subject} was pinned to {current.alg} {current.kid} during verification"
+        for subject, binding in staged.items():
+            try:
+                written = self._store.pin(subject, binding.alg, binding.kid, pub=binding.pub)
+            except BindingConflict as exc:
+                return str(exc)
+            if (written.alg, written.kid) != (binding.alg, binding.kid):
+                return f"{subject} is pinned to {written.alg} {written.kid}"
+        return None
+
+
+def _check_pq_args(
+    policy: str, key_resolver: Any, binding_store: Any, trust_inline_pub: Any, pin_new: Any
+) -> None:
+    """Caller mistakes raise; they never select a weaker check."""
+    if not isinstance(policy, str) or policy not in PQ_POLICIES:
+        raise ValueError(f"unknown pq_policy {policy!r}; expected one of {PQ_POLICIES}")
+    for name, value in (("trust_inline_pub", trust_inline_pub), ("pin_new", pin_new)):
+        if not isinstance(value, bool):
+            raise TypeError(f"{name} must be a bool, got {type(value).__name__}")
+    if pin_new and binding_store is None:
+        raise ValueError("pin_new needs a binding store")
+    if policy == "classical" and (trust_inline_pub or pin_new):
+        raise ValueError("trust_inline_pub and pin_new have no effect under policy 'classical'")
+    if key_resolver is not None and not callable(key_resolver):
+        raise TypeError("pq_key_resolver must be callable: (issuer_did, alg, kid) -> bytes | None")
+    if binding_store is not None and not (
+        callable(getattr(binding_store, "get", None))
+        and callable(getattr(binding_store, "pin", None))
+    ):
+        raise TypeError("pq_binding_store must have get(subject) and pin(subject, alg, kid, pub=)")
+
+
+def verify_pq_signatures(
+    receipt: dict[str, Any],
+    *,
+    policy: str = "auto",
+    key_resolver: PQKeyResolver | None = None,
+    binding_store: Any = None,
+    trust_inline_pub: bool = False,
+    pin_new: bool = False,
+) -> VerificationResult:
+    """Check both signatures of a receipt: Ed25519 first, then the post-quantum
+    container (pq-signatures.md §5, §6.3).
+
+    The Ed25519 signature is always checked first. A receipt whose Ed25519
+    signature fails is rejected at stage ``signature``, its container is not
+    examined, and nothing is pinned. Only the signatures are checked here; with
+    ``pin_new``, :func:`verify_receipt` pins after every other stage as well.
+    """
+    _check_pq_args(policy, key_resolver, binding_store, trust_inline_pub, pin_new)
+    return _authenticate(
+        receipt,
+        policy=policy,
+        key_resolver=key_resolver,
+        binding_store=binding_store,
+        trust_inline_pub=trust_inline_pub,
+        pin_new=pin_new,
+    )
+
+
+def _verify_pq(
+    receipt: dict[str, Any],
+    *,
+    policy: str,
+    key_resolver: PQKeyResolver | None,
+    binding_store: Any,
+    trust_inline_pub: bool,
+    pin_new: bool,
+) -> VerificationResult:
+    """Check the post-quantum container of a receipt whose Ed25519 signature has
+    already verified (pq-signatures.md §5, §6.3). Called only by
+    :func:`_authenticate`, after :func:`verify_signature` accepted the receipt.
+
+    The container layout, the signing input and the policies are those of the
+    hybrid profile, implemented by the ``sm-signing`` package (the ``pq`` extra).
+    This function supplies what is ARP's own: where the container lives, how the
+    receipt is canonicalized (§6.1, with every entry's ``sig`` removed), and that
+    the identity a key is trusted for, and pinned to, is the receipt's
+    ``issuer_did``.
+
+    ``key_resolver(issuer_did, alg, kid)`` is the verifier's source of trusted
+    keys, per issuer: it is asked about this receipt's ``issuer_did``, for every
+    entry, and its answer wins over the entry's ``pub``. When it is given and
+    answers ``None``, a signature that verifies only under ``pub`` is not counted
+    (``not-checked`` / ``key-untrusted``) unless ``trust_inline_pub`` is set.
+    ``binding_store`` holds pinned keys per ``issuer_did``; it is read, and
+    written only with ``pin_new``, and then only with a key the resolver returned
+    for this issuer (or, with ``trust_inline_pub``, the receipt's own key). Under
+    ``pq-required`` a signature counts only under a key from the resolver or the
+    pin, unless ``trust_inline_pub`` is set; for a pinned issuer ``auto`` is as
+    strict.
+
+    ``trust_inline_pub`` applies only to an issuer the verifier has no record of:
+    when the resolver raised ``PQKeyNotEnrolledError`` for this issuer, or the
+    issuer is pinned, a receipt key that differs from the enrolled one is never
+    trusted and never pinned.
+
+    Without the ``pq`` extra a container is not examined: ``auto`` accepts and
+    reports ``not-checked`` / ``backend-unavailable``, unless the issuer is pinned
+    in ``binding_store``; ``pq-required`` rejects.
+    """
+    present, container = _pq_container(receipt)
+    subject = receipt.get("issuer_did") if isinstance(receipt, dict) else None
+
+    def done(
+        ok: bool,
+        status: str,
+        reason: str,
+        detail: str,
+        key_source: str | None = None,
+        pin_required: bool = False,
+    ) -> VerificationResult:
+        return VerificationResult(
+            ok,
+            "accepted" if ok else "pq_signature",
+            detail,
+            pq_present=present,
+            pq_status=status,
+            pq_reason=reason,
+            pq_key_source=key_source,
+            classical_ok=True,
+            pq_pin_required=pin_required,
+        )
+
+    required = policy == "pq-required"
+    if policy == "classical":
+        return done(True, "not-checked", "policy-classical", "container ignored by policy")
+    if not present and binding_store is None:
+        return done(not required, "not-checked", "no-container", "no post-quantum container")
+    if binding_store is not None and not _canonical_issuer(subject):
+        # A pin is looked up under issuer_did, so it must be the one spelling of
+        # one key; any other value is not a second, unpinned name.
+        return done(
+            False,
+            "failed",
+            "invalid-subject",
+            "a binding store needs issuer_did to be a canonical Ed25519 did:key",
+        )
+    try:
+        # KeySource marks a release that applies the trusted-key rule; an older
+        # install is treated as absent instead of being asked to enforce it.
+        from sm_signing import KeySource, verify_hybrid  # noqa: F401
+    except ImportError:
+        reason = "backend-unavailable" if present else "no-container"
+        detail = "post-quantum container not checked: the 'pq' extra is not installed"
+        if binding_store is None:
+            return done(not required, "not-checked", reason, detail)
+        pinned = binding_store.get(subject) is not None
+        return done(not required and not pinned, "not-checked", reason, detail, pin_required=pinned)
+    if present and container is None:
+        return done(False, "failed", "malformed-container", "container must be a JSON object")
+
+    def canonical_without_sigs(stripped: dict[str, Any]) -> bytes:
+        body = dict(receipt)
+        body["extensions"] = {**receipt["extensions"], PQ_EXTENSION_KEY: stripped}
+        return _canonical_bytes_for_signing(body)
+
+    resolved: dict[tuple[str, str], bytes] = {}
+    enrolled: list[str] = []
+    resolver = None
+    if key_resolver is not None:
+        issuer = subject if isinstance(subject, str) else ""
+
+        def resolver(alg: Any, kid: str) -> Any:
+            # Narrowed to this receipt's issuer: a key held for another issuer
+            # is never an answer for this one.
+            try:
+                key = key_resolver(issuer, str(alg), kid)
+            except Exception as exc:
+                if not _is_not_enrolled(exc):
+                    raise
+                enrolled.append(kid)  # no key; and no trust on first use
+                return None
+            if isinstance(key, bytes | bytearray | memoryview):
+                resolved[(str(alg), kid)] = bytes(key)
+            return key
+
+    try:
+        result = verify_hybrid(
+            container if present else None,
+            canonical_without_sigs,
+            classical_ok=True,
+            policy=policy,
+            resolver=resolver,
+            binding_store=binding_store,
+            subject=subject if binding_store is not None else None,
+            trust_inline_pub=trust_inline_pub,
+            pin_new=False,
+        )
+    except RecursionError:
+        return done(False, "failed", "malformed-container", "container nested too deeply")
+    ok, status, reason = bool(result.accepted), str(result.pq_status), str(result.reason)
+    source = None if result.key_source is None else str(result.key_source)
+    detail, pin_required = str(result.detail), bool(result.pin_required)
+    # Trust on first use is only for an issuer the resolver does not know (§5.1).
+    trust_inline = trust_inline_pub and not enrolled
+    if key_resolver is not None and not trust_inline and (status, source) == ("verified", "inline"):
+        # An unknown key is not an inline key (§5.1).
+        ok, status, reason = policy == "auto" and not pin_required, "not-checked", "key-untrusted"
+        detail = "the signature verifies only under the receipt's own 'pub'; " + (
+            "the resolver holds other keys for this issuer"
+            if enrolled
+            else "the resolver holds no such key for this issuer"
+        )
+    if not (pin_new and ok and status == "verified" and not pin_required):
+        return done(ok, status, reason, detail, source, pin_required)
+    entries = tuple(result.entries)
+    if any(str(e.status) != "verified" for e in entries):
+        return done(ok, status, reason, detail, source, pin_required)
+    if any(str(e.key_source) == "inline" for e in entries) and not trust_inline:
+        # Never pin a key that only the receipt vouches for (§6.3).
+        return done(ok, status, reason, detail, source, pin_required)
+    from sm_signing import BindingConflict, SigAlg, multikey_decode, multikey_encode
+
+    choice = max(entries, key=lambda e: int(str(e.alg).rsplit("-", 1)[-1]))
+    alg, kid = SigAlg(str(choice.alg)), str(choice.kid)
+    key = resolved.get((str(alg), kid))
+    if key is None:
+        pubs = [
+            e.get("pub")
+            for e in container.get("signatures", [])
+            if isinstance(e, dict) and (e.get("alg"), e.get("kid")) == (str(alg), kid)
+        ]
+        key = multikey_decode(pubs[0])[1] if pubs and isinstance(pubs[0], str) else None
+    if key is None:
+        return done(ok, status, reason, detail, source, pin_required)
+    try:
+        written = binding_store.pin(subject, alg, kid, pub=multikey_encode(alg, key))
+    except BindingConflict as exc:
+        return done(False, "failed", "binding-mismatch", str(exc))
+    if (written.alg, written.kid) != (alg, kid):
+        return done(False, "failed", "binding-mismatch", f"{subject} is pinned to another key")
+    return done(ok, status, reason, detail, source, pin_required)
+
+
+def _with_pq(result: VerificationResult, pq: VerificationResult) -> VerificationResult:
+    """``result`` carrying the signature report of ``pq``."""
+    return replace(
+        result,
+        pq_present=pq.pq_present,
+        pq_status=pq.pq_status,
+        pq_reason=pq.pq_reason,
+        pq_key_source=pq.pq_key_source,
+        classical_ok=pq.classical_ok,
+        pq_pin_required=pq.pq_pin_required,
+    )
+
+
+def _authenticate(
+    receipt: dict[str, Any],
+    *,
+    policy: str,
+    key_resolver: PQKeyResolver | None,
+    binding_store: Any,
+    trust_inline_pub: bool,
+    pin_new: bool,
+) -> VerificationResult:
+    """Both signatures of ``receipt``: Ed25519, then the container under ``policy``."""
+    sig = verify_signature(receipt)
+    if not sig.ok:
+        return replace(sig, pq_present=_pq_container(receipt)[0])
+    return _verify_pq(
+        receipt,
+        policy=policy,
+        key_resolver=key_resolver,
+        binding_store=binding_store,
+        trust_inline_pub=trust_inline_pub,
+        pin_new=pin_new,
+    )
 
 
 def validate_schema(receipt: dict[str, Any]) -> VerificationResult:
     """Run the receipt against the JSON Schema. Returns failure on first error."""
-    errors = list(_VALIDATOR.iter_errors(receipt))
+    try:
+        errors = list(_VALIDATOR.iter_errors(receipt))
+    except _UNPROCESSABLE as e:
+        # Nested beyond what the validator can walk: a verdict, not an error.
+        return VerificationResult(
+            False, "schema", f"receipt cannot be validated: {type(e).__name__}"
+        )
     if errors:
         first = errors[0]
         detail = f"{first.message} at {list(first.absolute_path)}"
@@ -218,17 +655,67 @@ def verify_freshness(
 
 
 def verify_reversal(
-    receipt: dict[str, Any], originals: Mapping[str, dict[str, Any]]
+    receipt: dict[str, Any],
+    originals: Mapping[str, dict[str, Any]],
+    *,
+    pq_policy: str = "auto",
+    pq_key_resolver: PQKeyResolver | None = None,
+    pq_binding_store: Any = None,
+    pq_trust_inline_pub: bool = False,
+    pq_pin_new: bool = False,
 ) -> VerificationResult:
     """Spec §4.2: a reversal's issuer must be the original receipt's issuer.
 
     ``originals`` holds the receipts the verifier has, keyed by ``receipt_id``. A
     receipt that is not a reversal passes, and so does a reversal whose original
     is not held (the rule cannot be evaluated). A held original must sit under
-    its own ``receipt_id`` and carry a valid signature before its ``issuer_did``
-    is compared. A receipt that names itself as the one it reverses fails.
+    its own ``receipt_id`` and be authenticated before its ``issuer_did`` is
+    compared: its Ed25519 signature, and its post-quantum signatures under the
+    same policy, resolver, binding store and switches as the reversal
+    (pq-signatures.md §5.5). Under ``pq-required`` an original without a
+    post-quantum signature verified under a key trusted for its issuer
+    authenticates nothing. A receipt that names itself as the one it reverses
+    fails. With ``pq_pin_new`` a key is pinned for the original's issuer only if
+    this check accepts.
     """
-    action = receipt.get("action")
+    _check_pq_args(pq_policy, pq_key_resolver, pq_binding_store, pq_trust_inline_pub, pq_pin_new)
+    stage = _PinStage(pq_binding_store) if pq_pin_new else None
+    result = _reversal(
+        receipt,
+        originals,
+        policy=pq_policy,
+        key_resolver=pq_key_resolver,
+        binding_store=stage if stage is not None else pq_binding_store,
+        trust_inline_pub=pq_trust_inline_pub,
+        pin_new=pq_pin_new,
+    )
+    return _finish(result, stage)
+
+
+def _finish(result: VerificationResult, stage: _PinStage | None) -> VerificationResult:
+    """Write the staged pins, only for an accepted result (pin last)."""
+    if stage is None or not result.ok:
+        return result
+    conflict = stage.commit()
+    if conflict is None:
+        return result
+    return replace(
+        result,
+        ok=False,
+        stage="pq_signature",
+        detail=conflict,
+        pq_status="failed",
+        pq_reason="binding-mismatch",
+        pq_key_source=None,
+    )
+
+
+def _reversal(
+    receipt: dict[str, Any],
+    originals: Mapping[str, dict[str, Any]],
+    **pq: Any,
+) -> VerificationResult:
+    action = receipt.get("action") if isinstance(receipt, dict) else None
     if not isinstance(action, dict) or "reversal_of_receipt_id" not in action:
         return VerificationResult.accepted()
     target = action["reversal_of_receipt_id"]
@@ -249,7 +736,7 @@ def verify_reversal(
         return VerificationResult(
             False, "reversal", f"originals index key {target} does not match its receipt_id"
         )
-    authentic = verify_signature(original)
+    authentic = _authenticate(original, **pq)
     if not authentic.ok:
         return VerificationResult(
             False, "reversal", f"original {target} signature: {authentic.detail}"
@@ -269,19 +756,37 @@ def verify_receipt(
     originals: Mapping[str, dict[str, Any]] | None = None,
     now: datetime | None = None,
     max_skew_seconds: int | None = None,
+    pq_policy: str = "auto",
+    pq_key_resolver: PQKeyResolver | None = None,
+    pq_binding_store: Any = None,
+    pq_trust_inline_pub: bool = False,
+    pq_pin_new: bool = False,
 ) -> VerificationResult:
     """Top-level verification pipeline.
 
     Order:
       1. Schema validation
-      2. Signature verification
-      3. Freshness (only when ``now`` is supplied): ``issued_at`` within
+      2. Signature verification (Ed25519)
+      3. Post-quantum signatures (pq-signatures.md), under ``pq_policy``:
+         ``"auto"`` (default) checks a container when it can and otherwise
+         accepts on the Ed25519 signature; ``"pq-required"`` requires a
+         post-quantum signature that verifies under a key the verifier trusts;
+         ``"classical"`` ignores the container. A receipt without a container
+         passes this step under ``"classical"``, and under ``"auto"`` unless its
+         issuer is pinned. ``pq_key_resolver(issuer_did, alg, kid)`` is the
+         verifier's source of trusted keys, per issuer; ``pq_binding_store``
+         holds pinned keys per ``issuer_did`` and is written only with
+         ``pq_pin_new``, and then only after every stage below has accepted the
+         receipt; ``pq_trust_inline_pub`` lets the receipt's own ``pub`` satisfy
+         ``"pq-required"``. See :func:`verify_pq_signatures`.
+      4. Freshness (only when ``now`` is supplied): ``issued_at`` within
          ``max_skew_seconds`` (default 300) of ``now``. Vectors that carry a
          ``verifier_now`` are run with it. Without ``now`` the receipt is being
          verified after the fact and no window applies (spec §3.3).
-      4. Reversal issuer (only when ``originals`` is supplied, keyed by
-         ``receipt_id``): see :func:`verify_reversal`.
-      5. Hash chain verification (if previous_receipt_hash present AND
+      5. Reversal issuer (only when ``originals`` is supplied, keyed by
+         ``receipt_id``): see :func:`verify_reversal`. The original is
+         authenticated under the same post-quantum arguments.
+      6. Hash chain verification (if previous_receipt_hash present AND
          a matching prior receipt is supplied via ``prior_receipts`` keyed
          by hash)
 
@@ -294,59 +799,100 @@ def verify_receipt(
 
     ``mode`` must be ``"strict"`` or ``"tolerant"``; anything else raises
     ``ValueError`` instead of silently behaving as tolerant. A naive ``now``, a
-    negative or non-int ``max_skew_seconds``, or ``max_skew_seconds`` without
-    ``now`` also raise.
+    negative or non-int ``max_skew_seconds``, ``max_skew_seconds`` without
+    ``now``, an unknown ``pq_policy``, a non-``bool`` switch, ``pq_pin_new``
+    without a store, or either switch under ``"classical"`` also raise. A bad
+    receipt never raises: whatever its shape, size or depth, it gets a verdict.
+
+    This harness has no authority-chain stage (spec §4.5), so the grant half of
+    pq-signatures.md §5.5 is not exercised through it.
     """
     if mode not in VERIFIER_MODES:
         raise ValueError(f"unknown verifier mode {mode!r}; expected one of {VERIFIER_MODES}")
+    _check_pq_args(pq_policy, pq_key_resolver, pq_binding_store, pq_trust_inline_pub, pq_pin_new)
     window = DEFAULT_MAX_SKEW_SECONDS if max_skew_seconds is None else max_skew_seconds
     if now is None:
         if max_skew_seconds is not None:
             raise ValueError("max_skew_seconds has no effect without now")
     else:
         _check_window_args(now, window)
+    stage = _PinStage(pq_binding_store) if pq_pin_new else None
+    pq: dict[str, Any] = {
+        "policy": pq_policy,
+        "key_resolver": pq_key_resolver,
+        "binding_store": stage if stage is not None else pq_binding_store,
+        "trust_inline_pub": pq_trust_inline_pub,
+        "pin_new": pq_pin_new,
+    }
+    return _finish(_receipt(receipt, mode, prior_receipts, originals, now, window, pq), stage)
+
+
+def _receipt(
+    receipt: dict[str, Any],
+    mode: str,
+    prior_receipts: dict[str, dict[str, Any]] | None,
+    originals: Mapping[str, dict[str, Any]] | None,
+    now: datetime | None,
+    window: int,
+    pq: dict[str, Any],
+) -> VerificationResult:
     schema_res = validate_schema(receipt)
     if not schema_res.ok:
         return schema_res
 
-    sig_res = verify_signature(receipt)
-    if not sig_res.ok:
-        return sig_res
+    pq_res = _authenticate(receipt, **pq)
+    if not pq_res.ok:
+        return pq_res
 
     if now is not None:
         fresh_res = verify_freshness(receipt, now=now, max_skew_seconds=window)
         if not fresh_res.ok:
-            return fresh_res
+            return _with_pq(fresh_res, pq_res)
 
     if originals is not None:
-        reversal_res = verify_reversal(receipt, originals)
+        reversal_res = _reversal(receipt, originals, **pq)
         if not reversal_res.ok:
-            return reversal_res
+            return _with_pq(reversal_res, pq_res)
 
     prev_hash = receipt.get("previous_receipt_hash")
     if prev_hash:
         if prior_receipts is None or prev_hash not in prior_receipts:
             if mode == "strict":
-                return VerificationResult(
-                    False,
-                    "hash_chain",
-                    f"previous_receipt_hash {prev_hash} not satisfied by any provided prior",
+                return _with_pq(
+                    VerificationResult(
+                        False,
+                        "hash_chain",
+                        f"previous_receipt_hash {prev_hash} not satisfied by any provided prior",
+                    ),
+                    pq_res,
                 )
-            return VerificationResult(
-                True,
-                "accepted",
-                "chain claim recorded; prior not provided (tolerant mode)",
+            return _with_pq(
+                VerificationResult(
+                    True,
+                    "accepted",
+                    "chain claim recorded; prior not provided (tolerant mode)",
+                ),
+                pq_res,
             )
         prior = prior_receipts[prev_hash]
-        recomputed = compute_chain_link(prior)
+        try:
+            recomputed = compute_chain_link(prior)
+        except _UNPROCESSABLE as e:
+            return _with_pq(
+                VerificationResult(False, "hash_chain", f"prior cannot be canonicalized: {e}"),
+                pq_res,
+            )
         if recomputed != prev_hash:
-            return VerificationResult(
-                False,
-                "hash_chain",
-                f"declared {prev_hash} does not match recomputed {recomputed}",
+            return _with_pq(
+                VerificationResult(
+                    False,
+                    "hash_chain",
+                    f"declared {prev_hash} does not match recomputed {recomputed}",
+                ),
+                pq_res,
             )
 
-    return VerificationResult.accepted()
+    return _with_pq(VerificationResult.accepted(), pq_res)
 
 
 def compute_chain_link(prior_receipt: dict[str, Any]) -> str:
@@ -367,11 +913,16 @@ def compute_chain_link(prior_receipt: dict[str, Any]) -> str:
 
 __all__ = [
     "DEFAULT_MAX_SKEW_SECONDS",
+    "MAX_DID_KEY_CHARS",
+    "PQ_EXTENSION_KEY",
+    "PQ_POLICIES",
     "VERIFIER_MODES",
+    "PQKeyResolver",
     "VerificationResult",
     "compute_chain_link",
     "validate_schema",
     "verify_freshness",
+    "verify_pq_signatures",
     "verify_receipt",
     "verify_reversal",
     "verify_signature",

@@ -39,6 +39,8 @@ A receipt binds, in one signed object, the facts a human and a third party need 
 
 The whole is signed with the issuing agent's Ed25519 key over a canonical encoding of the receipt. A receipt is therefore both immediately legible to a human and independently verifiable by a machine — neither property sacrificed for the other. The wire format is documented in [`SPEC.md`](spec/arp/0.1/spec.md) §3–§7.
 
+**Post-quantum signatures (optional).** A receipt is a long-lived record: it may be checked years after it was signed, and an Ed25519 signature would not survive an adversary with a large quantum computer. A receipt can therefore carry a second signature, ML-DSA (FIPS 204), next to the Ed25519 one. It is stored in the receipt's `extensions` object, inside the signed body, so the wire version stays `arp/0.1` and a verifier that has never heard of it accepts the receipt exactly as before. The agent's identity stays its Ed25519 `did:key`. A verifier chooses a policy: ignore the second signature (`classical`), check it whenever it can and say when it could not (`auto`, the default), or require it under an ML-DSA key the verifier already trusts (`pq-required`). The key a receipt carries with it is not such a key: whoever could forge the Ed25519 signature could supply that too. The design choice is that migration must not break anything: nothing that verifies today stops verifying, and "not checked" is never reported as "verified". The limit is stated plainly in [`pq-signatures.md`](spec/arp/0.1/pq-signatures.md): once Ed25519 is breakable, the tie between an agent's Ed25519 identity and its ML-DSA key is only as good as the record of it made before that point, so verifiers that care should record keys early, and deliberately: checking a receipt never pins a key as a side effect.
+
 ARP specifies the *shape* of a receipt when one is emitted. It does **not** specify *which* actions an agent must record — that is a runtime policy decision, and increasingly a regulatory one. ARP is domain-neutral: it applies to a refund-arbitration agent under SLA constraints, a procurement agent moving money, or a scheduling agent booking on a person's behalf, without forking.
 
 ## 3. Why a Receipt Is a Separate Primitive
@@ -65,7 +67,7 @@ Consequence: the `human_summary` is a first-class, length-bounded field, not a d
 
 A receipt carries the issuer's `did:key`; verification needs only that and standard cryptography — no issuer service, no registry on the path.
 
-Consequence: a regulator, insurer, or downstream agent that has never contacted the issuing runtime can confirm a receipt unforged. The human's record does not depend on the continued cooperation of the party that produced it.
+Consequence: a regulator, insurer, or downstream agent that has never contacted the issuing runtime can confirm a receipt unforged. The optional post-quantum signature (§2) keeps this property: it is checked offline with the same canonical bytes, and its public key can travel in the receipt. A verifier that *requires* the post-quantum signature uses a key from its own record instead (a key it was given, or one it pinned earlier), which is local as well. The human's record does not depend on the continued cooperation of the party that produced it.
 
 ### 4.3 Runtime- and transport-agnostic
 

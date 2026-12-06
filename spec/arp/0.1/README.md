@@ -22,12 +22,14 @@ As agents move from chat-only assistants to systems that purchase, file, decide,
 | Path | Purpose |
 |---|---|
 | `spec.md` | The full normative specification — RFC-style. **Source of truth.** |
+| `pq-signatures.md` | Optional extension: a post-quantum (ML-DSA, FIPS 204) signature next to the Ed25519 one, carried in `extensions`. The wire version stays `arp/0.1`. |
 | `conformance.md` | ARP conformance criteria; points at [`sm-conformance`](https://github.com/Sharathvc23/sm-conformance) for the signed badge. |
 | `dat-companion.md` | One-page sketch of the companion Delegated Authority Token spec referenced by ARP's `authority_chain`. **DRAFT, not normative.** |
 | `governance.md` | Stewardship, change process, and the path to public publication. |
 | `CHANGELOG.md` | Per-version history. |
 | `../../schema/arp/0.1/` | JSON Schemas (Draft 2020-12) for the receipt envelope. |
-| `../../vectors/arp/0.1/` | 25 language-agnostic golden receipt vectors. |
+| `../../vectors/arp/0.1/` | 29 language-agnostic golden receipt vectors. |
+| `../../vectors/arp/0.1-pq-signatures/` | 10 vectors for the optional post-quantum signatures extension, kept apart from the corpus above. |
 | `../../conformance/arp/` | Reference Python conformance harness that executes the vectors. |
 
 ## Status of v0.1
@@ -36,6 +38,7 @@ As agents move from chat-only assistants to systems that purchase, file, decide,
 - **Schemas:** Complete draft.
 - **Vectors:** 29 vectors covering core action categories, hash-chain semantics, `issued_at` freshness, the reversal issuer rule, negative cases, and edge cases.
 - **Conformance harness:** `conformance/arp/test_arp_v01.py` — framework-agnostic; any runtime in any language passes the same vectors.
+- **Post-quantum signatures:** optional extension, specified in `pq-signatures.md`, with its own schema (`schema/arp/0.1/pq-signatures.schema.json`), vectors and harness tests (`conformance/arp/test_arp_v01_pq.py`). It is not required for conformance.
 
 This protocol is **published-spec-first** via [labs.stellarminds.ai/arp](https://labs.stellarminds.ai/arp), not submitted to an external standards body. The signed conformance badge is produced by [`sm-conformance`](https://github.com/Sharathvc23/sm-conformance); see `governance.md` for the path to publication.
 

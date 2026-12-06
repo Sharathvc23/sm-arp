@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sm-arp"
-version = "0.4.0"
+version = "0.5.0"
 description = "Agency Receipt Protocol — receipt envelope spec + language-agnostic conformance harness. Points at sm-conformance for the signed badge."
 readme = "README.md"
 requires-python = ">=3.11"
 license = {file = "LICENSE"}
 authors = [{ name = "stellarminds.ai" }]
-keywords = ["arp", "agency-receipt", "accountability", "ed25519", "did-key", "agents", "receipts"]
+keywords = ["arp", "agency-receipt", "accountability", "ed25519", "did-key", "agents", "receipts", "post-quantum", "ml-dsa"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -37,6 +37,16 @@ conformance = [
     "jsonschema>=4.21",
     "referencing>=0.30",
     "sm-conformance>=0.3.1",
+]
+# Post-quantum signatures on receipts (spec/arp/0.1/pq-signatures.md): an ML-DSA
+# (FIPS 204) signature next to the Ed25519 one. Optional on purpose: `sm_arp`
+# imports it lazily, so building and verifying receipts works without it. A
+# verifier without this extra reports a receipt's post-quantum signature as
+# "not checked", and rejects it under the `pq-required` policy. 0.3.1 is the
+# floor: it is the first release in which `pq-required` counts only a key the
+# verifier trusts, verification never pins a key by itself, and input is bounded.
+pq = [
+    "sm-signing[pq]>=0.3.1",
 ]
 # Command-line tool (`arp_cli`) — a repo/dev tool, run from a checkout via
 # `python -m arp_cli.cli`. Not shipped in the wheel (it depends on the conformance
@@ -101,6 +111,12 @@ files = ["sm_arp"]
 # `jcs` (JSON Canonicalization Scheme) ships no type stubs / py.typed marker;
 # ignore the missing-import error for this third-party dep only.
 module = "jcs.*"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# `sm-signing` is the optional `pq` extra, imported lazily. It is typed; this only
+# keeps `mypy` usable in an environment that does not have the extra installed.
+module = "sm_signing.*"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
