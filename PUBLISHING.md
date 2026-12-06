@@ -32,6 +32,12 @@ git tag v0.2.0
 git push origin v0.2.0
 ```
 
+Before tagging, check that every dependency of every extra installs from PyPI at
+the version `pyproject.toml` requires (for the `pq` extra: `pip install
+'sm-signing[pq]>=0.3.1'` in a clean environment). The release workflow does not
+install extras or run tests, so it will publish a release whose extra cannot be
+installed.
+
 The `release` workflow builds the sdist + wheel, runs `twine check`, and uploads
 to PyPI over OIDC. Watch it under the repo's **Actions** tab. Within a minute,
 `pip install sm-arp` works for everyone.

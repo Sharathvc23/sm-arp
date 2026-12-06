@@ -39,8 +39,11 @@ and "`P` actually authorized `A` to do `X`."**
   (`spec/arp/0.1/pq-signatures.md`): **ML-DSA** (FIPS 204), the hybrid-profile
   implementation installed by the `pq` extra, and the verifier's own record of which
   ML-DSA key belongs to which issuer: the keys behind its **key resolver** and the pins
-  in its **binding store**. Under `pq-required` that record is the whole basis for
-  accepting a receipt, so whoever can write to it can make a forged receipt verify. A
+  in its **binding store**. The resolver is asked `(issuer_did, alg, kid)` and must
+  answer only with a key it holds **for that issuer**; a resolver that returns any key
+  it knows, whoever it belongs to, lets every party whose key it holds sign as every
+  other. Under `pq-required` that record is the whole basis for accepting a receipt,
+  so whoever can write to it can make a forged receipt verify. A
   verifier that does not use the extension adds nothing to its TCB.
 
 **Trust boundary:** the signature covers the canonical receipt minus `signature` and minus
@@ -120,9 +123,16 @@ Steps 1–4 are the normative `MUST` of §6.3; 5–10 are where most RPs under-r
    rests on Ed25519 alone. If you need protection against a forged Ed25519 signature
    (A11), use `pq-required` **and** record each issuer's ML-DSA key now, while Ed25519
    holds. Verification never pins a key by itself: enrol keys deliberately (an entry in
-   your store, or `pq_pin_new=True` on a receipt you have reason to believe). Once an
-   issuer is pinned, a receipt from it without the pinned key's signature is rejected
-   under `auto` too. Keep `pq_trust_inline_pub` off.
+   your store, or `pq_pin_new=True` with a resolver that already holds the issuer's
+   key). `pq_pin_new` pins a key that only the receipt vouches for only together with
+   `pq_trust_inline_pub=True`, and writes nothing for a receipt that any stage
+   rejects. Once an issuer is pinned, a receipt from it without the pinned key's
+   signature is rejected under `auto` too. Keep `pq_trust_inline_pub` off. Under
+   `auto` the verdict on a receipt with a wrong post-quantum signature depends on
+   whether the `pq` extra is installed: where two parties must agree on a verdict, fix
+   the policy. `pq-required` covers the receipt, its grant and the original it
+   reverses; it does not cover witness co-signatures, VRP attestations, or the
+   predecessor in a hash chain, which the chain check does not authenticate at all.
 3. **Freshness window:** when accepting a receipt as a live event, require `issued_at`
    within the accept window (default ±300 s) of your current time. This rejects stale
    *and* forward-dated receipts (A4). Tune per deployment. Do not apply it when

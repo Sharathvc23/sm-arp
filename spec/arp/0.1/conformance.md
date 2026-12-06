@@ -71,7 +71,7 @@ and one that does not, so a profile vector states both verdicts:
 |---|---|
 | `expected_outcome` | The verdict of a verifier that does **not** implement the profile (equivalently, of the policy `classical`). Same values as in the plain corpus. |
 | `expected_pq` | The verdict of a verifier that implements the profile and has a working ML-DSA implementation, in the vector's **base configuration** (below). An object with one entry per policy, `auto` and `pq-required`, each holding `outcome`, `pq_status` (`verified`, `failed` or `not-checked`), `pq_reason` and, where a key was used, `pq_key_source` (`resolver`, `pinned` or `inline`) (`pq-signatures.md` §5.4). `pq_status`, `pq_reason` and `pq_key_source` are omitted where the Ed25519 signature already fails. |
-| `pq_public_keys` | Optional. `{ "<kid>": "<multibase public key>" }`: the keys the verifier **trusts**, as its key resolver holds them. |
+| `pq_trusted_keys` | Optional. `{ "<issuer_did>": { "<kid>": "<multibase public key>" } }`: the keys the verifier **trusts**, as its key resolver holds them, each **for the issuer it is listed under and for nobody else** (`pq-signatures.md` §5.1). |
 | `pq_variants` | Optional. `{ "<name>": { … } }`: the same receipt judged by a verifier that is configured differently. Each variant states its whole configuration and its own `expected_pq` (below). |
 | `pq_signing_input_sha256` | Optional. Hex SHA-256 of the ML-DSA signing input (`pq-signatures.md` §4), for implementations debugging canonicalization separately from ML-DSA. |
 | `private_keys.pq_issuer` | The issuer's ML-DSA-65 seed (32 bytes, base64), so a verifier can rebuild or vary the vectors. |
@@ -85,13 +85,13 @@ is made of three things, each absent unless stated:
 
 | Member | The verifier is run with |
 |---|---|
-| `pq_public_keys` | a key resolver over exactly these keys. Without it: no resolver. |
+| `pq_trusted_keys` | a key resolver over exactly these keys. Asked `(issuer_did, alg, kid)`, it answers `None` for an issuer that is not listed; for a listed issuer it answers the key listed under `kid`, or, for a `kid` it does not list, that issuer's first listed key (so the entry fails with `kid-mismatch`). Without it: no resolver. |
 | `pq_pinned_keys` | a binding store that holds exactly these pins, `{ "<issuer_did>": { "alg", "kid", "pub" } }`, before the receipt is verified. Without it: no binding store. |
 | `pq_trust_inline_pub` | `true`: the opt-in that lets a key from the receipt's own `pub` satisfy `pq-required`. Without it: off. |
 
-The **base configuration** of a vector is its top-level `pq_public_keys` if it has
+The **base configuration** of a vector is its top-level `pq_trusted_keys` if it has
 that member, and nothing else: no binding store, and the receipt's own `pub` not
-trusted. A vector that carries its key in `pub` and has no `pq_public_keys` is
+trusted. A vector that carries its key in `pub` and has no `pq_trusted_keys` is
 therefore verified by a verifier with no key of its own. Under `pq-required` such a
 verifier **MUST** reject it, with `pq_status` `not-checked`, `pq_reason`
 `key-untrusted` and `pq_key_source` `inline`. Under `auto` it accepts, and reports
@@ -104,7 +104,9 @@ configuration. The variants in the corpus are:
 
 | Variant | Configuration | What it shows |
 |---|---|---|
-| `trusted-key` | resolver holds the issuer's key | the same receipt is accepted under `pq-required` with `pq_key_source` `resolver`; a wrong signature fails whatever the source of the key |
+| `trusted-key` | resolver holds the issuer's key, for that issuer | the same receipt is accepted under `pq-required` with `pq_key_source` `resolver`; a wrong signature fails whatever the source of the key |
+| `key-trusted-for-another-issuer` | resolver holds the very key that signed, registered for a different issuer only | no trusted key for this receipt: `pq-required` rejects; `auto` accepts on Ed25519 and reports `not-checked` (`key-untrusted`, or `key-unavailable` without `pub`), never `verified` |
+| `issuer-registered-with-another-key` | resolver holds a key for the receipt's issuer, and the key that signed is registered for another issuer | one registered participant signing in another's name: `kid-mismatch` under both policies |
 | `resolver-has-named-key` | resolver holds the key that `kid` names, while `pub` carries another | `key-conflict`: `pub` does not override the resolver |
 | `pinned-key` | binding store has a pin for the receipt's `issuer_did` | the pinned key is a trusted key and a source of the key; a receipt from that issuer without a container is rejected under `auto` as well |
 | `pinned-other-key` | binding store has a pin for the issuer, to a different key | `binding-mismatch` under both policies |
@@ -131,6 +133,11 @@ Three rules follow:
 3. A verifier that claims the profile and cannot be given a key resolver, a
    binding store or the opt-in cannot run the variants that need them. It
    **MUST** say which it did not run; it **MUST NOT** count them as passed.
+
+The conformance harness has no authority-chain stage (`spec.md` §4.5), so the grant
+half of `pq-signatures.md` §5.5 is exercised only through the reference library's
+own tests. The reversal half is exercised through the harness: the original of a
+reversal is authenticated under the same policy, resolver and store as the reversal.
 
 ML-DSA signing is randomized, so the receipts in these vectors are stored, not
 regenerated: signing them again produces different, equally valid signatures.
