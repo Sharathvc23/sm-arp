@@ -58,7 +58,8 @@ def test_policy_and_trusted_keys(runner, tmp_path: Path) -> None:
     path = _write(tmp_path, _issue(issuer, pq))
 
     inline = strip_ansi(runner.invoke(app, ["verify", path]).output)
-    assert "post-quantum: signature verified (key from inline)" in inline
+    assert "key NOT trusted (no --pq-key for this issuer)" in inline
+    assert "post-quantum: signature verified" not in inline
 
     refused = runner.invoke(app, ["verify", path, "--pq-policy", "pq-required"])
     assert refused.exit_code == 1
@@ -101,4 +102,87 @@ def test_render_marks_an_unchecked_signature() -> None:
     label, _, detail = _render._verify_status(_issue(issuer, pq, include_pq_pub=False))
     assert label == "VERIFIED (Ed25519 only)"
     assert "NOT checked" in detail
-    assert _render._verify_status(_issue(issuer, pq))[0] == "VERIFIED"
+    # Only the receipt vouches for its key: not a verified post-quantum signature.
+    label, _, detail = _render._verify_status(_issue(issuer, pq))
+    assert label == "VERIFIED (Ed25519 only)" and "NOT trusted" in detail
+
+
+def _resolver_for(issuer: Identity, pq: Any) -> Any:
+    def resolve(issuer_did: str, alg: str, kid: str) -> bytes | None:
+        return pq.public_key_bytes() if issuer_did == issuer.did else None
+
+    return resolve
+
+
+def test_render_with_a_trusted_key_is_verified() -> None:
+    issuer, pq = Identity.generate(), pq_signer()
+    receipt = _issue(issuer, pq)
+    label = _render._verify_status(receipt, pq_key_resolver=_resolver_for(issuer, pq))[0]
+    assert label == "VERIFIED"
+
+
+# An Ed25519 forger who replaced the ML-DSA entry with one under their own key
+# gets the same output as the genuine receipt only if the CLI calls an inline
+# key "verified". It must not.
+def test_verify_does_not_call_a_key_only_the_receipt_vouches_for_verified(
+    runner, tmp_path: Path
+) -> None:
+    issuer, pq = Identity.generate(), pq_signer()
+    path = _write(tmp_path, _issue(issuer, pq))
+    result = runner.invoke(app, ["verify", path])
+    text = strip_ansi(result.output)
+    assert result.exit_code == 0, text
+    assert "key NOT trusted" in text
+    assert "post-quantum signature verified on" not in text
+    assert "All 1 receipt(s) verified" not in text
+    assert "under a key that is NOT trusted" in text
+
+
+def test_render_never_shows_a_bad_ml_dsa_signature_with_the_outcome_glyph(
+    runner, tmp_path: Path
+) -> None:
+    issuer, pq = Identity.generate(), pq_signer()
+    receipt = forge(_issue(issuer, pq), issuer, flip_pq_signature)
+    label, _, _ = _render._verify_status(receipt)
+    assert label == "PQ SIGNATURE FAILED"
+    text = strip_ansi(_render.render_receipt(receipt))
+    assert "✓" not in text
+    assert "do not rely on these contents" in text
+    out = strip_ansi(runner.invoke(app, ["render", _write(tmp_path, receipt)]).output)
+    assert "PQ SIGNATURE FAILED" in out and "✓" not in out
+    trace = strip_ansi(_render.render_trace([receipt]))
+    assert "PQ SIGNATURE FAILED" in trace and "✓" not in trace
+
+
+def test_render_takes_the_same_pq_policy_option_as_verify(runner, tmp_path: Path) -> None:
+    issuer, pq = Identity.generate(), pq_signer()
+    receipt = _issue(issuer, pq)
+    path = _write(tmp_path, receipt)
+
+    required = strip_ansi(runner.invoke(app, ["render", path, "--pq-policy", "pq-required"]).output)
+    assert "PQ REQUIRED, NOT MET" in required and "✓" not in required
+
+    key = f"{issuer.did}={pub_of(pq)}"
+    trusted = runner.invoke(app, ["render", path, "--pq-policy", "pq-required", "--pq-key", key])
+    text = strip_ansi(trusted.output)
+    assert trusted.exit_code == 0, text
+    assert "VERIFIED" in text and "✓" in text and "Ed25519 only" not in text
+
+    classical = strip_ansi(runner.invoke(app, ["render", path, "--pq-policy", "classical"]).output)
+    assert "NOT checked: policy-classical" in classical
+
+    plain = issue_receipt(
+        issuer,
+        principal_did=issuer.did,
+        action=build_action(category="message_sent", human_summary="Sent it."),
+        issued_at="2026-12-01T10:00:00Z",
+    )
+    trace = strip_ansi(
+        runner.invoke(
+            app, ["render", _write(tmp_path, [plain], "t.json"), "--pq-policy", "pq-required"]
+        ).output
+    )
+    assert "PQ REQUIRED, NOT MET" in trace
+
+    assert runner.invoke(app, ["render", path, "--pq-policy", "PQ-REQUIRED"]).exit_code == 2
+    assert runner.invoke(app, ["render", path, "--pq-key", "no-equals-sign"]).exit_code == 2

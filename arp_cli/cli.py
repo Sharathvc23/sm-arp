@@ -16,6 +16,7 @@ from arp_cli import render as _render
 from conformance.arp import (
     PQ_POLICIES,
     VERIFIER_MODES,
+    PQKeyResolver,
     VerificationResult,
     compute_chain_link,
     verify_receipt,
@@ -81,6 +82,13 @@ def _pq_line(result: VerificationResult) -> str:
     """
     if not result.pq_present:
         return "post-quantum: no signature on this receipt (Ed25519 only)"
+    if result.pq_status == "verified" and result.pq_key_source == "inline":
+        # Only the receipt itself vouches for the key; whoever can forge the
+        # Ed25519 signature can put a key of their own there.
+        return (
+            "post-quantum signature verifies only under the receipt's own key: "
+            "key NOT trusted (no --pq-key for this issuer)"
+        )
     if result.pq_status == "verified":
         return f"post-quantum: signature verified (key from {result.pq_key_source})"
     if result.pq_status == "not-checked":
@@ -120,6 +128,42 @@ def _parse_pq_keys(specs: list[str]) -> dict[str, dict[str, bytes]]:
     return keys
 
 
+def _pq_resolver(trusted: dict[str, dict[str, bytes]]) -> PQKeyResolver | None:
+    """The key resolver over the ``--pq-key`` values, or ``None`` when there are none."""
+    if not trusted:
+        return None
+
+    def resolver(issuer_did: str, alg: str, kid: str) -> bytes | None:
+        held = trusted.get(issuer_did)
+        if not held:
+            return None
+        # A key held for this issuer under another kid: answer with it, so the
+        # entry fails instead of being left to the receipt's own key.
+        return held.get(kid, next(iter(held.values())))
+
+    return resolver
+
+
+def _check_pq_policy(pq_policy: str) -> None:
+    if pq_policy not in PQ_POLICIES:
+        typer.secho(
+            f"error: unknown --pq-policy {pq_policy!r}; expected one of {', '.join(PQ_POLICIES)}",
+            fg=typer.colors.RED,
+            err=True,
+        )
+        raise typer.Exit(code=2)
+
+
+_PQ_POLICY_HELP = (
+    "Post-quantum policy: classical (ignore ML-DSA signatures), auto (check them "
+    "when possible) or pq-required (require one under a trusted key)."
+)
+_PQ_KEY_HELP = (
+    "A trusted ML-DSA public key, ISSUER_DID=MULTIBASE. Trusted for that issuer "
+    "only. Repeat for more keys."
+)
+
+
 # ── verify ─────────────────────────────────────────────────────────
 
 
@@ -127,22 +171,8 @@ def _parse_pq_keys(specs: list[str]) -> dict[str, dict[str, bytes]]:
 def verify(
     file: Path = typer.Argument(..., help="Path to a receipt JSON file (or an array of receipts)."),
     mode: str = typer.Option("strict", "--mode", "-m", help="Verifier mode: strict or tolerant."),
-    pq_policy: str = typer.Option(
-        "auto",
-        "--pq-policy",
-        help=(
-            "Post-quantum policy: classical (ignore ML-DSA signatures), auto (check them "
-            "when possible) or pq-required (require one under a trusted key)."
-        ),
-    ),
-    pq_key: list[str] = typer.Option(
-        [],
-        "--pq-key",
-        help=(
-            "A trusted ML-DSA public key, ISSUER_DID=MULTIBASE. Trusted for that issuer "
-            "only. Repeat for more keys."
-        ),
-    ),
+    pq_policy: str = typer.Option("auto", "--pq-policy", help=_PQ_POLICY_HELP),
+    pq_key: list[str] = typer.Option([], "--pq-key", help=_PQ_KEY_HELP),
 ) -> None:
     """Verify a single receipt or a trace (array of receipts).
 
@@ -155,7 +185,9 @@ def verify(
 
     Each accepted receipt gets a line saying what its post-quantum signature
     established. A signature that is present but was not checked (no key, no
-    ML-DSA support) is reported as such, never as verified.
+    ML-DSA support) is reported as such, never as verified, and so is one that
+    verifies only under the key the receipt itself carries (no --pq-key for its
+    issuer): that key is not trusted.
     """
     if mode not in VERIFIER_MODES:
         typer.secho(
@@ -164,22 +196,8 @@ def verify(
             err=True,
         )
         raise typer.Exit(code=2)
-    if pq_policy not in PQ_POLICIES:
-        typer.secho(
-            f"error: unknown --pq-policy {pq_policy!r}; expected one of {', '.join(PQ_POLICIES)}",
-            fg=typer.colors.RED,
-            err=True,
-        )
-        raise typer.Exit(code=2)
-    trusted = _parse_pq_keys(pq_key)
-
-    def resolver(issuer_did: str, alg: str, kid: str) -> bytes | None:
-        held = trusted.get(issuer_did)
-        if not held:
-            return None
-        # A key held for this issuer under another kid: answer with it, so the
-        # entry fails instead of being left to the receipt's own key.
-        return held.get(kid, next(iter(held.values())))
+    _check_pq_policy(pq_policy)
+    resolver = _pq_resolver(_parse_pq_keys(pq_key))
 
     body = _load(file)
     receipts: list[dict] = body if isinstance(body, list) else [body]
@@ -209,6 +227,7 @@ def verify(
 
     failures = 0
     unchecked = 0
+    untrusted = 0
     pq_verified = 0
     for idx, actual in enumerate(actuals, start=1):
         result = verify_receipt(
@@ -217,7 +236,7 @@ def verify(
             prior_receipts=priors,
             originals=originals,
             pq_policy=pq_policy,
-            pq_key_resolver=resolver if trusted else None,
+            pq_key_resolver=resolver,
         )
         rid = actual.get("receipt_id", "<no-id>") if isinstance(actual, dict) else "<not-an-object>"
         if result.ok:
@@ -225,6 +244,8 @@ def verify(
             narrate.note(_pq_line(result), indent=4)
             if result.pq_present and result.pq_status == "not-checked":
                 unchecked += 1
+            elif result.pq_status == "verified" and result.pq_key_source == "inline":
+                untrusted += 1
             elif result.pq_status == "verified":
                 pq_verified += 1
         else:
@@ -235,10 +256,18 @@ def verify(
     if failures:
         typer.secho(f"{failures} of {len(receipts)} failed verification.", fg=typer.colors.RED)
         raise typer.Exit(code=1)
-    if unchecked:
+    if unchecked or untrusted:
+        notes = []
+        if unchecked:
+            notes.append(f"{unchecked} carry a post-quantum signature that was NOT checked")
+        if untrusted:
+            notes.append(
+                f"{untrusted} carry a post-quantum signature under a key that is NOT trusted"
+            )
         typer.secho(
             f"All {len(receipts)} receipt(s) accepted on their Ed25519 signatures; "
-            f"{unchecked} carry a post-quantum signature that was NOT checked.",
+            + "; ".join(notes)
+            + ".",
             fg=typer.colors.YELLOW,
         )
         return
@@ -367,6 +396,8 @@ def render(
             "the primary summary (spec §9.2)."
         ),
     ),
+    pq_policy: str = typer.Option("auto", "--pq-policy", help=_PQ_POLICY_HELP),
+    pq_key: list[str] = typer.Option([], "--pq-key", help=_PQ_KEY_HELP),
 ) -> None:
     """Render a receipt or trace as a human-facing diary entry.
 
@@ -380,17 +411,23 @@ def render(
     body is still shown for reference but the human is told not to rely on
     it. For arrays of receipts, sorts by issued_at and surfaces both
     authority links and previous_receipt_hash links inline.
+
+    Receipts are verified under --pq-policy, with the --pq-key keys. A receipt
+    rejected for its post-quantum signature is shown with a red warning, never
+    with the outcome glyph.
     """
+    _check_pq_policy(pq_policy)
+    pq = {"pq_policy": pq_policy, "pq_key_resolver": _pq_resolver(_parse_pq_keys(pq_key))}
     body = _load(file)
     if isinstance(body, list):
-        text = _render.render_trace(body, show_crypto=show_crypto, lang=lang)
+        text = _render.render_trace(body, show_crypto=show_crypto, lang=lang, **pq)
     else:
         receipt = (
             body["receipt"]
             if isinstance(body, dict) and "receipt" in body and "version" not in body
             else body
         )
-        text = _render.render_receipt(receipt, show_crypto=show_crypto, lang=lang)
+        text = _render.render_receipt(receipt, show_crypto=show_crypto, lang=lang, **pq)
     typer.echo(text)
 
 
