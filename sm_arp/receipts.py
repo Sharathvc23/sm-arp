@@ -24,7 +24,7 @@ import base64
 import hashlib
 import re
 import uuid
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from copy import deepcopy
 from dataclasses import dataclass, replace
 from dataclasses import field as dc_field
@@ -68,6 +68,10 @@ OUTCOMES = {"completed", "failed", "partial", "reversed", "pending"}
 
 # §3.3 — the default accept window around a verifier's reference instant.
 DEFAULT_MAX_SKEW_SECONDS = 300
+
+#: The ``authority_revoked`` receipts a verifier holds (§4.5 step 8): any iterable
+#: of receipts, or a mapping whose values are receipts.
+Revocations = Iterable[dict[str, Any]] | Mapping[str, dict[str, Any]]
 
 
 def new_receipt_id() -> str:
@@ -287,7 +291,8 @@ def issue_receipt(
 @dataclass(frozen=True)
 class PQDependency:
     """The signature report of a receipt a verdict depended on: the grant behind
-    an action (§4.5) or the original of a reversal (§4.2).
+    an action (§4.5), the revocation that withdrew that grant (§4.5 step 8), or
+    the original of a reversal (§4.2).
 
     A verdict's own ``pq_status`` is about the receipt that was verified. What
     authorized or anchored it is another receipt, by another signature, and is
@@ -295,7 +300,7 @@ class PQDependency:
     read as "so did the grant's".
     """
 
-    #: ``"grant"`` or ``"original"``.
+    #: ``"grant"``, ``"revocation"`` or ``"original"``.
     role: str
     #: The ``receipt_id`` the dependency was looked up under.
     receipt_id: str
@@ -921,6 +926,7 @@ def verify_authority_chain(
     r: dict[str, Any],
     grants: dict[str, dict[str, Any]],
     *,
+    revocations: Revocations | None = None,
     dats: dict[str, dict[str, Any]] | None = None,
     dat_verifier: Callable[[dict[str, Any], dict[str, Any]], VerifyResult] | None = None,
     pq_policy: str = "auto",
@@ -930,6 +936,20 @@ def verify_authority_chain(
     pq_pin_new: bool = False,
 ) -> VerifyResult:
     """Strict §4.5 check of ``action.granted_by_receipt_id`` against a grant index.
+
+    ``revocations`` is the ``authority_revoked`` receipts the verifier holds (an
+    iterable of receipts, or a mapping whose values are receipts). With it, §4.5
+    step 8 is applied: the action is rejected when the grant's principal revoked
+    the grant before the action's ``issued_at``. A revocation counts when it
+    names this grant in ``machine_payload.revokes_receipt_id``, its
+    ``principal_did`` and ``issuer_did`` are both the grant's ``principal_did``,
+    its ``issued_at`` is earlier than the action's (one that does not parse is
+    treated as earlier), and its Ed25519 signature verifies. That is the
+    classical signature under every ``pq_policy``: honouring a revocation only
+    removes authority, so the weaker proof is the safe one to act on. The
+    revocation's signature report is in ``pq_dependencies`` with role
+    ``"revocation"``. Without ``revocations`` the step is not evaluated, and an
+    accepted result says nothing about revocation.
 
     The thin path (default) checks the ``authority_granted`` receipt's
     ``granted_scope`` / ``grant_expires_at`` / ``granted_to_did``. When a grant
@@ -975,7 +995,76 @@ def verify_authority_chain(
     DAT behaviour.
     """
     pq = _PQ.of(pq_policy, pq_key_resolver, pq_binding_store, pq_trust_inline_pub, pq_pin_new)
-    return pq.finish(_authority_chain(r, grants, pq, dats=dats, dat_verifier=dat_verifier))
+    return pq.finish(
+        _authority_chain(
+            r, grants, pq, revocations=revocations, dats=dats, dat_verifier=dat_verifier
+        )
+    )
+
+
+def _revocation_of(
+    gid: str,
+    grant: dict[str, Any],
+    issued: datetime,
+    revocations: Revocations,
+    pq: _PQ,
+) -> VerifyResult | None:
+    """§4.5 step 8: the rejection for an action taken at ``issued`` under grant
+    ``gid`` if a held revocation withdrew that grant first, else ``None``.
+
+    A revocation counts only when all of these hold:
+
+    * its ``action.category`` is ``authority_revoked`` and its
+      ``machine_payload.revokes_receipt_id`` is ``gid``;
+    * its ``principal_did`` and its ``issuer_did`` are both the grant's
+      ``principal_did``. Only the principal revokes (§4.6, and the action
+      schema's "Issuer MUST match the original grant's principal_did"), so a
+      revocation signed by anyone else, whatever principal it names, is ignored;
+    * its ``issued_at`` is earlier than ``issued``, compared as instants. A
+      revocation issued at the same instant or later does not reach back. One
+      whose ``issued_at`` does not parse cannot be placed in time and is treated
+      as earlier: the principal signed a withdrawal of this grant, and the
+      verifier does not get to assume it came too late;
+    * its Ed25519 signature verifies under its own ``issuer_did``.
+
+    The last point is deliberately the *classical* signature, under every
+    ``pq_policy``. Honouring a revocation only removes authority, so the weaker
+    proof is the safe one to act on: under ``"pq-required"`` a revocation with
+    no trusted post-quantum signature still revokes. Its full signature report
+    is added to ``pq.dependencies`` with role ``"revocation"``. A revocation
+    that does not count is not reported.
+
+    ``revocations`` is caller-supplied and its entries are sender data: an entry
+    that is not a receipt object, or is malformed, revokes nothing and never
+    raises. ``action.outcome`` is not consulted, as for the grant.
+    """
+    principal = grant.get("principal_did")
+    held = revocations.values() if isinstance(revocations, Mapping) else revocations
+    for rev in held:
+        if not isinstance(rev, dict):
+            continue
+        action = rev.get("action")
+        if not isinstance(action, dict) or action.get("category") != "authority_revoked":
+            continue
+        payload = action.get("machine_payload")
+        if not isinstance(payload, dict) or payload.get("revokes_receipt_id") != gid:
+            continue
+        if rev.get("principal_did") != principal or rev.get("issuer_did") != principal:
+            continue
+        revoked_at = _parse_rfc3339(rev.get("issued_at"))
+        if revoked_at is not None and revoked_at >= issued:
+            continue
+        sig = _signatures(rev, pq)
+        if sig.classical_ok is not True:
+            continue
+        rid = rev.get("receipt_id")
+        rid = rid if isinstance(rid, str) else ""
+        pq.dependencies.append(_dependency("revocation", rid, rev, sig))
+        when = rev.get("issued_at") if revoked_at is not None else "an unparseable issued_at"
+        return VerifyResult(
+            False, "authority_chain", f"grant {gid} was revoked by {rid or 'a receipt'} ({when})"
+        )
+    return None
 
 
 def _authority_chain(
@@ -983,6 +1072,7 @@ def _authority_chain(
     grants: dict[str, dict[str, Any]],
     pq: _PQ,
     *,
+    revocations: Revocations | None = None,
     dats: dict[str, dict[str, Any]] | None = None,
     dat_verifier: Callable[[dict[str, Any], dict[str, Any]], VerifyResult] | None = None,
 ) -> VerifyResult:
@@ -1038,6 +1128,13 @@ def _authority_chain(
         return VerifyResult(False, "authority_chain", "granted_to_did missing")
     if grantee != r.get("issuer_did"):
         return VerifyResult(False, "authority_chain", "issuer is not the grantee")
+
+    # §4.5 step 8 — applied before the DAT bridge, so a revoked grant never
+    # reaches ``dat_verifier``.
+    if revocations is not None:
+        revoked = _revocation_of(gid, grant, issued, revocations, pq)
+        if revoked is not None:
+            return revoked
 
     # DAT bridge (opt-in) — resolve and richly evaluate a referenced DAT.
     dat_grant_id = mp.get("dat_grant_id")
@@ -1104,6 +1201,7 @@ def verify_receipt(
     *,
     mode: str = "strict",
     grants: dict[str, dict[str, Any]] | None = None,
+    revocations: Revocations | None = None,
     prior: dict[str, Any] | None = None,
     check_chain: bool = False,
     now: datetime | None = None,
@@ -1173,11 +1271,20 @@ def verify_receipt(
     * **hash chain** (§6.4), when ``check_chain=True``, with ``prior`` being the
       predecessor or ``None`` for a genesis receipt.
 
+    The **authority chain** (§4.5) is checked when ``grants`` is given, as
+    :func:`verify_authority_chain` does. ``revocations`` adds §4.5 step 8 to that
+    check: the ``authority_revoked`` receipts the verifier holds. An action whose
+    grant the principal revoked before the action's ``issued_at`` is rejected at
+    stage ``authority_chain``. ``issued_at`` is the issuer's own claim, so pass
+    ``now`` as well when the receipt is a live event: the freshness window is
+    what stops an agent from dating an action to before a revocation.
+
     ``mode`` is ``"strict"`` (default) or ``"tolerant"``. Any other value is a
     programming error and raises ``ValueError`` rather than silently weakening
     verification. So do a naive ``now``, a negative or non-integer
     ``max_skew_seconds``, a ``max_skew_seconds`` given without ``now`` (it
-    would otherwise look like a freshness check that never runs), an unknown
+    would otherwise look like a freshness check that never runs), ``revocations``
+    given without ``grants`` (for the same reason), an unknown
     ``pq_policy``, a ``pq_trust_inline_pub`` or ``pq_pin_new`` that is not a
     ``bool``, ``pq_pin_new`` without ``pq_binding_store``, either switch
     together with ``"classical"``, and ``pq_trust_inline_pub`` together with a
@@ -1187,6 +1294,8 @@ def verify_receipt(
     """
     if mode not in VERIFIER_MODES:
         raise ValueError(f"unknown verifier mode {mode!r}; expected one of {VERIFIER_MODES}")
+    if revocations is not None and grants is None:
+        raise ValueError("revocations has no effect without grants")
     pq = _PQ.of(pq_policy, pq_key_resolver, pq_binding_store, pq_trust_inline_pub, pq_pin_new)
     window = DEFAULT_MAX_SKEW_SECONDS if max_skew_seconds is None else max_skew_seconds
     if now is None:
@@ -1200,6 +1309,7 @@ def verify_receipt(
             pq,
             strict=mode == "strict",
             grants=grants,
+            revocations=revocations,
             prior=prior,
             check_chain=check_chain,
             now=now,
@@ -1215,6 +1325,7 @@ def _receipt(
     *,
     strict: bool,
     grants: dict[str, dict[str, Any]] | None = None,
+    revocations: Revocations | None = None,
     prior: dict[str, Any] | None = None,
     check_chain: bool = False,
     now: datetime | None = None,
@@ -1238,7 +1349,7 @@ def _receipt(
         if not reversal.ok:
             return _carry_signatures(reversal, sig)
     if grants is not None:
-        chain = _authority_chain(r, grants, pq)
+        chain = _authority_chain(r, grants, pq, revocations=revocations)
         if not chain.ok:
             return _carry_signatures(chain, sig)
     if check_chain:
