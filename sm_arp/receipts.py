@@ -129,6 +129,19 @@ def chain_link(receipt: dict[str, Any]) -> str:
     return f"sha256:{digest}"
 
 
+def receipt_hash(receipt: dict[str, Any]) -> str:
+    """The hash other records cite a receipt by: 64 lowercase hex characters, the
+    §6.4 chain-link digest without its ``sha256:`` prefix.
+
+    One receipt has one hash. It covers the issuer's ``signature``, so it names
+    the signed artifact and not just its content, and it leaves out the detached
+    ``evidence.witness_signatures``, so a co-signature added later does not change
+    what an earlier citation points at. It says nothing about validity: hash a
+    receipt you have verified.
+    """
+    return chain_link(receipt).removeprefix("sha256:")
+
+
 def render(receipt: dict[str, Any]) -> str:
     """A one-line, human-readable rendering of a receipt: its date and the summary the
     issuer wrote, plus the outcome when it is not a plain completion.
