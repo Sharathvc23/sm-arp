@@ -223,7 +223,7 @@ The issuer's public key is derived from `issuer_did` per `spec/0.2/did-key.md` (
 A verifier **MUST**:
 
 1. Parse the Receipt JSON.
-2. Resolve `issuer_did` to a public key using the did:key method.
+2. Resolve `issuer_did` to a public key using the did:key method. **MUST** reject a key that encodes a point of small order (one of the 14 encodings of the eight points of order 1, 2, 4 or 8) or whose y-coordinate is not below 2^255 - 19 (RFC 8032 §5.1.3): such a key identifies nobody, and one constant signature verifies every message under a small-order key. The same rule applies to every Ed25519 key a verifier resolves from a `did:key` (a witness, a grantor, an attestation authority).
 3. Compute the canonical string `C` per §6.1.
 4. Decode the `signature` base64 to 64 bytes.
 5. Verify the Ed25519 signature over `C` using the resolved public key. **MUST** reject if verification fails.

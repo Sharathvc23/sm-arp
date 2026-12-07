@@ -1,0 +1,893 @@
+{
+ "source": "Computed by an independent implementation of the documented algorithm (sm_arp.vrp module docstring: leaves SHA-256 of the RFC 8785 bytes, ordered by (issued_at, receipt_id); node SHA-256(left || right); an odd level duplicates its last node). Canonicalization by the 'rfc8785' package, not the 'jcs' package sm-arp uses.",
+ "cases": [
+  {
+   "n": 0,
+   "receipts": [],
+   "root": null
+  },
+  {
+   "n": 1,
+   "receipts": [
+    {
+     "receipt_id": "00000099-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:00Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 0.",
+      "outcome": "completed"
+     }
+    }
+   ],
+   "root": "sha256:c3b6942f2034668fb460a248f35304538f3d7a61a05453aea1cf616a696b2879"
+  },
+  {
+   "n": 2,
+   "receipts": [
+    {
+     "receipt_id": "00000099-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:00Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 0.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000098-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:01Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 1.",
+      "outcome": "completed"
+     }
+    }
+   ],
+   "root": "sha256:26d54c7e89e9338d61c473e84ef0c22ca7b95da9f8597be8c7b123d02f0219a5"
+  },
+  {
+   "n": 3,
+   "receipts": [
+    {
+     "receipt_id": "00000099-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:00Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 0.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000098-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:01Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 1.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000097-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:02Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 2.",
+      "outcome": "completed"
+     }
+    }
+   ],
+   "root": "sha256:b41d2f4bc625efa8206be2aa32e917a80beafb386281c1d409df5d296e09ee0c"
+  },
+  {
+   "n": 4,
+   "receipts": [
+    {
+     "receipt_id": "00000099-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:00Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 0.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000098-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:01Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 1.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000097-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:02Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 2.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000096-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:03Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 3.",
+      "outcome": "completed"
+     }
+    }
+   ],
+   "root": "sha256:6ae75adff9e66aff8ae8759414a48a0ff34e288f57a846df844804e09f556e76"
+  },
+  {
+   "n": 5,
+   "receipts": [
+    {
+     "receipt_id": "00000099-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:00Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 0.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000098-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:01Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 1.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000097-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:02Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 2.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000096-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:03Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 3.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000095-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:04Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 4.",
+      "outcome": "completed"
+     }
+    }
+   ],
+   "root": "sha256:a2020b3d1e3ac621334e25ef7af50fa6b5c17956f863963c2a31b034ab0c6b2d"
+  },
+  {
+   "n": 6,
+   "receipts": [
+    {
+     "receipt_id": "00000099-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:00Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 0.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000098-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:01Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 1.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000097-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:02Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 2.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000096-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:03Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 3.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000095-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:04Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 4.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000094-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:05Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 5.",
+      "outcome": "completed"
+     }
+    }
+   ],
+   "root": "sha256:df0787630b969dd70ccc1544ad9dfcf5f137845ad5c6fda3a0649583f019edd9"
+  },
+  {
+   "n": 7,
+   "receipts": [
+    {
+     "receipt_id": "00000099-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:00Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 0.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000098-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:01Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 1.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000097-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:02Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 2.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000096-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:03Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 3.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000095-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:04Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 4.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000094-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:05Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 5.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000093-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:06Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 6.",
+      "outcome": "completed"
+     }
+    }
+   ],
+   "root": "sha256:98daa4e5dd6169bc0ef1fbbba96905509c5303084a367c4c553fec261388a9cd"
+  },
+  {
+   "n": 8,
+   "receipts": [
+    {
+     "receipt_id": "00000099-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:00Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 0.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000098-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:01Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 1.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000097-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:02Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 2.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000096-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:03Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 3.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000095-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:04Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 4.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000094-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:05Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 5.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000093-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:06Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 6.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000092-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:07Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 7.",
+      "outcome": "completed"
+     }
+    }
+   ],
+   "root": "sha256:d25382132b98a0a6cf7fc9af58104f61710668aa952c2e3f7d503af52c8e44db"
+  },
+  {
+   "n": 9,
+   "receipts": [
+    {
+     "receipt_id": "00000099-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:00Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 0.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000098-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:01Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 1.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000097-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:02Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 2.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000096-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:03Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 3.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000095-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:04Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 4.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000094-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:05Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 5.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000093-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:06Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 6.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000092-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:07Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 7.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000091-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:08Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 8.",
+      "outcome": "completed"
+     }
+    }
+   ],
+   "root": "sha256:c3c3a40e984f250a74812c00cac51aa973f003603364e41c3018650a5036baa9"
+  },
+  {
+   "n": 16,
+   "receipts": [
+    {
+     "receipt_id": "00000099-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:00Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 0.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000098-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:01Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 1.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000097-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:02Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 2.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000096-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:03Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 3.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000095-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:04Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 4.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000094-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:05Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 5.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000093-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:06Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 6.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000092-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:07Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 7.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000091-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:08Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 8.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000090-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:09Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 9.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000089-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:10Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 10.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000088-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:11Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 11.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000087-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:12Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 12.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000086-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:13Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 13.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000085-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:14Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 14.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000084-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:15Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 15.",
+      "outcome": "completed"
+     }
+    }
+   ],
+   "root": "sha256:607012059acbfbe712d150f81220c4234055ad3f74c684d5227709910d9b4784"
+  },
+  {
+   "n": 17,
+   "receipts": [
+    {
+     "receipt_id": "00000099-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:00Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 0.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000098-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:01Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 1.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000097-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:02Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 2.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000096-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:03Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 3.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000095-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:04Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 4.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000094-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:05Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 5.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000093-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:06Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 6.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000092-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:07Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 7.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000091-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:08Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 8.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000090-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:09Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 9.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000089-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:10Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 10.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000088-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:11Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 11.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000087-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:12Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 12.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000086-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:13Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 13.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000085-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:14Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 14.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000084-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:15Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 15.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000083-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:16Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 16.",
+      "outcome": "completed"
+     }
+    }
+   ],
+   "root": "sha256:daf9ad3f1598e11e311c234bb40f3aca99269ae4f9de39bb198ea6bc8f1e34d7"
+  },
+  {
+   "n": 3,
+   "note": "equal issued_at: ordered by receipt_id",
+   "receipts": [
+    {
+     "receipt_id": "00000099-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:00Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 0.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000098-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:00Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 1.",
+      "outcome": "completed"
+     }
+    },
+    {
+     "receipt_id": "00000097-0000-4000-8000-000000000000",
+     "issued_at": "2026-01-01T00:00:00Z",
+     "issuer_did": "did:key:z6MkExampleIssuer",
+     "action": {
+      "category": "data_shared",
+      "human_summary": "Item 2.",
+      "outcome": "completed"
+     }
+    }
+   ],
+   "root": "sha256:1e3a75e4bdaf64fa281099ea657368c75fcf6197340a6b5fd4dfdfd0a91bb3e1"
+  }
+ ]
+}

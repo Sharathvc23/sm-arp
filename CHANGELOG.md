@@ -1,5 +1,52 @@
 # Changelog — sm-arp
 
+## 0.5.2 — key checks, RFC 3339 syntax, ledger verification
+
+### Fixed
+
+- **Ed25519 keys that identify nobody are refused.** `pubkey_from_did` (and so
+  `verify_receipt`, `verify_signature`, the grant and original checks, witness
+  co-signatures in `is_corroborated`, `verify_attestation` and the conformance harness)
+  now rejects a `did:key` whose key is one of the 14 encodings of a small-order
+  edwards25519 point, or whose y-coordinate is not below 2^255 - 19. Before, a receipt
+  issued under the neutral-point key verified with one constant signature whatever it
+  said. The check is `sm_arp.ed25519_key_problem(public_key)`; spec §6.3 step 2 states
+  the rule.
+- **Timestamps must be RFC 3339.** `grant_expires_at`, the freshness check and
+  `verify_direct_grant` parsed with `datetime.fromisoformat`, which also takes ISO 8601
+  forms that are not RFC 3339 (`20260103T000000Z`, `2026-01-03 00:00:00Z`,
+  `2026-01-03T00:00Z`, week dates, `+01` offsets, comma fractions). They now accept
+  exactly the schema's `rfc3339Timestamp` syntax. A leap second (`:60`) is refused, as
+  before.
+- **`verify_ledger` refuses a ledger that lists a receipt twice** (stage
+  `duplicate_receipt`). `behavioral_merkle_root` duplicates the last node of an odd
+  level, so repeating the last receipt left the root unchanged while each repeat added
+  its weight to the score. `build_ledger` raises `ValueError` for such a list.
+- **`verify_ledger` compares published scores as finite numbers.** A published `NaN`
+  (or the string `"NaN"`) matched any recomputed score; it is now a `score_mismatch`, as
+  is a string, a bool or `null`. A boolean `receipt_count` is a `count_mismatch`.
+- `verify_ledger` and `verify_attestation` return a verdict, instead of raising, for a
+  ledger, record or attestation that is not an object, receipts that are not objects or
+  cannot be ordered, and a signed `version` that is not an integer. A signed claim with
+  a `lifecycle` outside `active`/`suspended`/`revoked` or a non-integer `version`
+  (`1.9`, `"2"`, `true`) is `attestation_invalid`; `1.9` used to be truncated to 1.
+- The collusion-severance step finds strongly connected components without recursion.
+  A corroboration path of more than about 1,000 identities raised `RecursionError`.
+
+### Documentation
+
+- `verify_authority_chain` states that §4.5 step 8 (revocation) is not checked there.
+- The whitepaper no longer says that reordering a log changes its root (the root is
+  order-independent by design) and explains the duplicate-receipt rule.
+
+### Tests
+
+- Reference vectors: RFC 8032 §7.1, RFC 8785 Appendix B and §3.2.3, an independently
+  computed `behavioral_merkle_root` table (`tests/vectors/vrp_merkle_root.json`) and every
+  rejected Ed25519 key encoding (`tests/vectors/ed25519_rejected_keys.json`). Boundary
+  tests for grant expiry, the direct-grant interval, the severance thresholds and the
+  ledger checks. Stored protocol vectors are byte-identical.
+
 ## 0.5.1 — trust on first use needs an issuer-aware resolver
 
 ### Changed

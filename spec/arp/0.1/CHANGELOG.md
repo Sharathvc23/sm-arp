@@ -3,6 +3,12 @@
 The wire identifier is `arp/0.1` and, per `governance.md` §1 ("Versioning"), remains a
 fluid working draft until v0.1 RC: changes accumulate here against the latest `main`.
 
+## Unreleased — key rule for verifiers
+
+- §6.3 step 2: a verifier **MUST** reject an Ed25519 key that is a small-order point or
+  not canonically encoded (y >= p). Before this rule a receipt whose `issuer_did` was the
+  neutral-point key verified with one constant signature over any content.
+
 ## v0.1.2 — optional post-quantum signatures extension; verifier MUSTs that can be checked; claims corrected
 
 - **New document `pq-signatures.md`: an optional extension for post-quantum

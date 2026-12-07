@@ -44,7 +44,16 @@ if TYPE_CHECKING:
 ARP_VERSION = "arp/0.1"
 
 _UUID_V4_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
-_RFC3339_UTC_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+_RFC3339_UTC_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")
+# RFC 3339 §5.6 ``date-time`` as the receipt schema spells it (``rfc3339Timestamp`` in
+# schema/arp/0.1/common.schema.json): upper-case ``T`` and ``Z``, optional fraction,
+# ``Z`` or a ``±hh:mm`` offset. ``datetime.fromisoformat`` alone also takes ISO 8601
+# forms that are not RFC 3339 (basic format, week dates, a space for ``T``, no
+# seconds, ``+05``), so a value must match this first. A leap second (``:60``)
+# matches but cannot be represented, so it does not parse.
+_RFC3339_RE = re.compile(
+    r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$"
+)
 
 KNOWN_CATEGORIES = {
     "purchase", "payment_sent", "payment_received", "message_sent",
@@ -737,10 +746,10 @@ def verify_signature(
 
 def _parse_rfc3339(value: object) -> datetime | None:
     """An aware ``datetime`` for an RFC 3339 timestamp string, or ``None`` when
-    ``value`` is not a string, does not parse, or carries no UTC offset. Naive
-    timestamps are rejected: comparing them against aware ones is undefined, and
-    §3.1 requires the ``Z`` suffix anyway."""
-    if not isinstance(value, str) or not value:
+    ``value`` is not a string, is not RFC 3339 ``date-time`` syntax (see
+    ``_RFC3339_RE``), or names no valid instant. The offset is mandatory in that
+    syntax, so the result is never naive."""
+    if not isinstance(value, str) or not _RFC3339_RE.fullmatch(value):
         return None
     try:
         parsed = datetime.fromisoformat(value)
@@ -955,6 +964,12 @@ def verify_authority_chain(
 
     Never raises for a malformed receipt, grant or DAT: each is a rejection at
     stage ``authority_chain``. An exception raised by ``dat_verifier`` propagates.
+
+    §4.5 step 8 (no ``authority_revoked`` receipt for the grant issued before
+    this receipt's ``issued_at``) is NOT checked here: this function is not given
+    the principal's revocation receipts. A caller that holds them must apply that
+    step itself. The grant's own ``issued_at`` is not compared with the action's
+    (§4.5 does not require it); :func:`verify_direct_grant` does compare them.
 
     Passing neither ``dats`` nor ``dat_verifier`` preserves the exact pre-bridge
     DAT behaviour.
@@ -1306,9 +1321,11 @@ def _direct_grant(
         ):
             return failure
         start, issued, end = (
-            datetime.fromisoformat(stamp)
+            _parse_rfc3339(stamp)
             for stamp in (grant["issued_at"], action["issued_at"], payload["grant_expires_at"])
         )
+        if start is None or issued is None or end is None:
+            return failure
         if not (start <= issued <= at < end):
             return failure
         if require_dat or "dat_grant_id" in payload or "dat_digest" in payload:

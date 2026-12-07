@@ -149,6 +149,21 @@ def _canonical_bytes_for_signing(receipt: dict[str, Any]) -> bytes:
 #: is refused before it is decoded (pq-signatures.md §5.6).
 MAX_DID_KEY_CHARS = 64
 _ED25519_MULTICODEC = b"\xed\x01"
+# The y-coordinates (sign bit cleared) of the eight small-order edwards25519 points,
+# with the non-canonical forms p and p + 1. A key equal to one of them identifies
+# nobody: one constant signature verifies every message under it, so it is refused.
+_ED25519_SMALL_ORDER_Y = frozenset(
+    bytes.fromhex(encoded)
+    for encoded in (
+        "0000000000000000000000000000000000000000000000000000000000000000",
+        "0100000000000000000000000000000000000000000000000000000000000000",
+        "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+        "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+        "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+    )
+)
 # base64 of a 64-byte Ed25519 signature.
 _ED25519_SIGNATURE_CHARS = 88
 # Why a receipt cannot be canonicalized or validated: not JSON (NaN, Infinity, a
@@ -182,6 +197,11 @@ def _pubkey_from_did(did_key: object) -> Ed25519PublicKey:
     if base58.b58encode(decoded).decode("ascii") != body:
         raise ValueError("issuer_did is not the canonical spelling of its key")
     pubkey32 = decoded[2:]
+    masked = pubkey32[:31] + bytes([pubkey32[31] & 0x7F])
+    if masked in _ED25519_SMALL_ORDER_Y:
+        raise ValueError("issuer_did is a small-order Ed25519 point; it identifies nobody")
+    if int.from_bytes(masked, "little") >= 2**255 - 19:
+        raise ValueError("issuer_did is not a canonical Ed25519 encoding (y >= p)")
     return Ed25519PublicKey.from_public_bytes(pubkey32)
 
 

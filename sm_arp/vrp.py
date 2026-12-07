@@ -13,6 +13,9 @@ the two are different commitments and MUST NEVER be interchanged:
   * ``behavioral_merkle_root`` (here) uses plain SHA-256 of the JCS bytes for
     leaves and plain SHA-256(left||right) for nodes, with odd nodes DUPLICATED —
     the commitment a resolver recomputes from a published Receipts Ledger.
+    Because the last node is duplicated, a list that repeats its last receipt has
+    the same root as the list without the repeat; ``verify_ledger`` therefore
+    refuses a ledger that lists a receipt twice.
 
 Purity: nothing here imports the ARP verifier. "A receipt is valid" is supplied
 by the caller as an ``is_valid`` callable, so this module composes with any
@@ -31,6 +34,7 @@ from __future__ import annotations
 import base64
 import binascii
 import hashlib
+import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -168,7 +172,13 @@ def build_ledger(
     ``{receipt_id, receipt_hash}`` references. ``method`` selects the scoring
     method: ``nanda-rep/0.1`` (default) or ``nanda-rep/0.2`` (corroborated,
     collusion-resistant, §C) — the latter also publishes ``corroboration_rate``.
+
+    Raises ``ValueError`` if a receipt (same ``issuer_did`` and ``receipt_id``)
+    is listed twice: :func:`verify_ledger` refuses such a ledger.
     """
+    duplicate = _duplicate_receipt(receipts)
+    if duplicate is not None:
+        raise ValueError(f"receipt {duplicate} is listed more than once")
     root = behavioral_merkle_root(receipts)
     if inline:
         receipts_field: list[dict[str, Any]] = list(receipts)
@@ -227,12 +237,43 @@ def facet_from_ledger(
 @dataclass
 class LedgerVerification:
     ok: bool
-    stage: str  # root_mismatch | score_mismatch | count_mismatch | not_recomputable | accepted
+    # root_mismatch | score_mismatch | count_mismatch | duplicate_receipt |
+    # not_recomputable | accepted
+    stage: str
     detail: str
 
     @classmethod
     def accepted(cls) -> LedgerVerification:
         return cls(True, "accepted", "ledger recomputes to its published values")
+
+
+def _published_number(ledger: dict[str, Any], name: str) -> float | None:
+    """A published score as a finite float, or ``None`` when it is not a JSON
+    number: absent, a string, a bool, NaN or an infinity. ``abs(x - nan)`` is
+    never greater than a tolerance, so a NaN would otherwise match any value."""
+    value = ledger.get(name, 0)
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    number = float(value)
+    return number if math.isfinite(number) else None
+
+
+def _duplicate_receipt(receipts: Sequence[dict[str, Any]]) -> str | None:
+    """The first ``(issuer_did, receipt_id)`` that occurs twice, as text, or ``None``.
+
+    ``behavioral_merkle_root`` duplicates the last node of an odd level, so a
+    ledger and the same ledger with its last receipt repeated (once, or so as to
+    fill the level) have the SAME root. Each repeat would add its category weight
+    to the score again. A receipt is unique per issuer (ARP §11.1), so a ledger
+    that repeats one is refused rather than recomputed.
+    """
+    seen: set[tuple[str, str]] = set()
+    for r in receipts:
+        key = (str(r.get("issuer_did")), str(r.get("receipt_id")))
+        if key in seen:
+            return f"{key[1]} from {key[0]}"
+        seen.add(key)
+    return None
 
 
 def verify_ledger(
@@ -247,17 +288,36 @@ def verify_ledger(
 
     A resolver SHOULD reject/down-rank a ledger whose recomputed values diverge.
     Requires inline receipts; a ref-only ledger is ``not_recomputable`` here (the
-    caller must fetch the receipts first).
+    caller must fetch the receipts first). A ledger that lists one receipt twice
+    is ``duplicate_receipt``: the root cannot tell it from the ledger without the
+    repeat. A published score that is not a finite JSON number is
+    ``score_mismatch``. The ledger is sender data: this function returns a
+    verdict for any input and does not raise (an exception from ``is_valid``
+    propagates).
     """
+    if not isinstance(ledger, dict):
+        return LedgerVerification(False, "not_recomputable", "ledger is not an object")
     receipts = ledger.get("receipts")
-    if not isinstance(receipts, list) or any("action" not in r for r in receipts):
+    if not isinstance(receipts, list) or any(
+        not isinstance(r, dict) or "action" not in r for r in receipts
+    ):
         return LedgerVerification(False, "not_recomputable", "ledger receipts are not inline")
 
     declared = ledger.get("receipt_count")
-    if declared != len(receipts):
+    if isinstance(declared, bool) or declared != len(receipts):
         return LedgerVerification(False, "count_mismatch", f"count {declared} != {len(receipts)}")
 
-    recomputed_root = behavioral_merkle_root(receipts)
+    duplicate = _duplicate_receipt(receipts)
+    if duplicate is not None:
+        return LedgerVerification(
+            False, "duplicate_receipt", f"receipt {duplicate} is listed more than once"
+        )
+
+    try:
+        recomputed_root = behavioral_merkle_root(receipts)
+    except (TypeError, ValueError, RecursionError, OverflowError) as e:
+        # Mixed-type sort keys, or a receipt that is not JSON.
+        return LedgerVerification(False, "not_recomputable", f"root cannot be computed: {e}")
     if recomputed_root != ledger.get("behavioral_merkle_root"):
         return LedgerVerification(False, "root_mismatch", "recomputed root differs from published")
 
@@ -266,16 +326,19 @@ def verify_ledger(
         recomputed_score = reputation_score_v2(receipts, is_valid=is_valid, weights=weights)
     else:
         recomputed_score = reputation_score(receipts, is_valid=is_valid, weights=weights)
-    if abs(recomputed_score - float(ledger.get("reputation_score", 0))) > score_tolerance:
+    published = _published_number(ledger, "reputation_score")
+    if published is None or abs(recomputed_score - published) > score_tolerance:
         return LedgerVerification(False, "score_mismatch", "recomputed reputation_score differs")
 
     recomputed_validity = validity_rate(receipts, is_valid=is_valid)
-    if abs(recomputed_validity - float(ledger.get("validity_rate", 0))) > score_tolerance:
+    published = _published_number(ledger, "validity_rate")
+    if published is None or abs(recomputed_validity - published) > score_tolerance:
         return LedgerVerification(False, "score_mismatch", "recomputed validity_rate differs")
 
     if method == SCORING_METHOD_V2:
         recomputed_corr = corroboration_rate(receipts, is_valid=is_valid)
-        if abs(recomputed_corr - float(ledger.get("corroboration_rate", 0))) > score_tolerance:
+        published = _published_number(ledger, "corroboration_rate")
+        if published is None or abs(recomputed_corr - published) > score_tolerance:
             return LedgerVerification(
                 False, "score_mismatch", "recomputed corroboration_rate differs"
             )
@@ -399,38 +462,54 @@ def _corroboration_graph(
 
 
 def _sccs(graph: dict[str, dict[str, int]]) -> list[list[str]]:
-    """Tarjan strongly-connected components, deterministic; largest first."""
+    """Tarjan strongly-connected components, deterministic; largest first.
+
+    Iterative, with an explicit stack: a ledger is sender data, and a recursive
+    walk raised ``RecursionError`` on a corroboration path longer than Python's
+    recursion limit (about 1,000 dids).
+    """
     index: dict[str, int] = {}
     low: dict[str, int] = {}
     stack: list[str] = []
     on_stack: set[str] = set()
     comps: list[list[str]] = []
-    counter = [0]
+    counter = 0
 
-    def connect(v: str) -> None:
-        index[v] = low[v] = counter[0]
-        counter[0] += 1
-        stack.append(v)
-        on_stack.add(v)
-        for w in sorted(graph.get(v, {})):
-            if w not in index:
-                connect(w)
-                low[v] = min(low[v], low[w])
-            elif w in on_stack:
-                low[v] = min(low[v], index[w])
-        if low[v] == index[v]:
-            comp: list[str] = []
-            while True:
-                w = stack.pop()
-                on_stack.discard(w)
-                comp.append(w)
-                if w == v:
-                    break
-            comps.append(sorted(comp))
-
-    for v in sorted(graph):
-        if v not in index:
-            connect(v)
+    for root in sorted(graph):
+        if root in index:
+            continue
+        index[root] = low[root] = counter
+        counter += 1
+        stack.append(root)
+        on_stack.add(root)
+        work: list[tuple[str, list[str], int]] = [(root, sorted(graph.get(root, {})), 0)]
+        while work:
+            v, succ, i = work[-1]
+            if i < len(succ):
+                work[-1] = (v, succ, i + 1)
+                w = succ[i]
+                if w not in index:
+                    index[w] = low[w] = counter
+                    counter += 1
+                    stack.append(w)
+                    on_stack.add(w)
+                    work.append((w, sorted(graph.get(w, {})), 0))
+                elif w in on_stack:
+                    low[v] = min(low[v], index[w])
+                continue
+            work.pop()
+            if work:
+                parent = work[-1][0]
+                low[parent] = min(low[parent], low[v])
+            if low[v] == index[v]:
+                comp: list[str] = []
+                while True:
+                    w = stack.pop()
+                    on_stack.discard(w)
+                    comp.append(w)
+                    if w == v:
+                        break
+                comps.append(sorted(comp))
     return sorted(comps, key=lambda c: (-len(c), c))
 
 
@@ -616,6 +695,10 @@ def verify_attestation(
     agent identity, over this exact ledger — without trusting any host. Does NOT fetch
     or recompute the ledger itself (that is :func:`verify_ledger`, §B step 8). The
     caller decides whether it trusts ``attested_by``."""
+    if not isinstance(facts_record, dict):
+        return AttestationVerification(
+            False, "attestation_invalid", "facts record is not an object"
+        )
     facet = facts_record.get("verifiable_receipts")
     att = facts_record.get("attestation")
 
@@ -625,6 +708,11 @@ def verify_attestation(
             return AttestationVerification(True, "no_claim", "record asserts no standing")
         return AttestationVerification(False, "attestation_missing", "facet without attestation")
 
+    if not isinstance(att, dict) or (facet is not None and not isinstance(facet, dict)):
+        return AttestationVerification(
+            False, "attestation_invalid", "attestation or facet is not an object"
+        )
+
     # §B.2 — signature over the claim (sans signature) under attested_by.
     claim = {k: v for k, v in att.items() if k != "signature"}
     try:
@@ -633,8 +721,19 @@ def verify_attestation(
             base64.b64decode(str(att.get("signature", "")), validate=True),
             jcs.canonicalize(claim),
         )
-    except (InvalidSignature, ValueError, TypeError, binascii.Error):
+    except (InvalidSignature, ValueError, TypeError, binascii.Error, RecursionError, OverflowError):
         return AttestationVerification(False, "attestation_invalid", "signature does not verify")
+
+    # The signed claim's lifecycle and version must be values build_attestation
+    # can produce: an unknown lifecycle is not "active", and a version that is not
+    # an integer (1.9, "2", true) cannot be compared against a floor.
+    if claim.get("lifecycle") not in LIFECYCLE_STATES:
+        return AttestationVerification(
+            False, "attestation_invalid", f"unknown lifecycle {claim.get('lifecycle')!r}"
+        )
+    version = claim.get("version")
+    if isinstance(version, bool) or not isinstance(version, int):
+        return AttestationVerification(False, "attestation_invalid", "version is not an integer")
 
     # revoked/lifecycle internal consistency (both are inside the signed claim).
     if bool(claim.get("revoked")) != (claim.get("lifecycle") == "revoked"):
@@ -666,7 +765,7 @@ def verify_attestation(
         return AttestationVerification(False, "revoked", "subject is revoked")
 
     # §B.7 — freshness / monotonic version (caller supplies the floor it has seen).
-    if min_version is not None and int(claim.get("version", 0)) < min_version:
+    if min_version is not None and version < min_version:
         return AttestationVerification(
             False, "stale_attestation", "version below the floor seen for subject"
         )
