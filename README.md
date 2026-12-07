@@ -73,7 +73,7 @@ are **detached evidence** (spec §5.1): appending one after issuance leaves the 
 signature and the chain link intact — `sm_arp.vrp.cosign_receipt` / `is_corroborated`
 read and write them.
 
-`sm_arp`'s verifier is tested against the canonical 29-vector corpus and asserted to
+`sm_arp`'s verifier is tested against the canonical 30-vector corpus and asserted to
 reach the conformance harness's verdict on every vector, so the library and the harness
 cannot disagree on any vector.
 
@@ -251,7 +251,7 @@ Things to know:
 - `spec/arp/0.1/governance.md` — stewardship and the path to public publication.
 - `spec/arp/0.1/dat-companion.md` — the Delegated Authority Token sketch the authority chain references.
 - `schema/arp/0.1/` — JSON Schemas (Draft 2020-12) for the receipt envelope.
-- `vectors/arp/0.1/` — 29 language-agnostic receipt vectors.
+- `vectors/arp/0.1/` — 30 language-agnostic receipt vectors.
 - `vectors/arp/0.1-pq-signatures/` — 10 vectors for the optional post-quantum signatures extension (not part of the corpus above).
 - `conformance/arp/` — framework-agnostic Python conformance harness for receipts.
 

@@ -64,7 +64,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey,
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 from .identity import did_from_sk, pubkey_from_did
-from .receipts import canonical_bytes
+from .receipts import _b64decode_canonical, canonical_bytes
 
 _ED25519_MULTICODEC = b"\xed\x01"
 # An agent-facts attestation's lifecycle states (VRP 0.2 §A).
@@ -564,9 +564,7 @@ def is_corroborated(receipt: dict[str, Any]) -> bool:
         if not isinstance(entry, dict) or _witness_did(entry) != cp:
             continue
         try:
-            pubkey_from_did(cp).verify(
-                base64.b64decode(str(entry.get("signature", "")), validate=True), payload
-            )
+            pubkey_from_did(cp).verify(_b64decode_canonical(entry.get("signature")), payload)
             return True
         except (InvalidSignature, ValueError, TypeError, binascii.Error):
             continue
@@ -871,7 +869,7 @@ def verify_attestation(
     try:
         pubkey = pubkey_from_did_key(str(att.get("attested_by", "")))
         Ed25519PublicKey.from_public_bytes(pubkey).verify(
-            base64.b64decode(str(att.get("signature", "")), validate=True),
+            _b64decode_canonical(att.get("signature")),
             jcs.canonicalize(claim),
         )
     except (InvalidSignature, ValueError, TypeError, binascii.Error, RecursionError, OverflowError):
