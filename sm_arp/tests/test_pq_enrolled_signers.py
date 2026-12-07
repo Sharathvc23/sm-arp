@@ -76,6 +76,8 @@ def _enrolled_resolver(issuer: Identity, key: Signer) -> Any:
             return bytes(key.public_key_bytes())
         raise PQKeyNotEnrolledError(f"{kid} is not a key of {issuer_did}")
 
+    # It keeps the contract, so it may say so (pq-signatures.md §5.1).
+    resolve.__sm_pq_issuer_aware__ = True  # type: ignore[attr-defined]
     return resolve
 
 
@@ -203,6 +205,8 @@ def test_a_resolver_that_raises_anything_else_still_rejects() -> None:
     def broken(issuer_did: str, alg: str, kid: str) -> bytes | None:
         raise KeyError(kid)
 
+    # Marked issuer-aware, so that trust on first use is allowed to reach it.
+    broken.__sm_pq_issuer_aware__ = True  # type: ignore[attr-defined]
     res = verify_receipt(_issue(issuer, pq), pq_key_resolver=broken, pq_trust_inline_pub=True)
     assert not res.ok and res.pq_reason == "resolver-error"
 

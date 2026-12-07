@@ -43,7 +43,7 @@ another issuer is not a trusted key for this one.
 from __future__ import annotations
 
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
 
@@ -107,8 +107,10 @@ PQ_KEY_SOURCES = (PQ_KEY_RESOLVER, PQ_KEY_PINNED, PQ_KEY_INLINE)
 #: then has no key, as with ``None``, and trust on first use
 #: (``pq_trust_inline_pub``) is refused for that issuer. A resolver that returns
 #: ``None`` for an issuer it holds keys for cannot be told apart from one that
-#: has never heard of the issuer, so ``pq_trust_inline_pub`` would then let the
-#: receipt's own key stand in for the enrolled one. If it raises anything else,
+#: has never heard of the issuer, so ``pq_trust_inline_pub`` is refused with
+#: such a resolver: it is honoured only with a resolver marked issuer-aware
+#: (:data:`PQ_ISSUER_AWARE_MARKER`), such as the one
+#: :func:`pq_issuer_key_resolver` builds. If it raises anything else,
 #: or returns anything but key bytes or ``None``, the receipt is rejected
 #: (``resolver-error``).
 PQKeyResolver = Callable[[str, str, str], bytes | None]
@@ -132,6 +134,117 @@ class PQKeyNotEnrolledError(LookupError):
     ``pq-required`` the receipt is rejected, and with ``pq_pin_new`` the
     receipt's key is never pinned.
     """
+
+
+#: The attribute that marks a key resolver as issuer-aware: one that, for an
+#: issuer it holds keys for, raises :class:`PQKeyNotEnrolledError` for any other
+#: ``kid`` instead of returning ``None``. ``pq_trust_inline_pub=True`` together
+#: with a resolver is honoured only when the resolver carries this attribute set
+#: to ``True``; otherwise verification raises ``ValueError``. A resolver that
+#: returns ``None`` for an enrolled issuer's unknown ``kid`` cannot be told apart
+#: from one that has never heard of the issuer, and trust on first use would then
+#: let the receipt's own key stand in for the enrolled one.
+#: :func:`pq_issuer_key_resolver` sets it; a caller-written resolver that keeps
+#: the contract may set it itself (``resolver.__sm_pq_issuer_aware__ = True``).
+PQ_ISSUER_AWARE_MARKER = "__sm_pq_issuer_aware__"
+#: Former name of :data:`PQ_ISSUER_AWARE_MARKER`, kept as an alias.
+PQ_ISSUER_AWARE_ATTR = PQ_ISSUER_AWARE_MARKER
+
+#: Bounds on the map given to :func:`pq_issuer_key_resolver`.
+MAX_TRUSTED_ISSUERS = 4096
+MAX_KEYS_PER_ISSUER = 16
+#: Bound on one multibase public key (an ML-DSA-87 key is 2,592 bytes).
+MAX_PUB_CHARS = 4096
+#: Bound on an issuer ``did:key`` before it is decoded.
+MAX_ISSUER_CHARS = 256
+
+
+def is_issuer_aware(resolver: object) -> bool:
+    """Whether ``resolver`` is marked issuer-aware (:data:`PQ_ISSUER_AWARE_MARKER`)."""
+    return getattr(resolver, PQ_ISSUER_AWARE_MARKER, False) is True
+
+
+def require_issuer_aware(resolver: object, trust_inline_pub: bool) -> None:
+    """Raise ``ValueError`` when ``trust_inline_pub`` is combined with a resolver
+    that is not marked issuer-aware. Without a resolver, or without the switch,
+    nothing is required."""
+    if trust_inline_pub and resolver is not None and not is_issuer_aware(resolver):
+        raise ValueError(
+            "pq_trust_inline_pub=True with a key resolver needs an issuer-aware resolver: "
+            "build it with sm_arp.pq_issuer_key_resolver(...), or set "
+            f"{PQ_ISSUER_AWARE_MARKER} = True on a resolver that raises "
+            "PQKeyNotEnrolledError (never returns None) for an unknown kid of an issuer "
+            "it holds keys for"
+        )
+
+
+def pq_issuer_key_resolver(trusted: Mapping[str, Iterable[str]]) -> PQKeyResolver:
+    """An issuer-aware :data:`PQKeyResolver` over ``trusted``: for each issuer (an
+    Ed25519 ``did:key``), the ML-DSA public keys the verifier trusts **for that
+    issuer**, each written as a container's ``pub`` member is: multibase
+    (base58btc, leading ``z``) of ``multicodec || raw public key``.
+
+    It returns a key only for the issuer it is listed under. Asked about a key it
+    does not hold, for an issuer listed with at least one key, it raises
+    :class:`PQKeyNotEnrolledError`, so ``pq_trust_inline_pub`` cannot put a key the
+    receipt carries in place of the issuer's enrolled keys. Asked about an issuer
+    it lists no key for, it returns ``None``. The resolver is marked issuer-aware
+    (:data:`PQ_ISSUER_AWARE_MARKER`), so it may be combined with
+    ``pq_trust_inline_pub=True``.
+
+    Raises ``ValueError`` / ``TypeError`` for a map that is not of this shape (an
+    issuer that is not an Ed25519 ``did:key``, a key that is not a multibase
+    ML-DSA public key, more than :data:`MAX_TRUSTED_ISSUERS` issuers or
+    :data:`MAX_KEYS_PER_ISSUER` keys for one), and :class:`PQUnavailableError`
+    without the ``pq`` extra.
+    """
+    _require_implementation("a resolver over ML-DSA public keys")
+    from sm_signing import SigningError, key_id, multikey_decode
+
+    if not isinstance(trusted, Mapping):
+        raise TypeError("trusted keys must be a mapping: issuer did:key -> list of public keys")
+    if len(trusted) > MAX_TRUSTED_ISSUERS:
+        raise ValueError(f"more than {MAX_TRUSTED_ISSUERS} issuers")
+    by_issuer: dict[tuple[str, str, str], bytes] = {}
+    enrolled: set[str] = set()
+    for issuer, keys in trusted.items():
+        if (
+            not isinstance(issuer, str)
+            or len(issuer) > MAX_ISSUER_CHARS
+            or not _canonical_issuer(issuer)
+        ):
+            raise ValueError("an issuer is not an Ed25519 did:key")
+        if isinstance(keys, str | bytes) or not isinstance(keys, Iterable):
+            raise TypeError(f"the keys of {issuer} must be a list of multibase public keys")
+        listed = list(keys)
+        if len(listed) > MAX_KEYS_PER_ISSUER:
+            raise ValueError(f"more than {MAX_KEYS_PER_ISSUER} keys for {issuer}")
+        for encoded in listed:
+            if not isinstance(encoded, str) or len(encoded) > MAX_PUB_CHARS:
+                raise ValueError(f"a key of {issuer} is not a multibase ML-DSA public key")
+            try:
+                alg, raw = multikey_decode(encoded, max_len=MAX_PUB_CHARS)
+            except (ValueError, SigningError) as exc:
+                raise ValueError(
+                    f"a key of {issuer} is not a multibase ML-DSA public key: {exc}"
+                ) from exc
+            if not alg.is_post_quantum:
+                raise ValueError(f"a key of {issuer} is an {alg} key, not an ML-DSA public key")
+            by_issuer[(issuer, str(alg), str(key_id(raw)))] = bytes(raw)
+            enrolled.add(issuer)
+
+    def resolve(issuer_did: str, alg: str, kid: str) -> bytes | None:
+        found = by_issuer.get((issuer_did, str(alg), kid))
+        if found is not None:
+            return found
+        if issuer_did in enrolled:
+            raise PQKeyNotEnrolledError(
+                f"key {kid} is not one of the keys trusted for {issuer_did}"
+            )
+        return None
+
+    setattr(resolve, PQ_ISSUER_AWARE_MARKER, True)
+    return resolve
 
 
 @dataclass(frozen=True)
@@ -435,6 +548,7 @@ def check(
 
     See :func:`_check` for the rest of the contract.
     """
+    require_issuer_aware(resolver, trust_inline_pub)
     if pin_new:
         raise ValueError(
             "check() never pins: it cannot see the Ed25519 signature. Pass "

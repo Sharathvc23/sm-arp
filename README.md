@@ -164,6 +164,22 @@ Things to know:
   about a `kid` that is none of them, should raise `sm_arp.PQKeyNotEnrolledError`
   (or return the issuer's key): `None` would read as "never heard of this issuer", and
   `pq_trust_inline_pub` would then let the receipt's own key stand in for the issuer's.
+  For that reason `pq_trust_inline_pub=True` together with a resolver is accepted only
+  when the resolver is marked issuer-aware, and raises `ValueError` otherwise. Build
+  the resolver with `sm_arp.pq_issuer_key_resolver({issuer_did: [multibase key, ...]})`,
+  which keeps this rule and is marked, or set `__sm_pq_issuer_aware__ = True` on a
+  resolver of your own that keeps it. Without a resolver, `pq_trust_inline_pub=True`
+  works as before.
+  The marker is a promise about behaviour, kept as a plain attribute.
+  `functools.partial`, a lambda and a bound method that wrap a marked resolver do not
+  carry it, so combining one with `pq_trust_inline_pub=True` raises `ValueError` (mark
+  the wrapper yourself if it keeps the rule). `functools.wraps` (`update_wrapper`) and
+  `functools.lru_cache` copy it, so such a wrapper must keep the rule: it must never
+  swallow `PQKeyNotEnrolledError` and never return `None` for an issuer whose keys it
+  holds. For a `kid` that is none of an enrolled issuer's keys, the resolver from
+  `pq_issuer_key_resolver` raises `PQKeyNotEnrolledError`: the signature is then
+  `"not-checked"` / `key-untrusted` under `auto` (accepted on Ed25519), the receipt is
+  rejected under `pq-required`, and the key is never pinned.
   If it raises anything else, the receipt is rejected (`resolver-error`), under `auto`
   too.
 - **Pinning is explicit.** `pq_binding_store` (any object with `get` and `pin`, such as

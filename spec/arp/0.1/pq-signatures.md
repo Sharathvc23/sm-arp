@@ -222,6 +222,17 @@ Consequences:
   (`binding-mismatch`, §6.3). Either way it never satisfies `pq-required` and is never
   pinned. Otherwise the opt-in would let anyone who can forge the Ed25519 signature
   replace a key the verifier already holds.
+- **The opt-in together with a resolver needs a resolver that can say "enrolled".** A
+  resolver that answers "no key" for a `kid` of an issuer whose keys it holds cannot be
+  told apart from one that has never heard of the issuer, and the opt-in would then let
+  an in-object key stand in for the enrolled one. A verifier **MUST** therefore refuse
+  the opt-in together with a resolver that is not declared to keep the rule of §5.1
+  (an *issuer-aware* resolver), as a caller error, before it examines the receipt. In
+  the reference implementation such a resolver carries the attribute
+  `__sm_pq_issuer_aware__ = True`, which `pq_issuer_key_resolver(...)` sets; any other
+  resolver combined with `pq_trust_inline_pub=True` raises `ValueError`. The opt-in
+  without a resolver is unchanged: every issuer is then one the verifier has no record
+  of, and a pin still guards every later receipt.
 
 `auto` is the migration policy. For an issuer without a pin it never rejects a receipt
 that is valid without the extension, and it rejects every receipt whose post-quantum
@@ -595,9 +606,24 @@ In the reference library the extension needs the optional `pq` dependency
     the verifier trusts for that issuer, or `None` (§5.1). A resolver that holds keys
     for the issuer raises `sm_arp.PQKeyNotEnrolledError` for a `kid` that is none of
     them (§5.1, §5.2), or returns the issuer's key.
+  - `pq_issuer_key_resolver({issuer_did: [multibase public key, ...]})` builds such a
+    resolver from the keys the verifier trusts for each issuer, and marks it
+    issuer-aware (`sm_arp.PQ_ISSUER_AWARE_MARKER`, `"__sm_pq_issuer_aware__"`). A
+    caller-written resolver that keeps the rule of §5.1 may set that attribute to
+    `True` itself.
+    The marker is a promise about behaviour, kept as a plain attribute.
+    `functools.partial`, a lambda and a bound method that wrap a marked resolver do not
+    carry it, so the opt-in together with one of them raises `ValueError`.
+    `functools.wraps` (`update_wrapper`) and `functools.lru_cache` copy it, so such a
+    wrapper must keep the rule of §5.1: it must never swallow `PQKeyNotEnrolledError`
+    and never return `None` for an issuer whose keys it holds. For a `kid` that is none
+    of an enrolled issuer's keys, `pq_issuer_key_resolver(...)` raises
+    `PQKeyNotEnrolledError`: the signature is `not-checked` / `key-untrusted` under
+    `auto`, the receipt is rejected under `pq-required`, and nothing is pinned.
   - `pq_binding_store` is the store of §6.3. It is looked up under the receipt's
     `issuer_did`.
-  - `pq_trust_inline_pub=True` is the opt-in of §5.2.
+  - `pq_trust_inline_pub=True` is the opt-in of §5.2. Together with a
+    `pq_key_resolver` that is not marked issuer-aware it raises `ValueError` (§5.2).
   - `pq_pin_new=True` is the explicit request to pin of §6.3. It needs a store. The pin
     is written after every stage of the call has accepted the receipt. Either switch
     under `classical`, where it could do nothing, is an error.
