@@ -1,5 +1,37 @@
 # Changelog — sm-arp
 
+## Unreleased
+
+### Revoked grants are now rejected (spec §4.5 step 8)
+
+Step 8 of the authority chain check, "confirm no `authority_revoked` receipt has been
+issued … before this receipt's `issued_at`", has been in the spec since 0.1 and was
+never implemented. A grant the principal had revoked kept authorizing actions until
+it expired. The wire format does not change.
+
+- **`verify_receipt(..., grants=, revocations=)`** and
+  **`verify_authority_chain(r, grants, revocations=)`**. `revocations` is the
+  `authority_revoked` receipts the verifier holds: an iterable of receipts, or a
+  mapping whose values are receipts. An action whose grant was revoked before the
+  action's `issued_at` is rejected at stage `authority_chain`.
+- **Which revocations count** (new "Revocation rule" in spec §4.5). The receipt names
+  the grant in `machine_payload.revokes_receipt_id`; its `principal_did` and
+  `issuer_did` are both the grant's `principal_did`; its Ed25519 signature verifies;
+  and its `issued_at` is earlier than the action's, compared as instants. Anything
+  else is ignored. A revocation at the same instant as the action, or later, does not
+  reach back. One whose `issued_at` does not parse is treated as earlier.
+- **Opt-in, like `originals` and `prior`.** Without `revocations` the step is not
+  evaluated and an accepted result says nothing about revocation. The library does not
+  fetch revocations or know whether the set it was given is complete.
+  `verify_receipt(revocations=...)` without `grants` raises `ValueError`.
+- **Post-quantum policy.** A revocation needs only its Ed25519 signature under every
+  `pq_policy`, because honouring it only removes authority. Its signature report is in
+  `pq_dependencies` with the new role `"revocation"`.
+- **Not covered.** `verify_direct_grant` takes no `revocations` yet. The conformance
+  harness and CLI do not check the authority chain at all, so no vector exercises this;
+  the coverage is `sm_arp/tests/test_revocation.py`. Both timestamps are self-asserted,
+  so a revoked agent can backdate an action; pass `now` when accepting live events.
+
 ## 0.5.0 — optional post-quantum signatures; verifier MUSTs: freshness, reversal issuer, append-only logs
 
 ### Post-quantum signatures (optional, additive)

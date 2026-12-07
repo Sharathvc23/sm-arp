@@ -141,7 +141,20 @@ Optional UUID field referencing a prior `authority_granted` receipt that authori
 5. Confirm the referenced receipt's `action.machine_payload.grant_expires_at` is present, parses as an RFC 3339 timestamp with a UTC offset, and is later than this receipt's `issued_at` **compared as instants**, not as strings (`2030-01-01T01:00:00+01:00` is `2030-01-01T00:00:00Z`). An absent, empty, or unparseable expiry is a failure — a grant with no expiry is malformed, not perpetual.
 6. Confirm `action.machine_payload.granted_scope` is a non-empty array and this receipt's `action.category` appears in it, OR `"*"` appears in it.
 7. Confirm `action.machine_payload.granted_to_did` is present, non-empty, and equals this receipt's `issuer_did`. An absent grantee is a failure, not "anyone".
-8. Confirm no `authority_revoked` receipt has been issued by the same `principal_did` referencing the original grant before this receipt's `issued_at`.
+8. Confirm no `authority_revoked` receipt has been issued by the same `principal_did` referencing the original grant before this receipt's `issued_at`. The revocation rule below says which receipts count.
+
+**Revocation rule.** A verifier that holds `authority_revoked` receipts **MUST** treat the grant as revoked, and fail step 8, when one of them meets all of these:
+
+1. Its `action.category` is `authority_revoked` and its `action.machine_payload.revokes_receipt_id` equals the grant's `receipt_id`.
+2. Its `principal_did` and its `issuer_did` both equal the grant's `principal_did`. Only the principal revokes. A revocation signed by the agent, or by anyone else in the principal's name, revokes nothing.
+3. Its `signature` verifies per §6.3 under its own `issuer_did`. A held copy whose signature fails proves nothing about who issued it. Without this check anyone could withdraw anyone's grant by writing the JSON.
+4. Its `issued_at` is earlier than this receipt's `issued_at`, compared as instants. A revocation at the same instant or later does not reach back. A revocation whose `issued_at` does not parse **MUST** be treated as earlier: the principal signed a withdrawal of this grant, and a timestamp the verifier cannot read is not a reason to assume it came too late.
+
+A revocation that fails any of these is ignored, not an error, and a malformed entry among the held revocations **MUST NOT** make verification fail or raise. Only the Ed25519 signature is required in item 3, under every post-quantum policy (`pq-signatures.md`): honouring a revocation only removes authority, so acting on the weaker proof is the safe direction.
+
+A verifier that holds no revocations cannot evaluate step 8. If it accepts the receipt, that says nothing about revocation, and a relying party **MUST NOT** read it as "not revoked". ARP does not define how a verifier obtains revocations or learns that its set is complete; that is the job of a revocation feed or the principal's log. The reference implementation applies the rule when it is given the revocations it holds: `verify_receipt(r, grants={...}, revocations=[...])`, and the same argument on `verify_authority_chain`.
+
+Both timestamps in item 4 are self-asserted. An agent whose grant was revoked can backdate an action to before the revocation, and this check will not catch it. A verifier accepting a receipt as a live event closes that gap with the freshness window (§3.3), which rejects the backdated receipt as stale. A verifier working after the fact needs independent evidence of when the action receipt existed, such as its position in a witnessed log.
 
 If any check fails, the receipt **MUST** be flagged `authority_chain_invalid` and rejected in strict mode. Tolerant verifiers (see §12) **MAY** accept the receipt but **MUST** surface the failure to the audit consumer.
 

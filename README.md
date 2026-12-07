@@ -48,6 +48,8 @@ verify_receipt(r, originals=held)                # + reversal issuer (§4.2): he
 grants = {grant["receipt_id"]: grant}            # the authority_granted receipts you trust
 verify_receipt(r, grants=grants)                 # + authority chain (§4.5): the grant's own
                                                  #   signature, grantee, scope and expiry
+verify_receipt(r, grants=grants, revocations=revs)  # + revocation (§4.5 step 8): revs = the
+                                                 #   authority_revoked receipts you hold
 verify_receipt(r2, prior=r1, check_chain=True)   # + hash chain (§6.4); prior=None for genesis
 verify_receipt(r, mode="tolerant")               # accept unknown categories / top-level members
 ```
