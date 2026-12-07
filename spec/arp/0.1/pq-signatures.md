@@ -608,9 +608,18 @@ In the reference library the extension needs the optional `pq` dependency
     them (§5.1, §5.2), or returns the issuer's key.
   - `pq_issuer_key_resolver({issuer_did: [multibase public key, ...]})` builds such a
     resolver from the keys the verifier trusts for each issuer, and marks it
-    issuer-aware (`sm_arp.PQ_ISSUER_AWARE_ATTR`, `"__sm_pq_issuer_aware__"`). A
+    issuer-aware (`sm_arp.PQ_ISSUER_AWARE_MARKER`, `"__sm_pq_issuer_aware__"`). A
     caller-written resolver that keeps the rule of §5.1 may set that attribute to
     `True` itself.
+    The marker is a promise about behaviour, kept as a plain attribute.
+    `functools.partial`, a lambda and a bound method that wrap a marked resolver do not
+    carry it, so the opt-in together with one of them raises `ValueError`.
+    `functools.wraps` (`update_wrapper`) and `functools.lru_cache` copy it, so such a
+    wrapper must keep the rule of §5.1: it must never swallow `PQKeyNotEnrolledError`
+    and never return `None` for an issuer whose keys it holds. For a `kid` that is none
+    of an enrolled issuer's keys, `pq_issuer_key_resolver(...)` raises
+    `PQKeyNotEnrolledError`: the signature is `not-checked` / `key-untrusted` under
+    `auto`, the receipt is rejected under `pq-required`, and nothing is pinned.
   - `pq_binding_store` is the store of §6.3. It is looked up under the receipt's
     `issuer_did`.
   - `pq_trust_inline_pub=True` is the opt-in of §5.2. Together with a

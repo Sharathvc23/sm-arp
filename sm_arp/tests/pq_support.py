@@ -24,7 +24,7 @@ import pytest
 
 from sm_arp import (
     PQ_EXTENSION_KEY,
-    PQ_ISSUER_AWARE_ATTR,
+    PQ_ISSUER_AWARE_MARKER,
     Identity,
     PQKeyResolver,
     canonical_bytes,
@@ -170,7 +170,7 @@ def keys_resolver(keys: dict[str, dict[str, bytes]], *, exact: bool = False) -> 
         return next(iter(held.values()))
 
     if not exact:
-        setattr(resolve, PQ_ISSUER_AWARE_ATTR, True)
+        setattr(resolve, PQ_ISSUER_AWARE_MARKER, True)
     return resolve
 
 

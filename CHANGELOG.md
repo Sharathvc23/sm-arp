@@ -24,7 +24,13 @@
   the ML-DSA keys trusted for each issuer. It returns a key only for the issuer it is
   listed under, raises `PQKeyNotEnrolledError` for any other `kid` of a listed issuer,
   answers `None` for an issuer it does not list, and is marked issuer-aware. It
-  validates and bounds its input. `PQ_ISSUER_AWARE_ATTR` names the marker.
+  validates and bounds its input. `PQ_ISSUER_AWARE_MARKER` names the marker
+  (`PQ_ISSUER_AWARE_ATTR` is kept as an alias), and `is_issuer_aware(resolver)` tells
+  whether a resolver carries it; all three are exported from `sm_arp`.
+- README and spec: `functools.partial`, lambdas and bound methods drop the marker (the
+  call then raises); `functools.wraps` and `lru_cache` copy it, so such a wrapper must
+  keep the contract. They also state what the helper does for an unknown `kid` of an
+  enrolled issuer (`not-checked` under `auto`, rejected under `pq-required`).
 
 The stored vectors are byte-identical, and no vector configuration changes: the one
 configuration that sets `pq_trust_inline_pub` has no trusted keys, so no resolver.

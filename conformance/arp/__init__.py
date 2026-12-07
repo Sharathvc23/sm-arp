@@ -272,7 +272,9 @@ PQKeyResolver = Callable[[str, str, str], "bytes | None"]
 
 #: The attribute that marks a resolver as issuer-aware (pq-signatures.md §5.1):
 #: trust on first use together with a resolver needs it.
-PQ_ISSUER_AWARE_ATTR = "__sm_pq_issuer_aware__"
+PQ_ISSUER_AWARE_MARKER = "__sm_pq_issuer_aware__"
+#: Former name of :data:`PQ_ISSUER_AWARE_MARKER`, kept as an alias.
+PQ_ISSUER_AWARE_ATTR = PQ_ISSUER_AWARE_MARKER
 
 
 def _is_not_enrolled(exc: BaseException) -> bool:
@@ -354,13 +356,13 @@ def _check_pq_args(
     if (
         trust_inline_pub
         and key_resolver is not None
-        and getattr(key_resolver, PQ_ISSUER_AWARE_ATTR, False) is not True
+        and getattr(key_resolver, PQ_ISSUER_AWARE_MARKER, False) is not True
     ):
         # A resolver that answers None for an enrolled issuer's unknown kid cannot
         # be told apart from one that never heard of the issuer (pq-signatures.md §5.1).
         raise ValueError(
             "trust_inline_pub with a key resolver needs an issuer-aware resolver: one built "
-            f"by pq_issuer_key_resolver(...), or marked with {PQ_ISSUER_AWARE_ATTR} = True"
+            f"by pq_issuer_key_resolver(...), or marked with {PQ_ISSUER_AWARE_MARKER} = True"
         )
     if binding_store is not None and not (
         callable(getattr(binding_store, "get", None))

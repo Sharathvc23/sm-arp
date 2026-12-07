@@ -109,7 +109,7 @@ PQ_KEY_SOURCES = (PQ_KEY_RESOLVER, PQ_KEY_PINNED, PQ_KEY_INLINE)
 #: ``None`` for an issuer it holds keys for cannot be told apart from one that
 #: has never heard of the issuer, so ``pq_trust_inline_pub`` is refused with
 #: such a resolver: it is honoured only with a resolver marked issuer-aware
-#: (:data:`PQ_ISSUER_AWARE_ATTR`), such as the one
+#: (:data:`PQ_ISSUER_AWARE_MARKER`), such as the one
 #: :func:`pq_issuer_key_resolver` builds. If it raises anything else,
 #: or returns anything but key bytes or ``None``, the receipt is rejected
 #: (``resolver-error``).
@@ -146,7 +146,9 @@ class PQKeyNotEnrolledError(LookupError):
 #: let the receipt's own key stand in for the enrolled one.
 #: :func:`pq_issuer_key_resolver` sets it; a caller-written resolver that keeps
 #: the contract may set it itself (``resolver.__sm_pq_issuer_aware__ = True``).
-PQ_ISSUER_AWARE_ATTR = "__sm_pq_issuer_aware__"
+PQ_ISSUER_AWARE_MARKER = "__sm_pq_issuer_aware__"
+#: Former name of :data:`PQ_ISSUER_AWARE_MARKER`, kept as an alias.
+PQ_ISSUER_AWARE_ATTR = PQ_ISSUER_AWARE_MARKER
 
 #: Bounds on the map given to :func:`pq_issuer_key_resolver`.
 MAX_TRUSTED_ISSUERS = 4096
@@ -158,8 +160,8 @@ MAX_ISSUER_CHARS = 256
 
 
 def is_issuer_aware(resolver: object) -> bool:
-    """Whether ``resolver`` is marked issuer-aware (:data:`PQ_ISSUER_AWARE_ATTR`)."""
-    return getattr(resolver, PQ_ISSUER_AWARE_ATTR, False) is True
+    """Whether ``resolver`` is marked issuer-aware (:data:`PQ_ISSUER_AWARE_MARKER`)."""
+    return getattr(resolver, PQ_ISSUER_AWARE_MARKER, False) is True
 
 
 def require_issuer_aware(resolver: object, trust_inline_pub: bool) -> None:
@@ -170,7 +172,7 @@ def require_issuer_aware(resolver: object, trust_inline_pub: bool) -> None:
         raise ValueError(
             "pq_trust_inline_pub=True with a key resolver needs an issuer-aware resolver: "
             "build it with sm_arp.pq_issuer_key_resolver(...), or set "
-            f"{PQ_ISSUER_AWARE_ATTR} = True on a resolver that raises "
+            f"{PQ_ISSUER_AWARE_MARKER} = True on a resolver that raises "
             "PQKeyNotEnrolledError (never returns None) for an unknown kid of an issuer "
             "it holds keys for"
         )
@@ -187,7 +189,7 @@ def pq_issuer_key_resolver(trusted: Mapping[str, Iterable[str]]) -> PQKeyResolve
     :class:`PQKeyNotEnrolledError`, so ``pq_trust_inline_pub`` cannot put a key the
     receipt carries in place of the issuer's enrolled keys. Asked about an issuer
     it lists no key for, it returns ``None``. The resolver is marked issuer-aware
-    (:data:`PQ_ISSUER_AWARE_ATTR`), so it may be combined with
+    (:data:`PQ_ISSUER_AWARE_MARKER`), so it may be combined with
     ``pq_trust_inline_pub=True``.
 
     Raises ``ValueError`` / ``TypeError`` for a map that is not of this shape (an
@@ -241,7 +243,7 @@ def pq_issuer_key_resolver(trusted: Mapping[str, Iterable[str]]) -> PQKeyResolve
             )
         return None
 
-    setattr(resolve, PQ_ISSUER_AWARE_ATTR, True)
+    setattr(resolve, PQ_ISSUER_AWARE_MARKER, True)
     return resolve
 
 

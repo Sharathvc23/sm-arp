@@ -31,7 +31,7 @@ from typing import TYPE_CHECKING, Any
 import pytest
 
 from sm_arp import (
-    PQ_ISSUER_AWARE_ATTR,
+    PQ_ISSUER_AWARE_MARKER,
     Identity,
     PQKeyNotEnrolledError,
     PQUnavailableError,
@@ -88,7 +88,7 @@ def test_a_bare_resolver_with_trust_on_first_use_raises(policy: str) -> None:
                 pq_trust_inline_pub=True,
                 pq_pin_new=True,
             )
-        assert PQ_ISSUER_AWARE_ATTR in str(err.value)
+        assert PQ_ISSUER_AWARE_MARKER in str(err.value)
     assert store.get(issuer.did) is None
 
 
@@ -109,6 +109,47 @@ def test_every_entry_point_refuses_it() -> None:
             subject=issuer.did,
             trust_inline_pub=True,
         )
+
+
+@pytest.mark.parametrize("switch", [True, 1, "yes"])
+def test_the_low_level_check_refuses_any_truthy_switch(switch: Any) -> None:
+    """``pq.check`` called directly, with a valid attacker container, a resolver
+    that answers ``None`` and any truthy switch: refused, never ``verified``."""
+    require_pq()
+    issuer, attacker = Identity.generate(), pq_signer()
+    forged = _issue(issuer, attacker, include_pq_pub=True)
+
+    def bare(issuer_did: str, alg: str, kid: str) -> bytes | None:
+        return None
+
+    with pytest.raises(ValueError, match="issuer-aware") as err:
+        _pq.check(
+            *_pq.find_container(forged),
+            _canonical_for(forged),
+            policy="pq-required",
+            resolver=bare,
+            binding_store=None,
+            subject=issuer.did,
+            trust_inline_pub=switch,
+        )
+    assert PQ_ISSUER_AWARE_MARKER in str(err.value)
+
+
+def test_the_marker_names_and_the_predicate_are_exported() -> None:
+    import sm_arp
+
+    assert sm_arp.PQ_ISSUER_AWARE_MARKER == "__sm_pq_issuer_aware__"
+    assert sm_arp.PQ_ISSUER_AWARE_ATTR is sm_arp.PQ_ISSUER_AWARE_MARKER
+    assert {"PQ_ISSUER_AWARE_MARKER", "PQ_ISSUER_AWARE_ATTR", "is_issuer_aware"} <= set(
+        sm_arp.__all__
+    )
+
+    def bare(issuer_did: str, alg: str, kid: str) -> bytes | None:
+        return None
+
+    assert sm_arp.is_issuer_aware(bare) is False
+    setattr(bare, PQ_ISSUER_AWARE_MARKER, True)
+    assert sm_arp.is_issuer_aware(bare) is True
 
 
 def test_the_conformance_harness_refuses_it_too() -> None:
@@ -148,7 +189,7 @@ def test_the_helper_refuses_an_unknown_kid_of_an_enrolled_issuer() -> None:
     require_pq()
     issuer, enrolled, attacker = Identity.generate(), pq_signer(), pq_signer()
     resolver = pq_issuer_key_resolver({issuer.did: [pub_of(enrolled)]})
-    assert getattr(resolver, PQ_ISSUER_AWARE_ATTR) is True
+    assert getattr(resolver, PQ_ISSUER_AWARE_MARKER) is True
     with pytest.raises(PQKeyNotEnrolledError):
         resolver(issuer.did, "ml-dsa-65", kid_of(attacker))
     assert resolver(Identity.generate().did, "ml-dsa-65", kid_of(enrolled)) is None
@@ -220,7 +261,7 @@ def test_a_caller_marked_resolver_is_honoured() -> None:
             return bytes(enrolled.public_key_bytes())
         raise PQKeyNotEnrolledError(kid)
 
-    setattr(resolve, PQ_ISSUER_AWARE_ATTR, True)
+    setattr(resolve, PQ_ISSUER_AWARE_MARKER, True)
     res = verify_receipt(
         _issue(issuer, attacker),
         pq_policy="pq-required",
@@ -235,7 +276,7 @@ def test_only_true_counts_as_the_marker(marker: object) -> None:
     require_pq()
     issuer, enrolled = Identity.generate(), pq_signer()
     bare = _bare(issuer, enrolled)
-    setattr(bare, PQ_ISSUER_AWARE_ATTR, marker)
+    setattr(bare, PQ_ISSUER_AWARE_MARKER, marker)
     with pytest.raises(ValueError, match="issuer-aware"):
         verify_receipt(_issue(issuer, enrolled), pq_key_resolver=bare, pq_trust_inline_pub=True)
 
