@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### `receipt_hash(receipt)` — the hash other records cite a receipt by
+
+New `sm_arp.receipt_hash(receipt)`: 64 lowercase hex characters, the §6.4 chain-link
+digest without its `sha256:` prefix. It covers the issuer's signature and leaves out
+detached witness co-signatures, so a co-signature added later does not change what an
+earlier citation points at. `sm-abuse-report` already tells implementers to compute
+its `evidence_refs` hash with `sm_arp.receipt_hash`; until now that function did not
+exist. It adds no new hash: `"sha256:" + receipt_hash(r) == chain_link(r)`.
+
 ### One signature, one spelling (spec §6.3 step 4)
 
 A verifier now rejects a `signature` whose base64 text is not the canonical encoding
