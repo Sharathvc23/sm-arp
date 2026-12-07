@@ -123,7 +123,7 @@ A common deployment: an agent acts through MCP/A2A, emits an ARP receipt of the 
 
 A single receipt proves one action. The *aggregate* of an agent's receipts is something more valuable: the substrate for a portable, verifiable **reputation**. The Verifiable Receipts Profile (shipped as the `sm_arp.vrp` module) turns a receipt log into a standing any party can **recompute and verify offline**, with no trust in the agent's host.
 
-**Commitment.** `behavioral_merkle_root` commits to an agent's receipts in order. A published score is bound to a specific receipt set — substitute or reorder the log and the root changes.
+**Commitment.** `behavioral_merkle_root` commits to an agent's set of receipts, taken in a canonical order (by `issued_at`, then `receipt_id`), so the order a log lists them in does not change it. A published score is bound to a specific receipt set: substitute a receipt and the root changes. The tree duplicates the last node of an odd level, so a list that repeats its last receipt has the same root; a verifier therefore refuses a ledger that lists a receipt twice.
 
 **Self-attested score (`nanda-rep/0.1`).** A category-weighted score over the agent's own valid receipts (`reputation_score`). It is honest about its weakness: an agent can inflate it by emitting receipts to itself, so 0.1 is a *baseline*, not a trust signal.
 
