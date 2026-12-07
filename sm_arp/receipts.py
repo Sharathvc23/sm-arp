@@ -537,6 +537,9 @@ def _check_pq_args(
         raise TypeError(
             "pq_key_resolver must be callable: (issuer_did, alg, kid) -> public key bytes or None"
         )
+    # Trust on first use with a resolver needs one that can say "this issuer is
+    # enrolled" (pq-signatures.md §5.1); a bare one that answers None cannot.
+    _pq.require_issuer_aware(pq_key_resolver, pq_trust_inline_pub)
     if pq_binding_store is not None and not (
         callable(getattr(pq_binding_store, "get", None))
         and callable(getattr(pq_binding_store, "pin", None))
@@ -707,7 +710,11 @@ def verify_signature(
     record of: for an issuer that is pinned, or for which the resolver raised
     :class:`sm_arp.PQKeyNotEnrolledError`, a receipt key that differs from the
     enrolled one is never trusted (``key-untrusted`` / ``binding-mismatch``),
-    never satisfies ``"pq-required"`` and is never pinned. ``pq_pin_new=True``
+    never satisfies ``"pq-required"`` and is never pinned. Together with a
+    ``pq_key_resolver`` it needs an issuer-aware resolver (one built by
+    :func:`sm_arp.pq_issuer_key_resolver`, or marked with
+    ``__sm_pq_issuer_aware__ = True``); otherwise ``ValueError`` is raised.
+    ``pq_pin_new=True``
     pins the issuer's key when it has no pin yet, the receipt is accepted and
     every entry verified (the strongest suite present), and only a key the
     resolver returned for this issuer, under every policy: a key from ``pub``
@@ -719,9 +726,10 @@ def verify_signature(
     The result reports both signatures separately (``classical_ok``,
     ``pq_present``, ``pq_status``, ``pq_reason``, ``pq_key_source``,
     ``pq_pin_required``). Never raises for a bad receipt; an unknown
-    ``pq_policy``, a non-``bool`` switch, ``pq_pin_new`` without a store, and
-    either switch together with ``"classical"`` (where it could do nothing)
-    raise. An exception raised by the binding store itself propagates.
+    ``pq_policy``, a non-``bool`` switch, ``pq_pin_new`` without a store,
+    either switch together with ``"classical"`` (where it could do nothing), and
+    ``pq_trust_inline_pub`` with a resolver that is not issuer-aware raise. An
+    exception raised by the binding store itself propagates.
     """
     pq = _PQ.of(pq_policy, pq_key_resolver, pq_binding_store, pq_trust_inline_pub, pq_pin_new)
     return pq.finish(_signatures(r, pq))
@@ -1156,8 +1164,9 @@ def verify_receipt(
     ``max_skew_seconds``, a ``max_skew_seconds`` given without ``now`` (it
     would otherwise look like a freshness check that never runs), an unknown
     ``pq_policy``, a ``pq_trust_inline_pub`` or ``pq_pin_new`` that is not a
-    ``bool``, ``pq_pin_new`` without ``pq_binding_store``, and either switch
-    together with ``"classical"``. Nothing the sender of a receipt controls
+    ``bool``, ``pq_pin_new`` without ``pq_binding_store``, either switch
+    together with ``"classical"``, and ``pq_trust_inline_pub`` together with a
+    ``pq_key_resolver`` that is not issuer-aware. Nothing the sender of a receipt controls
     raises: a wrong type, a value that is not JSON, an over-long identifier and
     deep nesting are all rejections.
     """

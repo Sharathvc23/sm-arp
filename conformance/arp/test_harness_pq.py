@@ -231,6 +231,7 @@ def _enrolled(issuer: Identity, key: Any, error: type[Exception]) -> Any:
             return bytes(key.public_key_bytes())
         raise error(kid)
 
+    resolve.__sm_pq_issuer_aware__ = True  # type: ignore[attr-defined]
     return resolve
 
 

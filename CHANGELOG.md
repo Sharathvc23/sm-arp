@@ -1,5 +1,34 @@
 # Changelog — sm-arp
 
+## 0.5.1 — trust on first use needs an issuer-aware resolver
+
+### Changed
+
+- **`pq_trust_inline_pub=True` together with a `pq_key_resolver` now needs an
+  issuer-aware resolver** (spec `pq-signatures.md` §5.2). This tightens an opt-in path.
+  A resolver that returns `None` for an unknown `kid` of an issuer whose keys it holds
+  cannot be told apart from one that has never heard of the issuer, so with trust on
+  first use the receipt's own `pub` could stand in for the enrolled key: accepted under
+  `pq-required` and, with `pq_pin_new`, pinned. Such a combination now raises
+  `ValueError` at call time, in `verify_receipt`, `verify_signature`,
+  `verify_reversal`, `verify_authority_chain`, `verify_direct_grant`, `sm_arp.pq.check`
+  and the conformance harness, unless the resolver carries
+  `__sm_pq_issuer_aware__ = True`. The check runs with or without the `pq` extra.
+- `pq_trust_inline_pub=True` without a resolver is unchanged (trust on first use; a pin
+  still guards every later receipt). Verdicts on the default path
+  (`pq_trust_inline_pub=False`) do not change.
+
+### Added
+
+- `pq_issuer_key_resolver({issuer_did: [multibase public key, ...]})`: a resolver over
+  the ML-DSA keys trusted for each issuer. It returns a key only for the issuer it is
+  listed under, raises `PQKeyNotEnrolledError` for any other `kid` of a listed issuer,
+  answers `None` for an issuer it does not list, and is marked issuer-aware. It
+  validates and bounds its input. `PQ_ISSUER_AWARE_ATTR` names the marker.
+
+The stored vectors are byte-identical, and no vector configuration changes: the one
+configuration that sets `pq_trust_inline_pub` has no trusted keys, so no resolver.
+
 ## 0.5.0 — optional post-quantum signatures; verifier MUSTs: freshness, reversal issuer, append-only logs
 
 ### Post-quantum signatures (optional, additive)

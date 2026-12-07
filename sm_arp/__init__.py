@@ -33,6 +33,7 @@ from importlib.metadata import version as _dist_version
 from .identity import Identity, did_from_sk, gen_key, pubkey_from_did
 from .pq import (
     PQ_EXTENSION_KEY,
+    PQ_ISSUER_AWARE_ATTR,
     PQ_KEY_SOURCES,
     PQ_POLICIES,
     PQ_PROFILE,
@@ -40,6 +41,7 @@ from .pq import (
     PQKeyResolver,
     PQUnavailableError,
     pq_available,
+    pq_issuer_key_resolver,
 )
 from .receipts import (
     ARP_VERSION,
@@ -95,6 +97,7 @@ __all__ = [
     "KNOWN_TOP_LEVEL_MEMBERS",
     "OUTCOMES",
     "PQ_EXTENSION_KEY",
+    "PQ_ISSUER_AWARE_ATTR",
     "PQ_KEY_SOURCES",
     "PQ_POLICIES",
     "PQ_PROFILE",
@@ -122,6 +125,7 @@ __all__ = [
     "new_receipt_id",
     "now_iso",
     "pq_available",
+    "pq_issuer_key_resolver",
     "pq_signing_input",
     "pubkey_from_did",
     "render",

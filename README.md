@@ -164,6 +164,12 @@ Things to know:
   about a `kid` that is none of them, should raise `sm_arp.PQKeyNotEnrolledError`
   (or return the issuer's key): `None` would read as "never heard of this issuer", and
   `pq_trust_inline_pub` would then let the receipt's own key stand in for the issuer's.
+  For that reason `pq_trust_inline_pub=True` together with a resolver is accepted only
+  when the resolver is marked issuer-aware, and raises `ValueError` otherwise. Build
+  the resolver with `sm_arp.pq_issuer_key_resolver({issuer_did: [multibase key, ...]})`,
+  which keeps this rule and is marked, or set `__sm_pq_issuer_aware__ = True` on a
+  resolver of your own that keeps it. Without a resolver, `pq_trust_inline_pub=True`
+  works as before.
   If it raises anything else, the receipt is rejected (`resolver-error`), under `auto`
   too.
 - **Pinning is explicit.** `pq_binding_store` (any object with `get` and `pin`, such as

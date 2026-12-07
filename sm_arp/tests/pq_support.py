@@ -22,7 +22,14 @@ from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 
-from sm_arp import PQ_EXTENSION_KEY, Identity, PQKeyResolver, canonical_bytes, pq_available
+from sm_arp import (
+    PQ_EXTENSION_KEY,
+    PQ_ISSUER_AWARE_ATTR,
+    Identity,
+    PQKeyResolver,
+    canonical_bytes,
+    pq_available,
+)
 
 if TYPE_CHECKING:
     from sm_signing import BindingStore, Signer
@@ -147,6 +154,11 @@ def keys_resolver(keys: dict[str, dict[str, bytes]], *, exact: bool = False) -> 
     ``exact=True`` gives the other legitimate resolver: a bare lookup that
     answers ``None`` in the third case, leaving such an entry to the receipt's
     own ``pub``.
+
+    The reference form never answers ``None`` for an issuer it lists, so it is
+    marked issuer-aware (``__sm_pq_issuer_aware__``) and may be combined with
+    ``pq_trust_inline_pub``. The bare lookup is not marked: with
+    ``pq_trust_inline_pub=True`` verification refuses it (``ValueError``).
     """
 
     def resolve(issuer_did: str, alg: str, kid: str) -> bytes | None:
@@ -157,6 +169,8 @@ def keys_resolver(keys: dict[str, dict[str, bytes]], *, exact: bool = False) -> 
             return held.get(kid)
         return next(iter(held.values()))
 
+    if not exact:
+        setattr(resolve, PQ_ISSUER_AWARE_ATTR, True)
     return resolve
 
 

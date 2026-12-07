@@ -270,6 +270,10 @@ def _pq_container(receipt: dict[str, Any]) -> tuple[bool, Any]:
 #: is refused for the issuer (pq-signatures.md §5.1).
 PQKeyResolver = Callable[[str, str, str], "bytes | None"]
 
+#: The attribute that marks a resolver as issuer-aware (pq-signatures.md §5.1):
+#: trust on first use together with a resolver needs it.
+PQ_ISSUER_AWARE_ATTR = "__sm_pq_issuer_aware__"
+
 
 def _is_not_enrolled(exc: BaseException) -> bool:
     """Whether ``exc`` is a resolver's "issuer enrolled, kid unknown" answer."""
@@ -347,6 +351,17 @@ def _check_pq_args(
         raise ValueError("trust_inline_pub and pin_new have no effect under policy 'classical'")
     if key_resolver is not None and not callable(key_resolver):
         raise TypeError("pq_key_resolver must be callable: (issuer_did, alg, kid) -> bytes | None")
+    if (
+        trust_inline_pub
+        and key_resolver is not None
+        and getattr(key_resolver, PQ_ISSUER_AWARE_ATTR, False) is not True
+    ):
+        # A resolver that answers None for an enrolled issuer's unknown kid cannot
+        # be told apart from one that never heard of the issuer (pq-signatures.md §5.1).
+        raise ValueError(
+            "trust_inline_pub with a key resolver needs an issuer-aware resolver: one built "
+            f"by pq_issuer_key_resolver(...), or marked with {PQ_ISSUER_AWARE_ATTR} = True"
+        )
     if binding_store is not None and not (
         callable(getattr(binding_store, "get", None))
         and callable(getattr(binding_store, "pin", None))

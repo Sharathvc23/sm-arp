@@ -44,6 +44,7 @@ from sm_arp import (
     canonical_bytes,
     chain_link,
     issue_receipt,
+    pq_issuer_key_resolver,
     pq_signing_input,
     pubkey_from_did,
     verify_authority_chain,
@@ -329,14 +330,24 @@ def test_reversal_original_is_authenticated_under_the_same_policy(
     assert [(d.role, d.pq_status, d.pq_reason) for d in res.pq_dependencies] == [
         ("original", "not-checked", "key-untrusted")
     ]
-    # `pq_trust_inline_pub` reaches the original too.
+    # `pq_trust_inline_pub` reaches the original too: with an issuer-aware
+    # resolver that holds no key for this issuer (trust on first use) ...
     assert verify_receipt(
         reversal_of_it,
         originals=held,
         pq_policy="pq-required",
-        pq_key_resolver=lookup,
+        pq_key_resolver=pq_issuer_key_resolver({}),
         pq_trust_inline_pub=True,
     ).ok
+    # ... while a bare lookup cannot be combined with it at all.
+    with pytest.raises(ValueError, match="pq_issuer_key_resolver"):
+        verify_receipt(
+            reversal_of_it,
+            originals=held,
+            pq_policy="pq-required",
+            pq_key_resolver=lookup,
+            pq_trust_inline_pub=True,
+        )
     # The reference resolver knows the issuer's key and is asked about another
     # one: the original fails outright, under `auto` as well.
     for policy in ("auto", "pq-required"):
