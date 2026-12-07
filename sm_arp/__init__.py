@@ -30,7 +30,7 @@ from __future__ import annotations
 from importlib.metadata import PackageNotFoundError as _PackageNotFoundError
 from importlib.metadata import version as _dist_version
 
-from .identity import Identity, did_from_sk, gen_key, pubkey_from_did
+from .identity import Identity, did_from_sk, ed25519_key_problem, gen_key, pubkey_from_did
 from .pq import (
     PQ_EXTENSION_KEY,
     PQ_ISSUER_AWARE_ATTR,
@@ -123,6 +123,7 @@ __all__ = [
     "dat_grant_payload",
     "detach_witnesses",
     "did_from_sk",
+    "ed25519_key_problem",
     "gen_key",
     "is_issuer_aware",
     "issue_receipt",

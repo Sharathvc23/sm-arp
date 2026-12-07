@@ -16,6 +16,42 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
 
 _PREFIX = b"\xed\x01"
 
+#: The y-coordinates (bit 255, the sign of x, cleared) of the eight edwards25519
+#: points of order 1, 2, 4 or 8, including the non-canonical encodings ``p`` and
+#: ``p + 1``. With the sign bit set or clear these are the 14 encodings of a
+#: small-order point. No private key exists for such a point, and one constant
+#: signature verifies every message under it.
+_SMALL_ORDER_Y = frozenset(
+    bytes.fromhex(encoded)
+    for encoded in (
+        "0000000000000000000000000000000000000000000000000000000000000000",
+        "0100000000000000000000000000000000000000000000000000000000000000",
+        "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+        "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+        "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+    )
+)
+_FIELD_PRIME = 2**255 - 19
+
+
+def ed25519_key_problem(public_key: bytes) -> str | None:
+    """Why ``public_key`` is refused as an Ed25519 verification key, or ``None``.
+
+    Refused: anything but 32 bytes; an encoding of a small-order point (it
+    identifies nobody, and a constant signature verifies every message under
+    it); a y-coordinate that is not below the field prime (RFC 8032 §5.1.3 makes
+    decoding fail; some libraries reduce it instead, so verifiers would disagree).
+    """
+    if len(public_key) != 32:
+        return f"an Ed25519 public key is 32 bytes, got {len(public_key)}"
+    if bytes(public_key[:31]) + bytes([public_key[31] & 0x7F]) in _SMALL_ORDER_Y:
+        return "Ed25519 public key is a small-order point; it identifies nobody"
+    if int.from_bytes(public_key, "little") & ((1 << 255) - 1) >= _FIELD_PRIME:
+        return "Ed25519 public key is not canonically encoded (y >= p)"
+    return None
+
 
 def gen_key() -> bytes:
     """A fresh 32-byte Ed25519 private seed."""
@@ -41,7 +77,9 @@ def pubkey_from_did(did: str) -> Ed25519PublicKey:
     string ``did_from_sk`` produces for the key. A value that is not a string, is
     longer than :data:`MAX_DID_KEY_CHARS` (checked before anything is decoded), or
     decodes to the key but is spelled differently (trailing whitespace, for one)
-    raises ``ValueError``. One key therefore has one name.
+    raises ``ValueError``. One key therefore has one name. So does a key that
+    :func:`ed25519_key_problem` refuses: a small-order point or a non-canonical
+    encoding names nobody, and a signature under it proves nothing.
     """
     if not isinstance(did, str):
         raise ValueError(f"did:key must be a string, got {type(did).__name__}")
@@ -60,6 +98,9 @@ def pubkey_from_did(did: str) -> Ed25519PublicKey:
         raise ValueError(f"decoded key has wrong length: {len(pk)}")
     if did != "did:key:z" + base58.b58encode(raw).decode("ascii"):
         raise ValueError("did:key is not in canonical form")
+    problem = ed25519_key_problem(pk)
+    if problem is not None:
+        raise ValueError(problem)
     return Ed25519PublicKey.from_public_bytes(pk)
 
 
