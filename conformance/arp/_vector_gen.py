@@ -962,6 +962,38 @@ def vector_29_reversal_issuer_mismatch() -> None:
     )
 
 
+def vector_30_noncanonical_signature_encoding() -> None:
+    """The right signature bytes, spelled differently — MUST be rejected.
+
+    88 base64 characters carry 528 bits and a 64-byte signature has 512. The last
+    data character holds two signature bits and four unused ones, which RFC 4648
+    §3.5 says an encoder sets to zero. Setting one gives text that a lenient
+    decoder turns into the same 64 bytes."""
+    r = _message_receipt(
+        receipt_id="30303030-3030-4030-8030-303030303030",
+        issued_at="2026-05-21T21:30:00Z",
+        human_summary="Sent the signed agreement to the counterparty.",
+    )
+    sign_receipt(ISSUER_SK, r)
+    canonical = r["signature"]
+    alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    assert canonical.endswith("==") and len(canonical) == 88
+    respelled = canonical[:-3] + alphabet[alphabet.index(canonical[-3]) | 1] + "=="
+    assert respelled != canonical
+    assert base64.b64decode(respelled) == base64.b64decode(canonical)
+    r["signature"] = respelled
+    emit(
+        "30-noncanonical-signature-encoding",
+        "A valid receipt whose signature text has a non-zero unused bit in its last "
+        "base64 character. A lenient decoder yields the same 64 bytes, which verify; "
+        "a conforming verifier MUST reject the text, because the signature is inside "
+        "the bytes a chain link hashes and one receipt must not have several hashes.",
+        "spec.md §6.3 step 4",
+        "signature_fail",
+        r,
+    )
+
+
 def main() -> int:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     print(f"Generating ARP v0.1 conformance vectors in {OUTPUT_DIR}\n")
@@ -997,8 +1029,9 @@ def main() -> int:
     vector_27_forward_dated_issued_at()
     vector_28_fresh_at_window_edge()
     vector_29_reversal_issuer_mismatch()
+    vector_30_noncanonical_signature_encoding()
 
-    print("\nDone. 29 vectors generated.")
+    print("\nDone. 30 vectors generated.")
     return 0
 
 

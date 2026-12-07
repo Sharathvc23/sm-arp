@@ -221,6 +221,11 @@ def verify_signature(receipt: dict[str, Any]) -> VerificationResult:
         if isinstance(sig_b64, str) and len(sig_b64) > _ED25519_SIGNATURE_CHARS:
             raise ValueError(f"{len(sig_b64)} characters")
         sig_bytes = base64.b64decode(sig_b64, validate=True)
+        # §6.3 step 4: only the canonical spelling. Unused trailing bits that a
+        # lenient decoder ignores would give one signature several encodings,
+        # and so one receipt several chain links (§6.4).
+        if base64.b64encode(sig_bytes).decode("ascii") != sig_b64:
+            raise ValueError("not the canonical base64 encoding of its bytes")
     except Exception as e:
         return VerificationResult(
             False, "signature", f"signature base64 decode failed: {e}", classical_ok=False

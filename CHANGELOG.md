@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+### One signature, one spelling (spec §6.3 step 4)
+
+A verifier now rejects a `signature` whose base64 text is not the canonical encoding
+of its bytes. Until now 15 other spellings of every signature verified: the last
+base64 character of a 64-byte value carries four unused bits, and the decoder ignored
+them. The signature is inside the bytes a chain link hashes (§6.4), so anyone holding
+a receipt could produce copies that verified and hashed differently. A log or store
+keyed by that hash would treat them as different receipts, and a successor's
+`previous_receipt_hash` would not match the re-spelled copy.
+
+- **`verify_receipt` and `verify_signature`** reject such a receipt at stage
+  `signature`. Receipts issued by this library, at any version, are unaffected:
+  `issue_receipt` has always written the canonical encoding, and the 29 existing
+  vectors are byte-identical.
+- **Witness co-signatures and VRP attestations** follow the same rule:
+  `is_corroborated` and the attestation check ignore a non-canonical signature. A
+  witness entry is outside the chain link, so this is for consistency, not because
+  it changed a hash.
+- **Not affected:** the post-quantum `sig`. It sits in `extensions`, inside the body
+  the Ed25519 signature covers, so it cannot be re-spelled without breaking that.
+- **New vector `30-noncanonical-signature-encoding`** (expected `signature_fail`),
+  and the same check in the conformance harness. The corpus is now 30 vectors, which
+  changes the badge `suite_digest`. An implementation that passed the 29 and decodes
+  base64 leniently fails this one.
+
 ### Revoked grants are now rejected (spec §4.5 step 8)
 
 Step 8 of the authority chain check, "confirm no `authority_revoked` receipt has been
