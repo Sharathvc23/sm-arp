@@ -238,7 +238,7 @@ def test_render_show_crypto_exposes_dids(runner, nanda_trace, tmp_path):
 def test_vectors_list_shows_all_29(runner):
     result = runner.invoke(app, ["vectors", "list"])
     assert result.exit_code == 0
-    assert "29 vector(s)" in strip_ansi(result.output)
+    assert "30 vector(s)" in strip_ansi(result.output)
 
 
 def test_vectors_list_positive_filter(runner):

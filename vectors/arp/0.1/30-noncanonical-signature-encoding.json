@@ -1,0 +1,25 @@
+{
+  "id": "30-noncanonical-signature-encoding",
+  "description": "A valid receipt whose signature text has a non-zero unused bit in its last base64 character. A lenient decoder yields the same 64 bytes, which verify; a conforming verifier MUST reject the text, because the signature is inside the bytes a chain link hashes and one receipt must not have several hashes.",
+  "spec_ref": "spec.md §6.3 step 4",
+  "expected_outcome": "signature_fail",
+  "verifier_mode": "strict",
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE="
+  },
+  "receipt": {
+    "version": "arp/0.1",
+    "receipt_id": "30303030-3030-4030-8030-303030303030",
+    "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+    "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+    "issued_at": "2026-05-21T21:30:00Z",
+    "action": {
+      "category": "message_sent",
+      "human_summary": "Sent the signed agreement to the counterparty.",
+      "outcome": "completed",
+      "counterparty_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp"
+    },
+    "signature": "KV+VeBRUI62kEENyKTklXgMlzT2JEp8CMaYGASkO69WSswE+mkfkdgpf+FEfpps5LnxvhZ2DtY0OqujYB0sZAx=="
+  }
+}

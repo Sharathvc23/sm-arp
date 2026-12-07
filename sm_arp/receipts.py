@@ -488,6 +488,24 @@ _CANONICALIZATION_ERRORS = (ValueError, TypeError, RecursionError, OverflowError
 _ED25519_SIGNATURE_CHARS = 88
 
 
+def _b64decode_canonical(text: object) -> bytes:
+    """Decode standard padded base64, accepting only the one canonical spelling.
+
+    Base64 text whose length is not a multiple of three bytes ends in a character
+    with unused low bits. A lenient decoder ignores them, so a 64-byte signature
+    has 16 spellings that decode to the same bytes. The signature is part of the
+    bytes a chain link hashes (§6.4), so accepting them would let anyone holding a
+    receipt produce copies that verify and hash differently. Re-encoding the
+    decoded bytes must give back the text exactly.
+    """
+    if not isinstance(text, str):
+        raise TypeError(f"expected a string, got {type(text).__name__}")
+    raw = base64.b64decode(text, validate=True)
+    if base64.b64encode(raw).decode("ascii") != text:
+        raise ValueError("not the canonical base64 encoding of its bytes")
+    return raw
+
+
 def _verify_ed25519(r: dict[str, Any]) -> VerifyResult:
     """§6.3 steps 2-5: resolve ``issuer_did`` and check the Ed25519 signature.
 
@@ -506,7 +524,7 @@ def _verify_ed25519(r: dict[str, Any]) -> VerifyResult:
             raise ValueError(
                 f"{len(signature)} characters; an Ed25519 signature has {_ED25519_SIGNATURE_CHARS}"
             )
-        sig = base64.b64decode(signature, validate=True)
+        sig = _b64decode_canonical(signature)
     except Exception as e:
         return VerifyResult(False, "signature", f"signature not base64: {e}")
     try:

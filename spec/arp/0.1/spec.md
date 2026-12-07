@@ -41,7 +41,7 @@ A Receipt is a JSON object. Unknown members at the top level **MUST** be rejecte
 | `principal_did` | string | `did:key:` of the human (or human's identity-of-record) on whose behalf the action was taken. |
 | `issued_at` | string | RFC 3339 timestamp, second precision, UTC, with the `Z` suffix. Example: `"2026-05-21T14:23:01Z"`. |
 | `action` | object | See §4. |
-| `signature` | string | base64-encoded (no padding stripped) Ed25519 signature over the canonical receipt (see §6). The signature **MUST** be exactly 64 bytes before base64 encoding. |
+| `signature` | string | base64-encoded (no padding stripped) Ed25519 signature over the canonical receipt (see §6). The signature **MUST** be exactly 64 bytes before base64 encoding, and the text **MUST** be the canonical encoding of those bytes (§6.3 step 4). |
 
 ### 3.2 Optional top-level members
 
@@ -203,7 +203,7 @@ A witness co-signature is, by construction, appended to a receipt *after* the is
 Normatively:
 
 - `evidence.witness_signatures` is **excluded** from the canonical string `C` the issuer signs (§6.1), from the hash-chain link (§6.4), and from the bytes a witness itself signs. One rule governs all three: remove `evidence.witness_signatures`; if that leaves `evidence` empty, remove `evidence` too (so a receipt whose evidence is *only* witnesses canonicalises identically to one with no evidence); then remove `signature` for the signing/witness payload, or keep it for the chain link.
-- Each entry **MUST** carry the co-signer's did:key under `witness_did` and a standard-base64 Ed25519 signature over the §6.1 canonical string `C` of the receipt under `signature`. Writers **MUST** emit `witness_did`. Readers **MUST** also accept `signer_did` as an alias for `witness_did` (an alias that pre-dates this clarification); when both are present `witness_did` governs.
+- Each entry **MUST** carry the co-signer's did:key under `witness_did` and a standard-base64 Ed25519 signature over the §6.1 canonical string `C` of the receipt under `signature`, canonically encoded as in §6.3 step 4. Writers **MUST** emit `witness_did`. Readers **MUST** also accept `signer_did` as an alias for `witness_did` (an alias that pre-dates this clarification); when both are present `witness_did` governs.
 - Because witnesses are outside the issuer signature, **tampering with a witness entry breaks only that witness**: the issuer's signature and the chain link are unaffected, and the tampered entry simply stops verifying (so, e.g., it no longer corroborates). Vectors `23-witnessed-receipt` and `24-witness-tampered` pin both halves of this property.
 - A verifier checking the issuer signature **MUST NOT** evaluate witness entries; whether a given witness is meaningful (is it the counterparty? is it a trusted reviewer? how many are required?) is a policy of the layer consuming the evidence, not of receipt verification.
 
@@ -238,7 +238,7 @@ A verifier **MUST**:
 1. Parse the Receipt JSON.
 2. Resolve `issuer_did` to a public key using the did:key method. **MUST** reject a key that encodes a point of small order (one of the 14 encodings of the eight points of order 1, 2, 4 or 8) or whose y-coordinate is not below 2^255 - 19 (RFC 8032 §5.1.3): such a key identifies nobody, and one constant signature verifies every message under a small-order key. The same rule applies to every Ed25519 key a verifier resolves from a `did:key` (a witness, a grantor, an attestation authority).
 3. Compute the canonical string `C` per §6.1.
-4. Decode the `signature` base64 to 64 bytes.
+4. Decode the `signature` base64 to 64 bytes. **MUST** reject if the text is not the canonical encoding of the decoded bytes: standard alphabet, `=` padding, no whitespace, and the unused bits of the last character set to zero (RFC 4648 §3.5). Encoding the decoded bytes again **MUST** reproduce the text exactly. A 64-byte signature otherwise has 16 spellings that decode to the same bytes, and because the signature is inside the bytes a chain link hashes (§6.4), each spelling would give the same receipt a different hash. Vector `30-noncanonical-signature-encoding` is such a receipt.
 5. Verify the Ed25519 signature over `C` using the resolved public key. **MUST** reject if verification fails.
 6. Freshness (§3.3). When accepting the receipt as a live event, check that `issued_at` is within the accept window (default ±300 s, inclusive) of the verifier's current time, and reject it as stale or forward-dated otherwise. When verifying after the fact, do not apply a window around the current time; check against an independently evidenced instant if one is available.
 7. If `previous_receipt_hash` is present, fetch the prior receipt by its `receipt_id` (which **MUST** be discoverable in the issuer log) and verify that `sha256(<canonical bytes of prior receipt incl. its signature, excl. detached witness evidence>)` (§6.4) equals the declared hash. **MUST** reject if the hash does not match.
@@ -473,7 +473,7 @@ A purchase action by a member agent on behalf of a human principal:
 
 - core categories (`purchase`, `message_sent`, `decision_made`, `data_shared`, `record_filed`, `attestation_issued`, `vote_cast`)
 - positive: signature verifies; schema passes; hash chain links
-- negative: forged signature, tampered body, wrong hash chain, oversized `human_summary`, invalid `principal_did`, missing required field, mismatched `reversal_of_receipt_id` issuer (`29`, run with the positive corpus as the originals the verifier holds)
+- negative: forged signature, tampered body, wrong hash chain, oversized `human_summary`, invalid `principal_did`, missing required field, mismatched `reversal_of_receipt_id` issuer (`29`, run with the positive corpus as the originals the verifier holds), a valid signature in a non-canonical base64 spelling (`30`)
 - freshness (§3.3): stale and forward-dated `issued_at` (`26`, `27`) and the inclusive window edge (`28`), each carrying a `verifier_now` reference instant; vectors without `verifier_now` are verified after the fact, with no window
 - forward-compat: unknown extension key (tolerant verifier accepts), unknown category (strict rejects, tolerant accepts as `other`)
 - accessibility: receipts with `alt_summaries` for multiple languages, `requires_review=true`
