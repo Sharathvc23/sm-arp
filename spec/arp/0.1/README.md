@@ -69,6 +69,19 @@ and the receipt format are not affected.
 - **Unknown methods are refused.** `verify_ledger` returns `unsupported_method` for a
   `scoring_method` that is not one of the four names above, and `build_ledger` raises
   `ValueError`. A ledger without `scoring_method` is the 0.1 method, as before.
+- **A 0.1 ledger carries no `corroboration_rate`.** A ledger scored with the 0.1
+  method (its `scoring_method` is a 0.1 name, or missing) that carries a
+  `corroboration_rate` member MUST be rejected (`score_mismatch`): the 0.1 method never
+  checks that field, so it would otherwise survive an accepted verdict unchecked.
+- **A facet's method is its ledger's method.** The `scoring_method` of a facet (and of
+  anything built on it, such as an attestation or a credential) MUST name the same
+  method as the ledger it points to, the old and new names of a method counting as
+  one. A verifier that relies on a facet MUST check this when it recomputes the
+  ledger: `verify_ledger(ledger, ..., expected_method=facet["scoring_method"])` returns
+  `method_mismatch` otherwise. Every result reports the method actually applied
+  (`LedgerVerification.method`, by its new name). Without this check, a host could
+  serve a ledger with its `scoring_method` removed for a facet that claims the 0.2
+  method, and the ledger would recompute under the 0.1 method.
 
 **Deprecation policy** (worded the same in sm-arp, sm-parc, sm-conformance and
 sm-dissociation-receipt):
@@ -79,9 +92,10 @@ sm-dissociation-receipt):
 - **Writing.** The old names stay the default for writing throughout the 0.6.x
   release line, and the new names are opt-in. The new names become the default in
   0.7.0.
-- **Badge files.** A repository that ships `.nanda/conformance.json` ships
-  `.sm/conformance.json` next to it, with identical bytes, through the 0.7.x release
-  line.
+- **Badge files.** This package ships no badge file. For a runtime that does, the
+  sm-conformance rule applies: a runtime that ships `.nanda/conformance.json` keeps shipping it next to
+  `.sm/conformance.json`, with identical bytes, through sm-conformance 0.6.x. From
+  sm-conformance 0.7.0, shipping only `.sm/conformance.json` is the default.
 
 ### Compatibility with older verifiers
 

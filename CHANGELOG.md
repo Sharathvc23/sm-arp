@@ -21,8 +21,18 @@
 - The conformance badge path in the README and `spec/arp/0.1/conformance.md` is
   `.sm/conformance.json` (was `.nanda/conformance.json`), as in sm-conformance 0.6.0.
 
+- **`verify_ledger` refuses a `corroboration_rate` on a 0.1 ledger** (`score_mismatch`),
+  whether its method is missing or a 0.1 name. The 0.1 method never checks that field,
+  so before this a forged `corroboration_rate` survived an accepted verdict.
+
 ### Added
 
+- `verify_ledger(..., expected_method=...)`: the method the caller relies on (for
+  example a facet's `scoring_method`). A ledger scored with another method is
+  `method_mismatch`; the old and new names of a method count as one. An unknown
+  `expected_method` raises `ValueError`. `LedgerVerification.method` reports the method
+  actually applied, by its new name. The spec now requires a facet's method to be its
+  ledger's method (`spec/arp/0.1/README.md`).
 - The new names, opt-in for writing: `NEUTRAL_SCORING_METHOD`,
   `NEUTRAL_SCORING_METHOD_V2`, `NEUTRAL_LEDGER_MEDIA_TYPE`;
   `facet_from_ledger(..., ledger_media_type=...)`.
@@ -55,9 +65,10 @@ sm-dissociation-receipt):
 - **Writing.** The old names stay the default for writing throughout the 0.6.x
   release line, and the new names are opt-in. The new names become the default in
   0.7.0.
-- **Badge files.** A repository that ships `.nanda/conformance.json` ships
-  `.sm/conformance.json` next to it, with identical bytes, through the 0.7.x release
-  line.
+- **Badge files.** This package ships no badge file. For a runtime that does, the
+  sm-conformance rule applies: a runtime that ships `.nanda/conformance.json` keeps shipping it next to
+  `.sm/conformance.json`, with identical bytes, through sm-conformance 0.6.x. From
+  sm-conformance 0.7.0, shipping only `.sm/conformance.json` is the default.
 
 The mapping is in `spec/arp/0.1/README.md`.
 

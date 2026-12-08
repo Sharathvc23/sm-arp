@@ -54,7 +54,7 @@ import binascii
 import hashlib
 import math
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import base58
@@ -329,14 +329,18 @@ def facet_from_ledger(
 @dataclass
 class LedgerVerification:
     ok: bool
-    # unsupported_method | root_mismatch | score_mismatch | count_mismatch |
-    # duplicate_receipt | not_recomputable | accepted
+    # unsupported_method | method_mismatch | root_mismatch | score_mismatch |
+    # count_mismatch | duplicate_receipt | not_recomputable | accepted
     stage: str
     detail: str
+    # The method the ledger was scored with, by its new name (``sm-rep/0.1`` or
+    # ``sm-rep/0.2``; ``sm-rep/0.1`` for a ledger without ``scoring_method``). ``None``
+    # when no method was applied: the ledger is not an object or its method is unknown.
+    method: str | None = None
 
     @classmethod
-    def accepted(cls) -> LedgerVerification:
-        return cls(True, "accepted", "ledger recomputes to its published values")
+    def accepted(cls, method: str | None = None) -> LedgerVerification:
+        return cls(True, "accepted", "ledger recomputes to its published values", method)
 
 
 def _published_number(ledger: dict[str, Any], name: str) -> float | None:
@@ -374,9 +378,20 @@ def verify_ledger(
     is_valid: IsValid,
     weights: dict[str, float] = DEFAULT_CATEGORY_WEIGHTS,
     score_tolerance: float = 1e-9,
+    expected_method: str | None = None,
 ) -> LedgerVerification:
     """Recompute the root + reputation values from the ledger's inline receipts and
     confirm they match the published values.
+
+    The result's ``method`` is the method actually applied, by its new name. A ledger
+    scored with the 0.1 method (its ``scoring_method`` is a 0.1 name, or missing)
+    that carries a ``corroboration_rate`` is ``score_mismatch``: the 0.1 method never
+    checks that field, so it must not be there to be trusted. ``expected_method``,
+    when given, is the method the caller relies on (for example the
+    ``scoring_method`` of an attested facet or a credential): a ledger scored with
+    another method is ``method_mismatch``, the old and new names of a method
+    counting as one. An ``expected_method`` that is not one of the four known names
+    raises ``ValueError`` (it is the caller's input, not the sender's).
 
     A resolver SHOULD reject/down-rank a ledger whose recomputed values diverge.
     Requires inline receipts; a ref-only ledger is ``not_recomputable`` here (the
@@ -390,6 +405,8 @@ def verify_ledger(
     verdict for any input and does not raise (an exception from ``is_valid``
     propagates).
     """
+    if expected_method is not None and not is_known_scoring_method(expected_method):
+        raise ValueError(f"unknown expected_method {expected_method!r}")
     if not isinstance(ledger, dict):
         return LedgerVerification(False, "not_recomputable", "ledger is not an object")
     # Fail closed on a method this release does not know. Scoring it with the 0.1
@@ -399,6 +416,40 @@ def verify_ledger(
     if not is_known_scoring_method(method):
         shown = method[:80] if isinstance(method, str) else type(method).__name__
         return LedgerVerification(False, "unsupported_method", f"unknown scoring_method {shown!r}")
+    applied = canonical_scoring_method(method)
+    if expected_method is not None and canonical_scoring_method(expected_method) != applied:
+        return LedgerVerification(
+            False,
+            "method_mismatch",
+            f"ledger is scored with {applied}, the caller expects "
+            f"{canonical_scoring_method(expected_method)}",
+            applied,
+        )
+    if not is_corroborated_method(method) and "corroboration_rate" in ledger:
+        # The 0.1 method never checks corroboration_rate: an unchecked field must
+        # not survive an accepted verdict.
+        return LedgerVerification(
+            False,
+            "score_mismatch",
+            f"corroboration_rate published for a ledger scored with {applied}",
+            applied,
+        )
+    result = _verify_ledger_values(
+        ledger, method, is_valid=is_valid, weights=weights, score_tolerance=score_tolerance
+    )
+    return replace(result, method=applied)
+
+
+def _verify_ledger_values(
+    ledger: dict[str, Any],
+    method: str,
+    *,
+    is_valid: IsValid,
+    weights: dict[str, float],
+    score_tolerance: float,
+) -> LedgerVerification:
+    """The structural and recomputation checks of :func:`verify_ledger`, for a
+    ledger whose ``method`` is known."""
     receipts = ledger.get("receipts")
     if not isinstance(receipts, list) or any(
         not isinstance(r, dict) or "action" not in r for r in receipts

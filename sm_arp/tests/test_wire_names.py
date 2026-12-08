@@ -231,16 +231,97 @@ def test_forged_corroborated_ledger_is_refused_under_either_name(label: str) -> 
     assert v.stage == "score_mismatch"
 
 
-def test_forged_ledger_under_a_0_1_name_is_what_it_says() -> None:
-    """Labelled 0.1, the same ledger is an honest 0.1 ledger with an extra member."""
-    for label in ("nanda-rep/0.1", "sm-rep/0.1"):
-        assert verify_ledger(_forged(label), is_valid=_TRUE).ok is True
+@pytest.mark.parametrize("label", ["nanda-rep/0.1", "sm-rep/0.1", None])
+def test_corroboration_rate_on_a_0_1_ledger_is_refused(label: str | None) -> None:
+    """The forged ledger labelled 0.1, or with its method removed: the 0.1 method
+    never checks corroboration_rate, so a ledger that carries one is refused rather
+    than accepted with an unchecked field."""
+    led = _forged(label)
+    if label is None:
+        del led["scoring_method"]
+    v = verify_ledger(led, is_valid=_TRUE)
+    assert v.ok is False
+    assert v.stage == "score_mismatch"
+    assert v.method == "sm-rep/0.1"
+    # Without the field it is an honest 0.1 ledger.
+    del led["corroboration_rate"]
+    assert verify_ledger(led, is_valid=_TRUE).ok is True
+
+
+def test_corroboration_rate_of_null_on_a_0_1_ledger_is_refused() -> None:
+    led = build_ledger(subject="did:key:zS", receipts=_receipts(), is_valid=_TRUE, as_of="t")
+    led["corroboration_rate"] = None
+    assert verify_ledger(led, is_valid=_TRUE).stage == "score_mismatch"
+
+
+def test_stripped_v2_ledger_is_not_accepted() -> None:
+    """A 0.2 ledger with its method removed keeps its corroboration_rate: refused."""
+    led = _load(LEGACY_FILE)["v2"]["ledger"]
+    del led["scoring_method"]
+    v = verify_ledger(led, is_valid=_TRUE)
+    assert v.ok is False and v.method == "sm-rep/0.1"
 
 
 def test_ledger_without_a_method_is_the_0_1_method() -> None:
     led = build_ledger(subject="did:key:zS", receipts=_receipts(), is_valid=_TRUE, as_of="t")
     del led["scoring_method"]
+    v = verify_ledger(led, is_valid=_TRUE)
+    assert v.ok is True
+    assert v.method == "sm-rep/0.1"
+
+
+# ── the method applied, and the method the caller expects ─────────────
+
+
+@pytest.mark.parametrize(
+    ("label", "applied"),
+    [
+        ("nanda-rep/0.1", "sm-rep/0.1"),
+        ("sm-rep/0.1", "sm-rep/0.1"),
+        ("nanda-rep/0.2", "sm-rep/0.2"),
+        ("sm-rep/0.2", "sm-rep/0.2"),
+    ],
+)
+def test_result_reports_the_method_applied(label: str, applied: str) -> None:
+    led = build_ledger(
+        subject="did:key:zS", receipts=_receipts(), is_valid=_TRUE, as_of="t", method=label
+    )
+    v = verify_ledger(led, is_valid=_TRUE)
+    assert v.ok is True and v.method == applied
+
+
+def test_no_method_is_reported_when_none_was_applied() -> None:
+    assert verify_ledger(_forged("sm-rep/0.3"), is_valid=_TRUE).method is None
+    assert verify_ledger([], is_valid=_TRUE).method is None  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("ledger_name", ["nanda-rep/0.2", "sm-rep/0.2"])
+@pytest.mark.parametrize("expected", ["nanda-rep/0.2", "sm-rep/0.2"])
+def test_expected_method_matches_under_either_name(ledger_name: str, expected: str) -> None:
+    led = build_ledger(
+        subject="did:key:zS", receipts=_receipts(), is_valid=_TRUE, as_of="t", method=ledger_name
+    )
+    assert verify_ledger(led, is_valid=_TRUE, expected_method=expected).ok is True
+
+
+def test_expected_method_mismatch_fails() -> None:
+    """An attested facet says 0.2; the host serves a method-less 0.1 ledger whose
+    0.1 score matches. Without expected_method it would be accepted as 0.1."""
+    led = build_ledger(subject="did:key:zS", receipts=_receipts(), is_valid=_TRUE, as_of="t")
+    del led["scoring_method"]
     assert verify_ledger(led, is_valid=_TRUE).ok is True
+    for expected in ("nanda-rep/0.2", "sm-rep/0.2"):
+        v = verify_ledger(led, is_valid=_TRUE, expected_method=expected)
+        assert v.ok is False
+        assert v.stage == "method_mismatch"
+        assert v.method == "sm-rep/0.1"
+
+
+@pytest.mark.parametrize("expected", ["sm-rep/0.3", "SM-REP/0.2", ""])
+def test_unknown_expected_method_raises(expected: str) -> None:
+    led = build_ledger(subject="did:key:zS", receipts=_receipts(), is_valid=_TRUE, as_of="t")
+    with pytest.raises(ValueError, match="unknown expected_method"):
+        verify_ledger(led, is_valid=_TRUE, expected_method=expected)
 
 
 @pytest.mark.parametrize("method", ["sm-rep/0.3", "NANDA-REP/0.2", ""])

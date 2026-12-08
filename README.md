@@ -316,9 +316,10 @@ sm-dissociation-receipt):
 - **Writing.** The old names stay the default for writing throughout the 0.6.x
   release line, and the new names are opt-in. The new names become the default in
   0.7.0.
-- **Badge files.** A repository that ships `.nanda/conformance.json` ships
-  `.sm/conformance.json` next to it, with identical bytes, through the 0.7.x release
-  line.
+- **Badge files.** This package ships no badge file. For a runtime that does, the
+  sm-conformance rule applies: a runtime that ships `.nanda/conformance.json` keeps shipping it next to
+  `.sm/conformance.json`, with identical bytes, through sm-conformance 0.6.x. From
+  sm-conformance 0.7.0, shipping only `.sm/conformance.json` is the default.
 
 ## Implementing ARP
 
