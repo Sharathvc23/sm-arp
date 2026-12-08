@@ -1,4 +1,4 @@
-"""arp — ARP v0.1 command-line tool (Typer)."""
+"""arp — ARP v0.1 command-line tool."""
 
 from __future__ import annotations
 

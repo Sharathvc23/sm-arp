@@ -1,5 +1,5 @@
 """Read-side CLI coverage: verify, inspect, walk-authority, walk-chain,
-render, vectors, demo. Every test runs the Typer app in-process via
+render, vectors, demo. Every test runs the CLI app in-process via
 typer.testing.CliRunner.
 """
 
