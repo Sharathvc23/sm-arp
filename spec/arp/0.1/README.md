@@ -42,6 +42,28 @@ As agents move from chat-only assistants to systems that purchase, file, decide,
 
 This protocol is **published-spec-first** via [labs.stellarminds.ai/arp](https://labs.stellarminds.ai/arp), not submitted to an external standards body. The signed conformance badge is produced by [`sm-conformance`](https://github.com/Sharathvc23/sm-conformance); see `governance.md` for the path to publication.
 
+## Renamed wire values (sm-arp 0.6.0)
+
+The reputation profile (`sm_arp.vrp`) and the conformance badge path were given
+neutral names. The ARP wire identifier `arp/0.1` and the receipt format are not
+affected.
+
+| Old name (deprecated alias) | New name | Where |
+|---|---|---|
+| `nanda-rep/0.1` | `sm-rep/0.1` | `scoring_method` of a Receipts Ledger and its facet |
+| `nanda-rep/0.2` | `sm-rep/0.2` | `scoring_method` of a Receipts Ledger and its facet |
+| `application/vnd.nanda.receipts-ledger+json` | `application/vnd.sm.receipts-ledger+json` | `ledger_media_type` of the facet |
+| `.nanda/conformance.json` | `.sm/conformance.json` | the badge path (`conformance.md` §3) |
+
+- **Writers** use the new names. `build_ledger` defaults to `sm-rep/0.1`, and
+  `facet_from_ledger` writes the new media type.
+- **Readers** accept both names and treat each old name exactly as its new name
+  (`canonical_scoring_method`, `is_corroborated_method`, `is_ledger_media_type`). A
+  value already in a ledger or a signed record is never rewritten, so data issued
+  under an old name keeps verifying byte for byte.
+- **Removal plan.** The old names are accepted at least until the next minor version
+  after 0.6 (0.7.0) and may be removed after that.
+
 ## License
 
 MIT — see [LICENSE](../../LICENSE).

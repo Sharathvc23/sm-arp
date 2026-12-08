@@ -1,4 +1,4 @@
-"""Conformance for sm_arp.vrp — behavioral_merkle_root, nanda-rep/0.1, Receipts Ledger.
+"""Conformance for sm_arp.vrp — behavioral_merkle_root, sm-rep/0.1, Receipts Ledger.
 
 Locks the commitment + scoring so every consumer (sm-rep and other resolvers)
 recomputes identical values.
@@ -72,7 +72,7 @@ def test_odd_count() -> None:
     assert root.startswith("sha256:")
 
 
-# ── nanda-rep/0.1 ──
+# ── sm-rep/0.1 ──
 def test_validity_rate() -> None:
     rs = [_r(i) for i in range(4)]
     assert validity_rate(rs, is_valid=lambda r: r["receipt_id"] != rs[0]["receipt_id"]) == 0.75
@@ -140,4 +140,5 @@ def test_facet_is_contents_free() -> None:
         subject=SUBJECT, receipts=[_r(0)], is_valid=_always, as_of="2026-06-07T00:00:00Z"
     )
     facet = facet_from_ledger(ledger, ledger_uri="https://x")
-    assert "receipts" not in facet and facet["scoring_method"] == "nanda-rep/0.1"
+    assert "receipts" not in facet and facet["scoring_method"] == "sm-rep/0.1"
+    assert facet["ledger_media_type"] == "application/vnd.sm.receipts-ledger+json"

@@ -1,5 +1,45 @@
 # Changelog — sm-arp
 
+## 0.6.0 — neutral wire names, old names still accepted
+
+### Changed
+
+- **The reputation profile's wire names are renamed.** `sm_arp.vrp` now writes
+  `sm-rep/0.1` (`SCORING_METHOD`, the `build_ledger` default), `sm-rep/0.2`
+  (`SCORING_METHOD_V2`) and `application/vnd.sm.receipts-ledger+json`
+  (`LEDGER_MEDIA_TYPE`, written by `facet_from_ledger`). They were `nanda-rep/0.1`,
+  `nanda-rep/0.2` and `application/vnd.nanda.receipts-ledger+json`.
+- The conformance badge path in the README and `spec/arp/0.1/conformance.md` is now
+  `.sm/conformance.json` (was `.nanda/conformance.json`), as in sm-conformance 0.6.0.
+
+### Compatibility
+
+- Every reader accepts both names. `verify_ledger` scores a ledger whose
+  `scoring_method` is `nanda-rep/0.2` exactly as one that says `sm-rep/0.2`, and
+  `nanda-rep/0.1` as `sm-rep/0.1`. `build_ledger(method="nanda-rep/0.2")` still works
+  and records the name it was given. A value that is already in a ledger, a facet or
+  a signed record is never rewritten, so data issued under an old name keeps
+  verifying byte for byte. An unknown method is scored as before (with the 0.1
+  formula).
+- New: `LEGACY_SCORING_METHOD`, `LEGACY_SCORING_METHOD_V2`,
+  `LEGACY_LEDGER_MEDIA_TYPE`, `SCORING_METHOD_ALIASES`, `LEDGER_MEDIA_TYPES`,
+  `canonical_scoring_method`, `is_corroborated_method` and `is_ledger_media_type`.
+- Code that compared `scoring_method` to `SCORING_METHOD_V2` by equality should use
+  `is_corroborated_method`, so that it accepts both names.
+
+### Deprecated
+
+- `nanda-rep/0.1`, `nanda-rep/0.2`, `application/vnd.nanda.receipts-ledger+json` and
+  `.nanda/conformance.json` are deprecated aliases. They are accepted at least until
+  0.7.0 and may be removed after that. The mapping is in `spec/arp/0.1/README.md`.
+
+### Tests
+
+- `sm_arp/tests/test_wire_names.py`, with two stored files:
+  `sm_arp/tests/data/vrp-ledger-legacy-names.json`, written by the released 0.5.2 and
+  pinned by SHA-256, and `vrp-ledger-new-names.json`, the same scenario under the new
+  names. The ARP receipt vectors are unchanged.
+
 ## 0.5.2 — key checks, RFC 3339 syntax, ledger verification
 
 ### Fixed

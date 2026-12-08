@@ -2,8 +2,16 @@
 
 The receipt + ledger commitment + scoring primitives that compose ARP receipts
 into a portable, reputation-aware credential: the ``behavioral_merkle_root``, the
-``nanda-rep/0.1`` scoring method, and the Receipts Ledger object. Deterministic —
+``sm-rep/0.1`` scoring method, and the Receipts Ledger object. Deterministic —
 any party (issuer, verifier, resolver) recomputes the same root and score.
+
+Wire names (renamed in 0.6.0). New data is written with ``sm-rep/0.1``,
+``sm-rep/0.2`` and ``application/vnd.sm.receipts-ledger+json``. The earlier names
+``nanda-rep/0.1``, ``nanda-rep/0.2`` and
+``application/vnd.nanda.receipts-ledger+json`` are deprecated aliases: every reader
+here accepts them and treats each exactly as its new name, at least until 0.7.0.
+A value that is already in a ledger or a signed object is never rewritten, so data
+written under an old name keeps verifying byte for byte.
 
 CRITICAL: ``behavioral_merkle_root`` here is NOT an RFC 6962 inclusion-proof tree;
 the two are different commitments and MUST NEVER be interchanged:
@@ -52,14 +60,48 @@ _ED25519_MULTICODEC = b"\xed\x01"
 # An agent-facts attestation's lifecycle states (VRP 0.2 §A).
 LIFECYCLE_STATES = ("active", "suspended", "revoked")
 
-SCORING_METHOD = "nanda-rep/0.1"
+SCORING_METHOD = "sm-rep/0.1"
 # VRP 0.3 §A-C: counterparty-corroborated, collusion-resistant. A receipt counts
 # toward reputation only if a DISTINCT counterparty co-signed it (§A) and it
 # survives collusion severance (§B); see ``cosign_receipt`` / ``is_corroborated``.
-SCORING_METHOD_V2 = "nanda-rep/0.2"
-LEDGER_MEDIA_TYPE = "application/vnd.nanda.receipts-ledger+json"
+SCORING_METHOD_V2 = "sm-rep/0.2"
+LEDGER_MEDIA_TYPE = "application/vnd.sm.receipts-ledger+json"
 
-# nanda-rep/0.1 per-category weights (published as part of the scoring method).
+# Deprecated aliases (the names used before 0.6.0). Accepted on input, never
+# written by default, kept at least until 0.7.0.
+LEGACY_SCORING_METHOD = "nanda-rep/0.1"
+LEGACY_SCORING_METHOD_V2 = "nanda-rep/0.2"
+LEGACY_LEDGER_MEDIA_TYPE = "application/vnd.nanda.receipts-ledger+json"
+
+#: Old name -> new name, for every renamed scoring method.
+SCORING_METHOD_ALIASES: dict[str, str] = {
+    LEGACY_SCORING_METHOD: SCORING_METHOD,
+    LEGACY_SCORING_METHOD_V2: SCORING_METHOD_V2,
+}
+#: Every media type a reader accepts for a Receipts Ledger, the current one first.
+LEDGER_MEDIA_TYPES: tuple[str, ...] = (LEDGER_MEDIA_TYPE, LEGACY_LEDGER_MEDIA_TYPE)
+
+
+def canonical_scoring_method(method: str) -> str:
+    """The current name of ``method``: ``nanda-rep/0.1`` -> ``sm-rep/0.1`` and
+    ``nanda-rep/0.2`` -> ``sm-rep/0.2``. Any other string, including a current
+    name or an unknown one, is returned unchanged."""
+    return SCORING_METHOD_ALIASES.get(method, method)
+
+
+def is_corroborated_method(method: object) -> bool:
+    """True for the corroborated scoring method under either name
+    (``sm-rep/0.2`` or the deprecated ``nanda-rep/0.2``). False for anything
+    else, including a value that is not a string."""
+    return isinstance(method, str) and canonical_scoring_method(method) == SCORING_METHOD_V2
+
+
+def is_ledger_media_type(media_type: object) -> bool:
+    """True for the Receipts Ledger media type under either name."""
+    return isinstance(media_type, str) and media_type in LEDGER_MEDIA_TYPES
+
+
+# sm-rep/0.1 per-category weights (published as part of the scoring method).
 # Consequential actions count for more than routine ones; administrative/governance
 # categories are reputation-neutral; a breached commitment earns nothing.
 DEFAULT_CATEGORY_WEIGHTS: dict[str, float] = {
@@ -121,7 +163,7 @@ def behavioral_merkle_root(receipts: Sequence[dict[str, Any]]) -> str | None:
     return "sha256:" + level[0].hex()
 
 
-# ── nanda-rep/0.1 scoring ────────────────────────────
+# ── sm-rep/0.1 scoring ────────────────────────────
 
 IsValid = Callable[[dict[str, Any]], bool]
 
@@ -164,14 +206,16 @@ def build_ledger(
     inline: bool = True,
     method: str = SCORING_METHOD,
 ) -> dict[str, Any]:
-    """Assemble a ``application/vnd.nanda.receipts-ledger+json`` document.
+    """Assemble a ``application/vnd.sm.receipts-ledger+json`` document.
 
     Self-describing: carries the root + derived scores so a resolver can both
     recompute and detect divergence. ``as_of`` is caller-supplied (this module
     takes no wall-clock). With ``inline=False`` the receipts are emitted as
     ``{receipt_id, receipt_hash}`` references. ``method`` selects the scoring
-    method: ``nanda-rep/0.1`` (default) or ``nanda-rep/0.2`` (corroborated,
+    method: ``sm-rep/0.1`` (default) or ``sm-rep/0.2`` (corroborated,
     collusion-resistant, §C) — the latter also publishes ``corroboration_rate``.
+    The deprecated names ``nanda-rep/0.1`` / ``nanda-rep/0.2`` are accepted and
+    score exactly as their new names; the ledger records ``method`` as given.
 
     Raises ``ValueError`` if a receipt (same ``issuer_did`` and ``receipt_id``)
     is listed twice: :func:`verify_ledger` refuses such a ledger.
@@ -190,7 +234,7 @@ def build_ledger(
             }
             for r in receipts
         ]
-    if method == SCORING_METHOD_V2:
+    if is_corroborated_method(method):
         rep = reputation_score_v2(receipts, is_valid=is_valid, weights=weights)
     else:
         rep = reputation_score(receipts, is_valid=is_valid, weights=weights)
@@ -204,7 +248,7 @@ def build_ledger(
         "as_of": as_of,
         "receipts": receipts_field,
     }
-    if method == SCORING_METHOD_V2:
+    if is_corroborated_method(method):
         ledger["corroboration_rate"] = corroboration_rate(receipts, is_valid=is_valid)
     return ledger
 
@@ -321,8 +365,9 @@ def verify_ledger(
     if recomputed_root != ledger.get("behavioral_merkle_root"):
         return LedgerVerification(False, "root_mismatch", "recomputed root differs from published")
 
+    # Either name of a method scores the same (``nanda-rep/0.2`` is ``sm-rep/0.2``).
     method = ledger.get("scoring_method", SCORING_METHOD)
-    if method == SCORING_METHOD_V2:
+    if is_corroborated_method(method):
         recomputed_score = reputation_score_v2(receipts, is_valid=is_valid, weights=weights)
     else:
         recomputed_score = reputation_score(receipts, is_valid=is_valid, weights=weights)
@@ -335,7 +380,7 @@ def verify_ledger(
     if published is None or abs(recomputed_validity - published) > score_tolerance:
         return LedgerVerification(False, "score_mismatch", "recomputed validity_rate differs")
 
-    if method == SCORING_METHOD_V2:
+    if is_corroborated_method(method):
         recomputed_corr = corroboration_rate(receipts, is_valid=is_valid)
         published = _published_number(ledger, "corroboration_rate")
         if published is None or abs(recomputed_corr - published) > score_tolerance:
@@ -352,7 +397,7 @@ def verify_ledger(
 # in ``evidence.witness_signatures`` by ``action.counterparty_did`` whose signature
 # verifies over the corroboration payload. This is independent, offline-recomputable
 # evidence — the counterparty's own key attests the interaction. It is the gate
-# ``nanda-rep/0.2`` (SCORING_METHOD_V2) applies before a receipt builds reputation.
+# ``sm-rep/0.2`` (SCORING_METHOD_V2) applies before a receipt builds reputation.
 # Pure: no ARP verifier import; "is this receipt valid" stays the caller's ``is_valid``.
 
 
@@ -563,7 +608,7 @@ def _effective_receipts(
     return out
 
 
-# ── VRP 0.3 §C — nanda-rep/0.2 scoring ───────────────────────────────
+# ── VRP 0.3 §C — sm-rep/0.2 scoring ───────────────────────────────
 
 
 def reputation_score_v2(
@@ -572,7 +617,7 @@ def reputation_score_v2(
     is_valid: IsValid,
     weights: dict[str, float] = DEFAULT_CATEGORY_WEIGHTS,
 ) -> float:
-    """``nanda-rep/0.2`` score (VRP 0.3 §C): category weights over GATED receipts —
+    """``sm-rep/0.2`` score (VRP 0.3 §C): category weights over GATED receipts —
     ARP-valid AND corroborated AND not collusion-severed. Uncorroborated/severed
     receipts earn zero (they still count toward :func:`validity_rate`)."""
     return sum(
@@ -776,20 +821,28 @@ def verify_attestation(
 __all__ = [
     "DEFAULT_CATEGORY_WEIGHTS",
     "LEDGER_MEDIA_TYPE",
+    "LEDGER_MEDIA_TYPES",
+    "LEGACY_LEDGER_MEDIA_TYPE",
+    "LEGACY_SCORING_METHOD",
+    "LEGACY_SCORING_METHOD_V2",
     "LIFECYCLE_STATES",
     "SCORING_METHOD",
+    "SCORING_METHOD_ALIASES",
     "SCORING_METHOD_V2",
     "AttestationVerification",
     "LedgerVerification",
     "behavioral_merkle_root",
     "build_attestation",
     "build_ledger",
+    "canonical_scoring_method",
     "corroboration_rate",
     "cosign_receipt",
     "did_key_from_pubkey",
     "facet_from_ledger",
     "facts_digest",
     "is_corroborated",
+    "is_corroborated_method",
+    "is_ledger_media_type",
     "pubkey_from_did_key",
     "reputation_score",
     "reputation_score_v2",

@@ -268,8 +268,10 @@ first consumer.
    MUST pass; every negative vector MUST be rejected at the documented stage.
 3. Produce a signed conformance badge with
    [`sm-conformance`](https://github.com/Sharathvc23/sm-conformance) and ship it
-   at your runtime's `.nanda/conformance.json` — and, if you serve it over HTTP,
+   at your runtime's `.sm/conformance.json` — and, if you serve it over HTTP,
    at the canonical `/.well-known/conformance.json` (see sm-conformance SPEC §3.2).
+   The earlier path `.nanda/conformance.json` is a deprecated alias that readers
+   still accept, after the new path.
 
 The badge is self-signed and independently re-verifiable: anyone can recompute
 `pytest conformance/` against the bundled vectors and check the signature offline.
