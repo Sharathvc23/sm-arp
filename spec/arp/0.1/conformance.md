@@ -153,11 +153,18 @@ the profile.
 ## 3. The conformance badge
 
 A conformant ARP runtime ships a **conformance badge** — the signed
-`.nanda/conformance.json` envelope specified by
+`.sm/conformance.json` envelope specified by
 [`sm-conformance`](https://github.com/Sharathvc23/sm-conformance) (see its
 `SPEC.md`). The badge records the run of the ARP conformance suite: which
 runtime, which protocol versions (including the ARP version), the
 `suite_digest` over the vector corpus, and the pass/fail counts.
+
+The badge path was `.nanda/conformance.json` before sm-conformance 0.6.0. The old
+path is deprecated, and how a reader finds a badge is defined by sm-conformance
+(`SPEC.md` §3.2): it looks for `.sm/conformance.json` first and then for the old
+path. A runtime that ships the old file ships the new one next to it, with
+identical bytes, as the deprecation policy in [`README.md`](README.md#renamed-wire-values-sm-arp-060)
+says. The badge bytes are the same at either path.
 
 - **Envelope, signing, canonical encoding, suite digest, verification
   algorithm, verifier exit codes** — all per `sm-conformance/SPEC.md`. This

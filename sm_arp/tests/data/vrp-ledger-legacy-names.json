@@ -1,0 +1,114 @@
+{
+  "v1": {
+    "facet": {
+      "as_of": "2026-01-01T00:00:00Z",
+      "behavioral_merkle_root": "sha256:186b4ace119d0385323b70a0ccc1d12a256300faff485a0a7abde1c3ca65b918",
+      "ledger_media_type": "application/vnd.nanda.receipts-ledger+json",
+      "ledger_uri": "https://example.invalid/ledger",
+      "receipt_count": 2,
+      "reputation_score": 2.0,
+      "scoring_method": "nanda-rep/0.1",
+      "validity_rate": 1.0
+    },
+    "ledger": {
+      "as_of": "2026-01-01T00:00:00Z",
+      "behavioral_merkle_root": "sha256:186b4ace119d0385323b70a0ccc1d12a256300faff485a0a7abde1c3ca65b918",
+      "receipt_count": 2,
+      "receipts": [
+        {
+          "action": {
+            "category": "message_sent",
+            "counterparty_did": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+            "human_summary": "x",
+            "outcome": "completed"
+          },
+          "evidence": {
+            "witness_signatures": [
+              {
+                "signature": "UhUJ7FxXfppALlbCa0tFXJhuaKagL/YOhC1ZiV+0JAMOEeyFAyI78Xcf4Ky7Lt1roTKkjYSd+DeO9O99yI6nAw==",
+                "witness_did": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH"
+              }
+            ]
+          },
+          "issued_at": "2026-01-01T00:00:00Z",
+          "issuer_did": "did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX",
+          "receipt_id": "r1",
+          "version": "arp/0.1"
+        },
+        {
+          "action": {
+            "category": "message_sent",
+            "counterparty_did": "did:key:z6MkvRXNYcE7MMduynWTgeKbDaT1iijDSC8pZqXZc8rHPrf2",
+            "human_summary": "x",
+            "outcome": "completed"
+          },
+          "issued_at": "2026-01-01T00:00:00Z",
+          "issuer_did": "did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX",
+          "receipt_id": "r2",
+          "version": "arp/0.1"
+        }
+      ],
+      "reputation_score": 2.0,
+      "scoring_method": "nanda-rep/0.1",
+      "subject": "did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX",
+      "validity_rate": 1.0
+    }
+  },
+  "v2": {
+    "facet": {
+      "as_of": "2026-01-01T00:00:00Z",
+      "behavioral_merkle_root": "sha256:186b4ace119d0385323b70a0ccc1d12a256300faff485a0a7abde1c3ca65b918",
+      "corroboration_rate": 0.5,
+      "ledger_media_type": "application/vnd.nanda.receipts-ledger+json",
+      "ledger_uri": "https://example.invalid/ledger",
+      "receipt_count": 2,
+      "reputation_score": 1.0,
+      "scoring_method": "nanda-rep/0.2",
+      "validity_rate": 1.0
+    },
+    "ledger": {
+      "as_of": "2026-01-01T00:00:00Z",
+      "behavioral_merkle_root": "sha256:186b4ace119d0385323b70a0ccc1d12a256300faff485a0a7abde1c3ca65b918",
+      "corroboration_rate": 0.5,
+      "receipt_count": 2,
+      "receipts": [
+        {
+          "action": {
+            "category": "message_sent",
+            "counterparty_did": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+            "human_summary": "x",
+            "outcome": "completed"
+          },
+          "evidence": {
+            "witness_signatures": [
+              {
+                "signature": "UhUJ7FxXfppALlbCa0tFXJhuaKagL/YOhC1ZiV+0JAMOEeyFAyI78Xcf4Ky7Lt1roTKkjYSd+DeO9O99yI6nAw==",
+                "witness_did": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH"
+              }
+            ]
+          },
+          "issued_at": "2026-01-01T00:00:00Z",
+          "issuer_did": "did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX",
+          "receipt_id": "r1",
+          "version": "arp/0.1"
+        },
+        {
+          "action": {
+            "category": "message_sent",
+            "counterparty_did": "did:key:z6MkvRXNYcE7MMduynWTgeKbDaT1iijDSC8pZqXZc8rHPrf2",
+            "human_summary": "x",
+            "outcome": "completed"
+          },
+          "issued_at": "2026-01-01T00:00:00Z",
+          "issuer_did": "did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX",
+          "receipt_id": "r2",
+          "version": "arp/0.1"
+        }
+      ],
+      "reputation_score": 1.0,
+      "scoring_method": "nanda-rep/0.2",
+      "subject": "did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX",
+      "validity_rate": 1.0
+    }
+  }
+}

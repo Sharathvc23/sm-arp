@@ -2,8 +2,26 @@
 
 The receipt + ledger commitment + scoring primitives that compose ARP receipts
 into a portable, reputation-aware credential: the ``behavioral_merkle_root``, the
-``nanda-rep/0.1`` scoring method, and the Receipts Ledger object. Deterministic —
+0.1 scoring method, and the Receipts Ledger object. Deterministic —
 any party (issuer, verifier, resolver) recomputes the same root and score.
+
+Wire names (two-phase rename, starting in 0.6.0). Each scoring method and the
+ledger media type have two names:
+
+  old name (deprecated)                          new name
+  ``nanda-rep/0.1``                              ``sm-rep/0.1``
+  ``nanda-rep/0.2``                              ``sm-rep/0.2``
+  ``application/vnd.nanda.receipts-ledger+json`` ``application/vnd.sm.receipts-ledger+json``
+
+Verifying accepts both names, now and later: a value already in a ledger or a
+signed object is never rewritten, so stored data keeps verifying byte for byte.
+Writing uses the old names by default throughout 0.6.x (``SCORING_METHOD``,
+``SCORING_METHOD_V2`` and ``LEDGER_MEDIA_TYPE`` keep their 0.5.2 values), because
+sm-arp 0.5.2 and earlier score any name other than ``nanda-rep/0.2`` with the 0.1
+formula and never check corroboration. The new names are opt-in
+(``NEUTRAL_SCORING_METHOD``, ``NEUTRAL_SCORING_METHOD_V2``,
+``NEUTRAL_LEDGER_MEDIA_TYPE``) and become the default in 0.7.0. A scoring method
+that is neither name of 0.1 or 0.2 is refused.
 
 CRITICAL: ``behavioral_merkle_root`` here is NOT an RFC 6962 inclusion-proof tree;
 the two are different commitments and MUST NEVER be interchanged:
@@ -36,7 +54,7 @@ import binascii
 import hashlib
 import math
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import base58
@@ -52,14 +70,73 @@ _ED25519_MULTICODEC = b"\xed\x01"
 # An agent-facts attestation's lifecycle states (VRP 0.2 §A).
 LIFECYCLE_STATES = ("active", "suspended", "revoked")
 
-SCORING_METHOD = "nanda-rep/0.1"
+# The old names (deprecated). They are what 0.5.2 and earlier wrote.
+LEGACY_SCORING_METHOD = "nanda-rep/0.1"
+LEGACY_SCORING_METHOD_V2 = "nanda-rep/0.2"
+LEGACY_LEDGER_MEDIA_TYPE = "application/vnd.nanda.receipts-ledger+json"
+
+# The new names. Opt-in for writing in 0.6.x; the default from 0.7.0.
+NEUTRAL_SCORING_METHOD = "sm-rep/0.1"
 # VRP 0.3 §A-C: counterparty-corroborated, collusion-resistant. A receipt counts
 # toward reputation only if a DISTINCT counterparty co-signed it (§A) and it
 # survives collusion severance (§B); see ``cosign_receipt`` / ``is_corroborated``.
-SCORING_METHOD_V2 = "nanda-rep/0.2"
-LEDGER_MEDIA_TYPE = "application/vnd.nanda.receipts-ledger+json"
+NEUTRAL_SCORING_METHOD_V2 = "sm-rep/0.2"
+NEUTRAL_LEDGER_MEDIA_TYPE = "application/vnd.sm.receipts-ledger+json"
 
-# nanda-rep/0.1 per-category weights (published as part of the scoring method).
+# The names WRITTEN BY DEFAULT. Throughout 0.6.x they keep their 0.5.2 values (the
+# old names), so that a verifier on sm-arp 0.5.2 or earlier still applies the
+# corroboration gate to a corroborated ledger, and so that a package that takes its
+# default from these constants keeps the same default. In 0.7.0 they become the new
+# names. Do not compare a stored name with these constants by equality: use
+# ``is_corroborated_method`` / ``is_known_scoring_method``, which accept both names.
+SCORING_METHOD = LEGACY_SCORING_METHOD
+SCORING_METHOD_V2 = LEGACY_SCORING_METHOD_V2
+LEDGER_MEDIA_TYPE = LEGACY_LEDGER_MEDIA_TYPE
+
+#: Old name -> new name, for every renamed scoring method.
+SCORING_METHOD_ALIASES: dict[str, str] = {
+    LEGACY_SCORING_METHOD: NEUTRAL_SCORING_METHOD,
+    LEGACY_SCORING_METHOD_V2: NEUTRAL_SCORING_METHOD_V2,
+}
+#: The only scoring methods this release writes or verifies: both names of 0.1 and 0.2.
+KNOWN_SCORING_METHODS: frozenset[str] = frozenset(
+    (
+        LEGACY_SCORING_METHOD,
+        LEGACY_SCORING_METHOD_V2,
+        NEUTRAL_SCORING_METHOD,
+        NEUTRAL_SCORING_METHOD_V2,
+    )
+)
+#: Every media type a reader accepts for a Receipts Ledger, the new name first.
+LEDGER_MEDIA_TYPES: tuple[str, ...] = (NEUTRAL_LEDGER_MEDIA_TYPE, LEGACY_LEDGER_MEDIA_TYPE)
+
+
+def canonical_scoring_method(method: str) -> str:
+    """The new name of ``method``: ``nanda-rep/0.1`` -> ``sm-rep/0.1`` and
+    ``nanda-rep/0.2`` -> ``sm-rep/0.2``. Any other string, including a new name
+    or an unknown one, is returned unchanged."""
+    return SCORING_METHOD_ALIASES.get(method, method)
+
+
+def is_known_scoring_method(method: object) -> bool:
+    """True for either name of the 0.1 or the 0.2 method, and for nothing else
+    (not a look-alike that differs in case or spacing, not a non-string)."""
+    return isinstance(method, str) and method in KNOWN_SCORING_METHODS
+
+
+def is_corroborated_method(method: object) -> bool:
+    """True for the corroborated scoring method under either name
+    (``sm-rep/0.2`` or the deprecated ``nanda-rep/0.2``). False for anything
+    else, including a value that is not a string."""
+    return isinstance(method, str) and canonical_scoring_method(method) == NEUTRAL_SCORING_METHOD_V2
+
+
+def is_ledger_media_type(media_type: object) -> bool:
+    """True for the Receipts Ledger media type under either name."""
+    return isinstance(media_type, str) and media_type in LEDGER_MEDIA_TYPES
+
+
+# 0.1 per-category weights (published as part of the scoring method).
 # Consequential actions count for more than routine ones; administrative/governance
 # categories are reputation-neutral; a breached commitment earns nothing.
 DEFAULT_CATEGORY_WEIGHTS: dict[str, float] = {
@@ -121,7 +198,7 @@ def behavioral_merkle_root(receipts: Sequence[dict[str, Any]]) -> str | None:
     return "sha256:" + level[0].hex()
 
 
-# ── nanda-rep/0.1 scoring ────────────────────────────
+# ── 0.1 scoring (nanda-rep/0.1, sm-rep/0.1) ────────────────────────────
 
 IsValid = Callable[[dict[str, Any]], bool]
 
@@ -164,18 +241,25 @@ def build_ledger(
     inline: bool = True,
     method: str = SCORING_METHOD,
 ) -> dict[str, Any]:
-    """Assemble a ``application/vnd.nanda.receipts-ledger+json`` document.
+    """Assemble a Receipts Ledger document (media type ``LEDGER_MEDIA_TYPE``).
 
     Self-describing: carries the root + derived scores so a resolver can both
     recompute and detect divergence. ``as_of`` is caller-supplied (this module
     takes no wall-clock). With ``inline=False`` the receipts are emitted as
     ``{receipt_id, receipt_hash}`` references. ``method`` selects the scoring
-    method: ``nanda-rep/0.1`` (default) or ``nanda-rep/0.2`` (corroborated,
-    collusion-resistant, §C) — the latter also publishes ``corroboration_rate``.
+    method and is recorded as given: the 0.1 method (default ``SCORING_METHOD``,
+    ``nanda-rep/0.1`` in 0.6.x) or the corroborated, collusion-resistant 0.2
+    method (``SCORING_METHOD_V2``, §C), which also publishes
+    ``corroboration_rate``. To write the new names, pass
+    ``NEUTRAL_SCORING_METHOD`` or ``NEUTRAL_SCORING_METHOD_V2``; each scores
+    exactly as its old name.
 
-    Raises ``ValueError`` if a receipt (same ``issuer_did`` and ``receipt_id``)
-    is listed twice: :func:`verify_ledger` refuses such a ledger.
+    Raises ``ValueError`` if ``method`` is not one of the four names in
+    ``KNOWN_SCORING_METHODS``, or if a receipt (same ``issuer_did`` and
+    ``receipt_id``) is listed twice: :func:`verify_ledger` refuses such a ledger.
     """
+    if not is_known_scoring_method(method):
+        raise ValueError(f"unknown scoring method {method!r}")
     duplicate = _duplicate_receipt(receipts)
     if duplicate is not None:
         raise ValueError(f"receipt {duplicate} is listed more than once")
@@ -190,7 +274,7 @@ def build_ledger(
             }
             for r in receipts
         ]
-    if method == SCORING_METHOD_V2:
+    if is_corroborated_method(method):
         rep = reputation_score_v2(receipts, is_valid=is_valid, weights=weights)
     else:
         rep = reputation_score(receipts, is_valid=is_valid, weights=weights)
@@ -204,7 +288,7 @@ def build_ledger(
         "as_of": as_of,
         "receipts": receipts_field,
     }
-    if method == SCORING_METHOD_V2:
+    if is_corroborated_method(method):
         ledger["corroboration_rate"] = corroboration_rate(receipts, is_valid=is_valid)
     return ledger
 
@@ -214,12 +298,20 @@ def facet_from_ledger(
     *,
     ledger_uri: str,
     attested_by: str | None = None,
+    ledger_media_type: str = LEDGER_MEDIA_TYPE,
 ) -> dict[str, Any]:
     """Project a Receipts Ledger into the agent-facts ``verifiable_receipts`` facet
-    - the lightweight pointer published in discovery metadata."""
+    - the lightweight pointer published in discovery metadata.
+
+    ``ledger_media_type`` defaults to ``LEDGER_MEDIA_TYPE`` (the old name in 0.6.x);
+    pass ``NEUTRAL_LEDGER_MEDIA_TYPE`` to write the new name. Any other value
+    raises ``ValueError``. The facet copies the ledger's ``scoring_method`` as
+    written."""
+    if not is_ledger_media_type(ledger_media_type):
+        raise ValueError(f"unknown ledger media type {ledger_media_type!r}")
     facet: dict[str, Any] = {
         "ledger_uri": ledger_uri,
-        "ledger_media_type": LEDGER_MEDIA_TYPE,
+        "ledger_media_type": ledger_media_type,
         "behavioral_merkle_root": ledger.get("behavioral_merkle_root"),
         "receipt_count": ledger.get("receipt_count"),
         "reputation_score": ledger.get("reputation_score"),
@@ -237,14 +329,18 @@ def facet_from_ledger(
 @dataclass
 class LedgerVerification:
     ok: bool
-    # root_mismatch | score_mismatch | count_mismatch | duplicate_receipt |
-    # not_recomputable | accepted
+    # unsupported_method | method_mismatch | root_mismatch | score_mismatch |
+    # count_mismatch | duplicate_receipt | not_recomputable | accepted
     stage: str
     detail: str
+    # The method the ledger was scored with, by its new name (``sm-rep/0.1`` or
+    # ``sm-rep/0.2``; ``sm-rep/0.1`` for a ledger without ``scoring_method``). ``None``
+    # when no method was applied: the ledger is not an object or its method is unknown.
+    method: str | None = None
 
     @classmethod
-    def accepted(cls) -> LedgerVerification:
-        return cls(True, "accepted", "ledger recomputes to its published values")
+    def accepted(cls, method: str | None = None) -> LedgerVerification:
+        return cls(True, "accepted", "ledger recomputes to its published values", method)
 
 
 def _published_number(ledger: dict[str, Any], name: str) -> float | None:
@@ -282,21 +378,78 @@ def verify_ledger(
     is_valid: IsValid,
     weights: dict[str, float] = DEFAULT_CATEGORY_WEIGHTS,
     score_tolerance: float = 1e-9,
+    expected_method: str | None = None,
 ) -> LedgerVerification:
     """Recompute the root + reputation values from the ledger's inline receipts and
     confirm they match the published values.
+
+    The result's ``method`` is the method actually applied, by its new name. A ledger
+    scored with the 0.1 method (its ``scoring_method`` is a 0.1 name, or missing)
+    that carries a ``corroboration_rate`` is ``score_mismatch``: the 0.1 method never
+    checks that field, so it must not be there to be trusted. ``expected_method``,
+    when given, is the method the caller relies on (for example the
+    ``scoring_method`` of an attested facet or a credential): a ledger scored with
+    another method is ``method_mismatch``, the old and new names of a method
+    counting as one. An ``expected_method`` that is not one of the four known names
+    raises ``ValueError`` (it is the caller's input, not the sender's).
 
     A resolver SHOULD reject/down-rank a ledger whose recomputed values diverge.
     Requires inline receipts; a ref-only ledger is ``not_recomputable`` here (the
     caller must fetch the receipts first). A ledger that lists one receipt twice
     is ``duplicate_receipt``: the root cannot tell it from the ledger without the
     repeat. A published score that is not a finite JSON number is
-    ``score_mismatch``. The ledger is sender data: this function returns a
+    ``score_mismatch``. A ``scoring_method`` that is not one of the four names in
+    ``KNOWN_SCORING_METHODS`` is ``unsupported_method``: it is refused, not scored
+    with the 0.1 formula (a ledger without ``scoring_method`` is the 0.1 method, as
+    in every earlier release). The ledger is sender data: this function returns a
     verdict for any input and does not raise (an exception from ``is_valid``
     propagates).
     """
+    if expected_method is not None and not is_known_scoring_method(expected_method):
+        raise ValueError(f"unknown expected_method {expected_method!r}")
     if not isinstance(ledger, dict):
         return LedgerVerification(False, "not_recomputable", "ledger is not an object")
+    # Fail closed on a method this release does not know. Scoring it with the 0.1
+    # formula would accept a ledger that claims a corroborated method without the
+    # corroboration gate.
+    method = ledger.get("scoring_method", SCORING_METHOD)
+    if not is_known_scoring_method(method):
+        shown = method[:80] if isinstance(method, str) else type(method).__name__
+        return LedgerVerification(False, "unsupported_method", f"unknown scoring_method {shown!r}")
+    applied = canonical_scoring_method(method)
+    if expected_method is not None and canonical_scoring_method(expected_method) != applied:
+        return LedgerVerification(
+            False,
+            "method_mismatch",
+            f"ledger is scored with {applied}, the caller expects "
+            f"{canonical_scoring_method(expected_method)}",
+            applied,
+        )
+    if not is_corroborated_method(method) and "corroboration_rate" in ledger:
+        # The 0.1 method never checks corroboration_rate: an unchecked field must
+        # not survive an accepted verdict.
+        return LedgerVerification(
+            False,
+            "score_mismatch",
+            f"corroboration_rate published for a ledger scored with {applied}",
+            applied,
+        )
+    result = _verify_ledger_values(
+        ledger, method, is_valid=is_valid, weights=weights, score_tolerance=score_tolerance
+    )
+    return replace(result, method=applied)
+
+
+def _verify_ledger_values(
+    ledger: dict[str, Any],
+    method: str,
+    *,
+    is_valid: IsValid,
+    weights: dict[str, float],
+    score_tolerance: float,
+) -> LedgerVerification:
+    """The structural and recomputation checks of :func:`verify_ledger`, for a
+    ledger whose ``method`` is known."""
     receipts = ledger.get("receipts")
     if not isinstance(receipts, list) or any(
         not isinstance(r, dict) or "action" not in r for r in receipts
@@ -321,8 +474,8 @@ def verify_ledger(
     if recomputed_root != ledger.get("behavioral_merkle_root"):
         return LedgerVerification(False, "root_mismatch", "recomputed root differs from published")
 
-    method = ledger.get("scoring_method", SCORING_METHOD)
-    if method == SCORING_METHOD_V2:
+    # Either name of a method scores the same (``nanda-rep/0.2`` is ``sm-rep/0.2``).
+    if is_corroborated_method(method):
         recomputed_score = reputation_score_v2(receipts, is_valid=is_valid, weights=weights)
     else:
         recomputed_score = reputation_score(receipts, is_valid=is_valid, weights=weights)
@@ -335,7 +488,7 @@ def verify_ledger(
     if published is None or abs(recomputed_validity - published) > score_tolerance:
         return LedgerVerification(False, "score_mismatch", "recomputed validity_rate differs")
 
-    if method == SCORING_METHOD_V2:
+    if is_corroborated_method(method):
         recomputed_corr = corroboration_rate(receipts, is_valid=is_valid)
         published = _published_number(ledger, "corroboration_rate")
         if published is None or abs(recomputed_corr - published) > score_tolerance:
@@ -352,7 +505,7 @@ def verify_ledger(
 # in ``evidence.witness_signatures`` by ``action.counterparty_did`` whose signature
 # verifies over the corroboration payload. This is independent, offline-recomputable
 # evidence — the counterparty's own key attests the interaction. It is the gate
-# ``nanda-rep/0.2`` (SCORING_METHOD_V2) applies before a receipt builds reputation.
+# the 0.2 method (``SCORING_METHOD_V2``, either name) applies before a receipt builds reputation.
 # Pure: no ARP verifier import; "is this receipt valid" stays the caller's ``is_valid``.
 
 
@@ -563,7 +716,7 @@ def _effective_receipts(
     return out
 
 
-# ── VRP 0.3 §C — nanda-rep/0.2 scoring ───────────────────────────────
+# ── VRP 0.3 §C — 0.2 scoring (nanda-rep/0.2, sm-rep/0.2) ───────────────────────────────
 
 
 def reputation_score_v2(
@@ -572,8 +725,8 @@ def reputation_score_v2(
     is_valid: IsValid,
     weights: dict[str, float] = DEFAULT_CATEGORY_WEIGHTS,
 ) -> float:
-    """``nanda-rep/0.2`` score (VRP 0.3 §C): category weights over GATED receipts —
-    ARP-valid AND corroborated AND not collusion-severed. Uncorroborated/severed
+    """0.2 score (``nanda-rep/0.2`` / ``sm-rep/0.2``, VRP 0.3 §C): category weights over
+    GATED receipts — ARP-valid AND corroborated AND not collusion-severed. Uncorroborated/severed
     receipts earn zero (they still count toward :func:`validity_rate`)."""
     return sum(
         weights.get((r.get("action") or {}).get("category", ""), 0.0)
@@ -775,21 +928,34 @@ def verify_attestation(
 
 __all__ = [
     "DEFAULT_CATEGORY_WEIGHTS",
+    "KNOWN_SCORING_METHODS",
     "LEDGER_MEDIA_TYPE",
+    "LEDGER_MEDIA_TYPES",
+    "LEGACY_LEDGER_MEDIA_TYPE",
+    "LEGACY_SCORING_METHOD",
+    "LEGACY_SCORING_METHOD_V2",
     "LIFECYCLE_STATES",
+    "NEUTRAL_LEDGER_MEDIA_TYPE",
+    "NEUTRAL_SCORING_METHOD",
+    "NEUTRAL_SCORING_METHOD_V2",
     "SCORING_METHOD",
+    "SCORING_METHOD_ALIASES",
     "SCORING_METHOD_V2",
     "AttestationVerification",
     "LedgerVerification",
     "behavioral_merkle_root",
     "build_attestation",
     "build_ledger",
+    "canonical_scoring_method",
     "corroboration_rate",
     "cosign_receipt",
     "did_key_from_pubkey",
     "facet_from_ledger",
     "facts_digest",
     "is_corroborated",
+    "is_corroborated_method",
+    "is_known_scoring_method",
+    "is_ledger_media_type",
     "pubkey_from_did_key",
     "reputation_score",
     "reputation_score_v2",

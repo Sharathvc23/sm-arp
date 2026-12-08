@@ -42,6 +42,77 @@ As agents move from chat-only assistants to systems that purchase, file, decide,
 
 This protocol is **published-spec-first** via [labs.stellarminds.ai/arp](https://labs.stellarminds.ai/arp), not submitted to an external standards body. The signed conformance badge is produced by [`sm-conformance`](https://github.com/Sharathvc23/sm-conformance); see `governance.md` for the path to publication.
 
+## Renamed wire values (sm-arp 0.6.0)
+
+The reputation profile (`sm_arp.vrp`) and the conformance badge path have new,
+neutral names. The rename happens in two phases. The ARP wire identifier `arp/0.1`
+and the receipt format are not affected.
+
+| Old name (deprecated) | New name | Where |
+|---|---|---|
+| `nanda-rep/0.1` | `sm-rep/0.1` | `scoring_method` of a Receipts Ledger and its facet |
+| `nanda-rep/0.2` | `sm-rep/0.2` | `scoring_method` of a Receipts Ledger and its facet |
+| `application/vnd.nanda.receipts-ledger+json` | `application/vnd.sm.receipts-ledger+json` | `ledger_media_type` of the facet |
+| `.nanda/conformance.json` | `.sm/conformance.json` | the badge path (`conformance.md` §3) |
+
+- **Phase 1 (0.6.x): old names written by default.** `SCORING_METHOD`,
+  `SCORING_METHOD_V2` and `LEDGER_MEDIA_TYPE` keep their 0.5.2 values, so
+  `build_ledger` and `facet_from_ledger` write what 0.5.2 wrote. The new names are
+  opt-in: `build_ledger(..., method=NEUTRAL_SCORING_METHOD_V2)` (or
+  `NEUTRAL_SCORING_METHOD`) and `facet_from_ledger(..., ledger_media_type=NEUTRAL_LEDGER_MEDIA_TYPE)`.
+- **Phase 2 (0.7.0): new names written by default.** The three default constants
+  take the new values.
+- **Readers** accept both names and treat each old name exactly as its new name
+  (`canonical_scoring_method`, `is_corroborated_method`, `is_known_scoring_method`,
+  `is_ledger_media_type`). A value already in a ledger or a signed record is never
+  rewritten, so stored data keeps verifying byte for byte.
+- **Unknown methods are refused.** `verify_ledger` returns `unsupported_method` for a
+  `scoring_method` that is not one of the four names above, and `build_ledger` raises
+  `ValueError`. A ledger without `scoring_method` is the 0.1 method, as before.
+- **A 0.1 ledger carries no `corroboration_rate`.** A ledger scored with the 0.1
+  method (its `scoring_method` is a 0.1 name, or missing) that carries a
+  `corroboration_rate` member MUST be rejected (`score_mismatch`): the 0.1 method never
+  checks that field, so it would otherwise survive an accepted verdict unchecked.
+- **A facet's method is its ledger's method.** The `scoring_method` of a facet (and of
+  anything built on it, such as an attestation or a credential) MUST name the same
+  method as the ledger it points to, the old and new names of a method counting as
+  one. A verifier that relies on a facet MUST check this when it recomputes the
+  ledger: `verify_ledger(ledger, ..., expected_method=facet["scoring_method"])` returns
+  `method_mismatch` otherwise. Every result reports the method actually applied
+  (`LedgerVerification.method`, by its new name). Without this check, a host could
+  serve a ledger with its `scoring_method` removed for a facet that claims the 0.2
+  method, and the ledger would recompute under the 0.1 method.
+
+**Deprecation policy** (worded the same in sm-arp, sm-parc, sm-conformance and
+sm-dissociation-receipt):
+
+- **Verifying.** The old names are always accepted when verifying signed or stored
+  data. Signed ledgers, credentials and badges live a long time, so verification of
+  the old names is not removed.
+- **Writing.** The old names stay the default for writing throughout the 0.6.x
+  release line, and the new names are opt-in. The new names become the default in
+  0.7.0.
+- **Badge files.** This package ships no badge file. For a runtime that does, the
+  sm-conformance rule applies: a runtime that ships `.nanda/conformance.json` keeps shipping it next to
+  `.sm/conformance.json`, with identical bytes, through sm-conformance 0.6.x. From
+  sm-conformance 0.7.0, shipping only `.sm/conformance.json` is the default.
+
+### Compatibility with older verifiers
+
+sm-arp 0.5.2 and earlier know only `nanda-rep/0.2` as the corroborated method. They
+score every other name, `sm-rep/0.2` included, with the 0.1 formula and never check
+`corroboration_rate`. A ledger labelled `sm-rep/0.2` can therefore pass an old
+verifier without the corroboration gate, including a forged one that publishes an
+inflated 0.1 score and a false `corroboration_rate`. sm-arp 0.6.0 refuses it.
+
+Safe order:
+
+1. Upgrade every party that verifies ledgers (anything that calls `verify_ledger`, and
+   every sm-parc gate) to sm-arp 0.6.x and sm-parc 0.5.x.
+2. Only then let issuers opt in to the new names, or move to 0.7.0, where they are
+   the default.
+3. Never use sm-arp 0.5.2 or earlier to verify a ledger that carries `sm-rep/*`.
+
 ## License
 
 MIT — see [LICENSE](../../LICENSE).
