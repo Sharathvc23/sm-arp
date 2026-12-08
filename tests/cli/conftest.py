@@ -20,7 +20,7 @@ _ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 
 @pytest.fixture
 def runner() -> CliRunner:
-    """Typer/Click runner that captures stdout, stderr, and exit code in-process."""
+    """CLI test runner that captures stdout, stderr, and exit code in-process."""
     return CliRunner()
 
 

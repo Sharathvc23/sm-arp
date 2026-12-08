@@ -1,4 +1,4 @@
-"""arp — ARP v0.1 command-line tool (Typer)."""
+"""arp — ARP v0.1 command-line tool."""
 
 from __future__ import annotations
 
@@ -731,7 +731,7 @@ def _demo_key_facts(receipt: dict) -> None:
 
 
 def _demo_step_nanda(idx: int, total: int, blurb: str) -> bool:
-    """Run the NANDA causal trace step — walks the authority chain and reports."""
+    """Run the causal trace step — walks the authority chain and reports."""
     narrate.step_header(idx, total, "Cross-principal authority graph")
     narrate.kv("trace", str(corpus.NANDA_TRACE.relative_to(corpus.REPO_ROOT)))
     narrate.kv("blurb", blurb)

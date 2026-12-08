@@ -1,4 +1,4 @@
-"""Conformance for ``sm_arp.vrp`` AgentFacts attestation (VRP 0.2 §A/§B).
+"""Conformance for ``sm_arp.vrp`` agent-facts attestation (VRP 0.2 §A/§B).
 
 Pins ``facts_digest`` + ``build_attestation`` + ``verify_attestation`` so every
 resolver establishes standing identically, and asserts byte-for-byte equality with

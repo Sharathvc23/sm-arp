@@ -369,7 +369,7 @@ Add opt-in authenticated direct-grant verification with explicit time and DAT ev
   `ruff format --check`, and mypy `--strict` over `sm_arp/`.
 - Added `examples/full_set_demo.py` — a runnable end-to-end demonstration of the
   full ARP/VRP set (pricing, Ed25519 signing, hash-chained receipts, corroboration,
-  nanda-rep scoring + collusion severance, behavioral Merkle root, the
+  reputation scoring + collusion severance, behavioral Merkle root, the
   `verifiable_receipts` facet, and attestation).
 
 ## 0.2.2 — commitment_* category consistency
@@ -454,7 +454,7 @@ issuer's signature. This is independent evidence the `nanda-rep/0.2` scoring met
 requires before a receipt builds reputation.
 
 No change to existing APIs; reuses `sm_arp.identity` for did:key. Still depends only
-on `cryptography`, `base58`, `jcs`. Byte-exact output is pinned by embedded golden
+on the same three runtime libraries. Byte-exact output is pinned by embedded golden
 vectors in `test_cosign.py` (§A) and `test_scoring.py` (§B/§C) — a corroboration or
 score that diverged by a single byte would give an agent a different reputation
 across implementations.

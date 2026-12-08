@@ -10,13 +10,13 @@ nothing is hard-coded. The demo exercises, in order:
 1. Pricing on an action (``action.amount``) + real Ed25519 signing.
 2. Per-issuer hash-chained receipts (and tamper detection).
 3. Counterparty corroboration (a co-signature that cannot be self-fabricated).
-4. ``nanda-rep`` reputation scoring with collusion-ring severance.
+4. Reputation scoring with collusion-ring severance.
 5. The behavioral Merkle root (a tamper-evident ledger commitment).
-6. The ``verifiable_receipts`` AgentFacts facet + ledger recomputation.
+6. The ``verifiable_receipts`` agent-facts facet + ledger recomputation.
 7. Authority-signed attestation over a facts record.
 
-This is the *full engine*. Trust-layer adapters (e.g. a Nanda Town ``trust``
-plugin) typically surface only the scoring; the receipt lifecycle below —
+This is the *full engine*. Trust-layer adapters (e.g. a host
+platform's ``trust`` plugin) typically surface only the scoring; the receipt lifecycle below —
 pricing, chaining, the facet, attestation — lives here in ``sm_arp``.
 """
 
@@ -138,7 +138,7 @@ def main() -> None:
     }
     print("after counterparty cosign  -> is_corroborated =", is_corroborated(base))
 
-    _banner("4. Reputation scoring (nanda-rep) + collusion severance")
+    _banner("4. Reputation scoring + collusion severance")
     seeds = {n: bytes([i]) * 32 for n, i in zip("ABCXY", (1, 2, 3, 10, 11), strict=True)}
     who = {n: Identity.from_seed(s) for n, s in seeds.items()}
     ring = [
@@ -172,7 +172,7 @@ def main() -> None:
     mutated[0]["action"]["human_summary"] = "TAMPERED"
     print("root(one receipt mutated) =", behavioral_merkle_root(mutated), "(changes)")
 
-    _banner("6. verifiable_receipts facet (AgentFacts) + recomputation")
+    _banner("6. verifiable_receipts facet (agent facts) + recomputation")
     ledger = build_ledger(
         subject=who["A"].did, receipts=ring, is_valid=_valid, as_of="2026-01-02T00:00:00Z"
     )

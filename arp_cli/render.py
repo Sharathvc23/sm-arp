@@ -15,7 +15,7 @@ from datetime import UTC, datetime
 
 from conformance.arp import PQKeyResolver, compute_chain_link, verify_receipt
 
-# Minimal ANSI styling — keeps render.py free of typer/click so the
+# Minimal ANSI styling — keeps render.py free of the CLI framework so the
 # module can be reused outside the CLI (e.g. a future web Agency Log).
 _GREEN = "\033[32m"
 _RED = "\033[31m"

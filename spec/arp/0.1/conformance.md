@@ -43,7 +43,7 @@ verified after the fact, with no window. The positive vectors are the originals
 the verifier holds for the reversal-issuer rule (`spec.md` §4.2).
 
 The ARP conformance suite is `conformance/arp/` — it loads the vectors and
-checks a runtime against (1)–(3). It is framework-agnostic: no NANDA-specific
+checks a runtime against (1)–(3). It is framework-agnostic: no framework-specific
 code paths are exercised.
 
 ### 2.1 Optional profile: post-quantum signatures

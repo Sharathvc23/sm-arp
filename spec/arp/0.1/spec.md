@@ -10,13 +10,13 @@
 
 ## 1. Motivation
 
-When an AI agent acts on behalf of a human (or organisation) — purchasing a service, sending a message, filing a record, agreeing to a contract — the human currently has no standardized, verifiable, human-readable record of what was done. Conversation logs are too low-level (thousands of tokens of LLM trace). Vendor receipts (Stripe, Uber, Amazon, calendar invites) are scoped to one merchant and tell the human nothing about *which* of their agents took the action or *under what authority*. There is no cryptographic link binding an action to the agent that took it, and no portable way for a third party — a regulator, an insurer, a downstream agent, the human themselves — to audit or dispute the action with evidence.
+When an AI agent acts on behalf of a human (or organisation) — purchasing a service, sending a message, filing a record, agreeing to a contract — the human currently has no standardized, verifiable, human-readable record of what was done. Conversation logs are too low-level (thousands of tokens of LLM trace). Vendor receipts (card charges, rides, online orders, calendar invites) are scoped to one merchant and tell the human nothing about *which* of their agents took the action or *under what authority*. There is no cryptographic link binding an action to the agent that took it, and no portable way for a third party — a regulator, an insurer, a downstream agent, the human themselves — to audit or dispute the action with evidence.
 
 ARP defines a **portable Receipt envelope**: a cryptographically signed JSON record of one action taken by one agent on behalf of one human, in a shape any client can verify, archive, present, or dispute.
 
 The protocol does not specify *which* actions an agent must record (that is a runtime policy decision, and likely a regulatory one in jurisdictions adopting the EU AI Act and analogous regimes). It specifies the *shape* of a receipt when one is emitted, so anyone can interpret it.
 
-ARP is independent of the agent runtime (Claude, OpenAI, framework-based, custom), the platform hosting the agent, and the underlying tool-integration or transport protocols (MCP, A2A). It is the human-facing accountability layer above those protocols.
+ARP is independent of the agent runtime (any model, framework-based, custom), the platform hosting the agent, and the underlying tool-integration or transport protocols. It is the human-facing accountability layer above those protocols.
 
 ## 2. Conformance language
 
@@ -103,7 +103,7 @@ The following categories are defined in v0.1. Categories are case-sensitive lowe
 |---|---|---|
 | `purchase` | Spent money or committed to spending. | Typically paired with `amount.cents` negative. |
 | `payment_sent` / `payment_received` | Money movement without an underlying purchase (transfers, refunds, payroll). | |
-| `message_sent` / `message_received` | Communication with a counterparty. | Includes email, chat, push notifications, A2A messages. |
+| `message_sent` / `message_received` | Communication with a counterparty. | Includes email, chat, push notifications, agent-to-agent messages. |
 | `decision_made` | A choice with material consequence (declined an offer, picked option A over B, accepted terms). | `machine_payload.choice` SHOULD record the selected option and the alternatives. |
 | `data_shared` | Disclosed information to a counterparty. | Sensitive — see §10 privacy. |
 | `appointment_booked` / `appointment_cancelled` | Calendar commitment created or removed. | |
@@ -178,7 +178,7 @@ v0.1 does NOT mandate authority chains — they remain optional for backward com
 | `external_refs` | array of strings | URLs, transaction IDs, confirmation numbers from third-party systems. Free-form text; verifiers do not dereference. |
 | `prompt_lineage_hash` | string | `sha256:<hex>` of the prompt chain that produced this action — tamper-evident lineage of what the agent was instructed to do. The full prompt is held privately by the issuer; only its hash is published. |
 | `decision_trace_hash` | string | `sha256:<hex>` of the agent's internal reasoning trace, if recorded. Same privacy posture as `prompt_lineage_hash`. |
-| `tool_invocations` | array of `{ tool_did, mcp_server_uri?, request_hash, response_hash, timestamp }` | When the action involved MCP tool invocations, summary of each. Hashes preserve audit-ability without leaking content. |
+| `tool_invocations` | array of `{ tool_did, mcp_server_uri?, request_hash, response_hash, timestamp }` | When the action involved tool invocations through a tool-integration server, summary of each. Hashes preserve audit-ability without leaking content. |
 | `witness_signatures` | array of `{ witness_did, signature }` | Co-signatures from additional agents who attest to the action. Useful for high-stakes actions where the principal wants more than one signature. **Detached evidence** — see §5.1. |
 
 `evidence` and its fields are all optional. A verifier **MUST NOT** reject a receipt solely because `evidence` is missing or sparse.
@@ -278,7 +278,7 @@ In a world of cross-border AI agents, an action's jurisdictional posture is rare
 
 ### 8.3 Conservative posture
 
-When a runtime is uncertain about a value (e.g., the action_locus depends on which Stripe processor was used and the runtime cannot tell), the field **SHOULD** be omitted rather than guessed. False jurisdiction claims are worse than absent ones for downstream compliance use.
+When a runtime is uncertain about a value (e.g., the action_locus depends on which payment processor was used and the runtime cannot tell), the field **SHOULD** be omitted rather than guessed. False jurisdiction claims are worse than absent ones for downstream compliance use.
 
 ## 9. Accessibility
 
@@ -516,7 +516,7 @@ See [`governance.md`](./governance.md) for the change process, the contributor a
 - **Counterparty co-signing.** Mandatory for some action categories (commitment_*) or optional? Likely category-dependent.
 - **Receipt revocation.** A receipt cannot be "deleted" (signatures are permanent), but a revocation receipt that supersedes a prior receipt with `outcome=reversed` is the convention. Worth a stronger explicit primitive in v0.2.
 - **Multi-principal actions.** What if an agent acts on behalf of two humans (couple booking joint flight)? v0.1 mandates a single `principal_did`; v0.2 may extend.
-- **MCP tool-invocation correlation.** `evidence.tool_invocations` is sketched; v0.2 should define a canonical join key between an MCP server's audit log and an ARP receipt.
+- **Tool-invocation correlation.** `evidence.tool_invocations` is sketched; v0.2 should define a canonical join key between a tool server's audit log and an ARP receipt.
 - **EU AI Act mapping.** The Act's Article 13 transparency provisions land 2027; v0.2 **SHOULD** include a normative mapping appendix showing how a complete ARP receipt satisfies each Article 13 sub-clause.
 - **Selective disclosure.** v0.1 signatures cover the whole receipt, so a redacted excerpt does not verify (§10.3). A scheme that lets a holder disclose some members and keep a verifiable signature is not defined.
 - **ARP ↔ AAE binding.** Whether and how a receipt names the AAE verdict that authorized its action, how the two signer identities are tied, and whether a shared checkpoint covers both (§16).
