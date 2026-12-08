@@ -44,25 +44,60 @@ This protocol is **published-spec-first** via [labs.stellarminds.ai/arp](https:/
 
 ## Renamed wire values (sm-arp 0.6.0)
 
-The reputation profile (`sm_arp.vrp`) and the conformance badge path were given
-neutral names. The ARP wire identifier `arp/0.1` and the receipt format are not
-affected.
+The reputation profile (`sm_arp.vrp`) and the conformance badge path have new,
+neutral names. The rename happens in two phases. The ARP wire identifier `arp/0.1`
+and the receipt format are not affected.
 
-| Old name (deprecated alias) | New name | Where |
+| Old name (deprecated) | New name | Where |
 |---|---|---|
 | `nanda-rep/0.1` | `sm-rep/0.1` | `scoring_method` of a Receipts Ledger and its facet |
 | `nanda-rep/0.2` | `sm-rep/0.2` | `scoring_method` of a Receipts Ledger and its facet |
 | `application/vnd.nanda.receipts-ledger+json` | `application/vnd.sm.receipts-ledger+json` | `ledger_media_type` of the facet |
 | `.nanda/conformance.json` | `.sm/conformance.json` | the badge path (`conformance.md` §3) |
 
-- **Writers** use the new names. `build_ledger` defaults to `sm-rep/0.1`, and
-  `facet_from_ledger` writes the new media type.
+- **Phase 1 (0.6.x): old names written by default.** `SCORING_METHOD`,
+  `SCORING_METHOD_V2` and `LEDGER_MEDIA_TYPE` keep their 0.5.2 values, so
+  `build_ledger` and `facet_from_ledger` write what 0.5.2 wrote. The new names are
+  opt-in: `build_ledger(..., method=NEUTRAL_SCORING_METHOD_V2)` (or
+  `NEUTRAL_SCORING_METHOD`) and `facet_from_ledger(..., ledger_media_type=NEUTRAL_LEDGER_MEDIA_TYPE)`.
+- **Phase 2 (0.7.0): new names written by default.** The three default constants
+  take the new values.
 - **Readers** accept both names and treat each old name exactly as its new name
-  (`canonical_scoring_method`, `is_corroborated_method`, `is_ledger_media_type`). A
-  value already in a ledger or a signed record is never rewritten, so data issued
-  under an old name keeps verifying byte for byte.
-- **Removal plan.** The old names are accepted at least until the next minor version
-  after 0.6 (0.7.0) and may be removed after that.
+  (`canonical_scoring_method`, `is_corroborated_method`, `is_known_scoring_method`,
+  `is_ledger_media_type`). A value already in a ledger or a signed record is never
+  rewritten, so stored data keeps verifying byte for byte.
+- **Unknown methods are refused.** `verify_ledger` returns `unsupported_method` for a
+  `scoring_method` that is not one of the four names above, and `build_ledger` raises
+  `ValueError`. A ledger without `scoring_method` is the 0.1 method, as before.
+
+**Deprecation policy** (worded the same in sm-arp, sm-parc, sm-conformance and
+sm-dissociation-receipt):
+
+- **Verifying.** The old names are always accepted when verifying signed or stored
+  data. Signed ledgers, credentials and badges live a long time, so verification of
+  the old names is not removed.
+- **Writing.** The old names stay the default for writing throughout the 0.6.x
+  release line, and the new names are opt-in. The new names become the default in
+  0.7.0.
+- **Badge files.** A repository that ships `.nanda/conformance.json` ships
+  `.sm/conformance.json` next to it, with identical bytes, through the 0.7.x release
+  line.
+
+### Compatibility with older verifiers
+
+sm-arp 0.5.2 and earlier know only `nanda-rep/0.2` as the corroborated method. They
+score every other name, `sm-rep/0.2` included, with the 0.1 formula and never check
+`corroboration_rate`. A ledger labelled `sm-rep/0.2` can therefore pass an old
+verifier without the corroboration gate, including a forged one that publishes an
+inflated 0.1 score and a false `corroboration_rate`. sm-arp 0.6.0 refuses it.
+
+Safe order:
+
+1. Upgrade every party that verifies ledgers (anything that calls `verify_ledger`, and
+   every sm-parc gate) to sm-arp 0.6.x and sm-parc 0.5.x.
+2. Only then let issuers opt in to the new names, or move to 0.7.0, where they are
+   the default.
+3. Never use sm-arp 0.5.2 or earlier to verify a ledger that carries `sm-rep/*`.
 
 ## License
 

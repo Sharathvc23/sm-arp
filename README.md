@@ -270,11 +270,55 @@ first consumer.
    [`sm-conformance`](https://github.com/Sharathvc23/sm-conformance) and ship it
    at your runtime's `.sm/conformance.json` — and, if you serve it over HTTP,
    at the canonical `/.well-known/conformance.json` (see sm-conformance SPEC §3.2).
-   The earlier path `.nanda/conformance.json` is a deprecated alias that readers
-   still accept, after the new path.
+   The earlier path `.nanda/conformance.json` is deprecated: ship both files, with
+   identical bytes, during the deprecation period (see below).
 
 The badge is self-signed and independently re-verifiable: anyone can recompute
 `pytest conformance/` against the bundled vectors and check the signature offline.
+
+## Renamed wire values and upgrading to 0.6.0
+
+The reputation profile's names are being renamed in two phases (mapping and details:
+[`spec/arp/0.1/README.md`](spec/arp/0.1/README.md#renamed-wire-values-sm-arp-060)):
+`nanda-rep/0.1` → `sm-rep/0.1`, `nanda-rep/0.2` → `sm-rep/0.2`,
+`application/vnd.nanda.receipts-ledger+json` → `application/vnd.sm.receipts-ledger+json`,
+and the badge path `.nanda/conformance.json` → `.sm/conformance.json`.
+
+- **0.6.x writes the old names by default**, exactly as 0.5.2 did. Opt in to the new
+  names with `build_ledger(..., method=NEUTRAL_SCORING_METHOD_V2)` and
+  `facet_from_ledger(..., ledger_media_type=NEUTRAL_LEDGER_MEDIA_TYPE)`. The new names
+  become the default in 0.7.0.
+- **0.6.x verifies both names**, and refuses a `scoring_method` that is neither name of
+  0.1 or 0.2 (`unsupported_method`).
+- **`SCORING_METHOD_V2` is the default name, not a fixed name.** It is `nanda-rep/0.2`
+  throughout 0.6.x and becomes `sm-rep/0.2` in 0.7.0, so never compare a stored
+  `scoring_method` with it by equality; use `is_corroborated_method`, which accepts both
+  names.
+
+### Upgrading
+
+What the released 0.5.2 does with the new names: it scores `sm-rep/0.2` (and any other
+name it does not know) with the 0.1 formula and does not check corroboration. A ledger
+labelled `sm-rep/0.2` can pass it without the corroboration gate. Safe order:
+
+1. Upgrade every verifier first: anything that calls `verify_ledger`, and every
+   sm-parc admission gate (to sm-parc 0.5.x, which accepts both names).
+2. Then let issuers opt in to the new names, or move to 0.7.0.
+3. Never verify a ledger that carries `sm-rep/*` with sm-arp 0.5.2 or earlier. Never
+   upgrade sm-arp on its own next to sm-parc 0.4.x: upgrade sm-parc in the same step.
+
+**Deprecation policy** (worded the same in sm-arp, sm-parc, sm-conformance and
+sm-dissociation-receipt):
+
+- **Verifying.** The old names are always accepted when verifying signed or stored
+  data. Signed ledgers, credentials and badges live a long time, so verification of
+  the old names is not removed.
+- **Writing.** The old names stay the default for writing throughout the 0.6.x
+  release line, and the new names are opt-in. The new names become the default in
+  0.7.0.
+- **Badge files.** A repository that ships `.nanda/conformance.json` ships
+  `.sm/conformance.json` next to it, with identical bytes, through the 0.7.x release
+  line.
 
 ## Implementing ARP
 

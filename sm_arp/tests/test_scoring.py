@@ -1,4 +1,4 @@
-"""Conformance for ``sm_arp.vrp`` sm-rep/0.2 scoring (VRP 0.3 §B-C).
+"""Conformance for ``sm_arp.vrp`` nanda-rep/0.2 scoring (VRP 0.3 §B-C).
 
 Pins ``reputation_score_v2`` + ``corroboration_rate`` — including collusion
 severance — so every resolver computes identical reputation. Golden values are
@@ -86,7 +86,7 @@ def test_invalid_receipts_score_zero_under_v2() -> None:
     assert reputation_score_v2(rs, is_valid=lambda _r: False) == 0.0
 
 
-# ── ledger / facet round-trip under sm-rep/0.2 ────────────────────
+# ── ledger / facet round-trip under nanda-rep/0.2 ────────────────────
 
 
 def test_ledger_v2_roundtrip() -> None:
@@ -97,14 +97,14 @@ def test_ledger_v2_roundtrip() -> None:
         receipts=rs,
         is_valid=_TRUE,
         as_of="2026-01-01T00:00:00Z",
-        method="sm-rep/0.2",
+        method="nanda-rep/0.2",
     )
-    assert ledger["scoring_method"] == "sm-rep/0.2"
+    assert ledger["scoring_method"] == "nanda-rep/0.2"
     assert ledger["reputation_score"] == 1.0
     assert ledger["corroboration_rate"] == 0.5
     assert verify_ledger(ledger, is_valid=_TRUE).ok is True
     facet = facet_from_ledger(ledger, ledger_uri="https://example/ledger")
-    assert facet["scoring_method"] == "sm-rep/0.2"
+    assert facet["scoring_method"] == "nanda-rep/0.2"
     assert facet["corroboration_rate"] == 0.5
 
 
@@ -113,7 +113,7 @@ def test_ledger_v1_unchanged_and_omits_corroboration_rate() -> None:
     a, b = bytes([1]) * 32, bytes([2]) * 32
     rs = [_corroborated(a, b, "r1")]
     ledger = build_ledger(subject=did_from_sk(a), receipts=rs, is_valid=_TRUE, as_of="t")
-    assert ledger["scoring_method"] == "sm-rep/0.1"
+    assert ledger["scoring_method"] == "nanda-rep/0.1"
     assert "corroboration_rate" not in ledger
     assert verify_ledger(ledger, is_valid=_TRUE).ok is True
     assert "corroboration_rate" not in facet_from_ledger(ledger, ledger_uri="u")
@@ -123,7 +123,7 @@ def test_verify_ledger_detects_tampered_corroboration_rate() -> None:
     a, b, c = bytes([1]) * 32, bytes([2]) * 32, bytes([3]) * 32
     rs = [_corroborated(a, b, "r1"), _uncorroborated(a, c, "r2")]
     ledger = build_ledger(
-        subject=did_from_sk(a), receipts=rs, is_valid=_TRUE, as_of="t", method="sm-rep/0.2"
+        subject=did_from_sk(a), receipts=rs, is_valid=_TRUE, as_of="t", method="nanda-rep/0.2"
     )
     ledger["corroboration_rate"] = 0.99  # tamper
     v = verify_ledger(ledger, is_valid=_TRUE)
