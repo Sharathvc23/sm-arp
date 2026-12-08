@@ -68,8 +68,8 @@ standards-body submission is planned for v0.1.
 Why published-spec-first rather than submission to an external standards body for
 v0.1: adoption credibility comes from real implementations and a conformance
 suite, not from third-party endorsement. The open-standard pattern works without
-ceding control — Stripe's Idempotency-Key and the AWS S3 API are de facto
-standards via adoption, not via blessing.
+ceding control — several widely used web APIs became de facto standards via
+adoption, not via blessing.
 
 ## 4. Trademark and the conformance Mark
 

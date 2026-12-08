@@ -49,7 +49,7 @@ from .identity import did_from_sk, pubkey_from_did
 from .receipts import canonical_bytes
 
 _ED25519_MULTICODEC = b"\xed\x01"
-# An AgentFacts attestation's lifecycle states (VRP 0.2 §A).
+# An agent-facts attestation's lifecycle states (VRP 0.2 §A).
 LIFECYCLE_STATES = ("active", "suspended", "revoked")
 
 SCORING_METHOD = "nanda-rep/0.1"
@@ -215,7 +215,7 @@ def facet_from_ledger(
     ledger_uri: str,
     attested_by: str | None = None,
 ) -> dict[str, Any]:
-    """Project a Receipts Ledger into the AgentFacts ``verifiable_receipts`` facet
+    """Project a Receipts Ledger into the agent-facts ``verifiable_receipts`` facet
     - the lightweight pointer published in discovery metadata."""
     facet: dict[str, Any] = {
         "ledger_uri": ledger_uri,
@@ -283,7 +283,7 @@ def verify_ledger(
     weights: dict[str, float] = DEFAULT_CATEGORY_WEIGHTS,
     score_tolerance: float = 1e-9,
 ) -> LedgerVerification:
-    """Recompute the root + nanda-rep values from the ledger's inline receipts and
+    """Recompute the root + reputation values from the ledger's inline receipts and
     confirm they match the published values.
 
     A resolver SHOULD reject/down-rank a ledger whose recomputed values diverge.
@@ -589,7 +589,7 @@ def corroboration_rate(receipts: Sequence[dict[str, Any]], *, is_valid: IsValid)
     return len(_effective_receipts(receipts, is_valid=is_valid)) / len(valid)
 
 
-# ── AgentFacts attestation (VRP 0.2 §A/§B) ───────────────────────────
+# ── Agent-facts attestation (VRP 0.2 §A/§B) ──────────────────────────
 #
 # An authority (e.g. a chapter) signs a facts record so a resolver can establish,
 # WITHOUT trusting any host, that this exact standing was vouched for, for this exact
@@ -645,7 +645,7 @@ def build_attestation(
     lifecycle: str = "active",
     attested_by: str | None = None,
 ) -> dict[str, Any]:
-    """Sign an AgentFacts Attestation over ``facts_record`` (VRP 0.2 §A).
+    """Sign an agent-facts attestation over ``facts_record`` (VRP 0.2 §A).
 
     The authority's Ed25519 ``signing_key_bytes`` signs the JCS bytes of the claim
     (sans signature). Returns the attestation object (claim + ``signature``) to attach
@@ -689,7 +689,7 @@ def verify_attestation(
     *,
     min_version: int | None = None,
 ) -> AttestationVerification:
-    """Verify the AgentFacts Attestation on ``facts_record`` (VRP 0.2 §B steps 1-7).
+    """Verify the agent-facts attestation on ``facts_record`` (VRP 0.2 §B steps 1-7).
 
     Establishes that the standing was vouched for, by ``attested_by``, for this exact
     agent identity, over this exact ledger — without trusting any host. Does NOT fetch

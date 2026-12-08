@@ -2,7 +2,7 @@
 
 Pins ``cosign_receipt`` + ``is_corroborated`` so every consumer recomputes
 identical corroboration, and asserts **byte-for-byte** equality with the canonical
-NANDA reference via an embedded golden vector. A corroboration that diverged by a
+reference output via an embedded golden vector. A corroboration that diverged by a
 single byte would give an agent a different reputation on different runtimes —
 exactly the drift these primitives exist to prevent.
 """

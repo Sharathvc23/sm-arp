@@ -310,7 +310,7 @@ def test_grant_empty_scope_errors(runner):
 
 def test_revoke_emits_authority_revoked(runner, tmp_path):
     h = did_for_seed(runner, TEST_HUMAN_SEED)
-    target = "10000001-0001-4001-8001-100000000001"  # arbitrary valid UUIDv4 from nanda trace
+    target = "10000001-0001-4001-8001-100000000001"  # arbitrary valid UUIDv4 from the bundled trace
     out = tmp_path / "revoke.json"
     result = runner.invoke(
         app,

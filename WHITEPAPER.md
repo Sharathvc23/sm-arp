@@ -1,12 +1,12 @@
 # sm-arp: The Agency Receipt Protocol
 
-*Personal research contribution by [Stellarminds.ai](https://stellarminds.ai), aligned with [Project NANDA](https://projectnanda.org) standards.*
+*Personal research contribution by [Stellarminds.ai](https://stellarminds.ai).*
 
 ---
 
 ## Abstract
 
-The Agency Receipt Protocol (ARP) is a per-action accountability primitive for autonomous AI agents acting on behalf of humans: a signed, human-readable record that an agent took a specific action, for a specific principal, under a specific authority, with a chain of evidence behind it. Each receipt is verifiable by anyone holding the issuing agent's public key, readable in a single sentence by the human it represents, and linkable to the grant of authority the action was taken under. ARP is runtime-agnostic — an agent built on Claude, OpenAI, LangGraph, or a custom stack emits the same receipt — and sits *above* the tool-integration and transport protocols (MCP, A2A) as the human-facing layer those deliberately do not provide.
+The Agency Receipt Protocol (ARP) is a per-action accountability primitive for autonomous AI agents acting on behalf of humans: a signed, human-readable record that an agent took a specific action, for a specific principal, under a specific authority, with a chain of evidence behind it. Each receipt is verifiable by anyone holding the issuing agent's public key, readable in a single sentence by the human it represents, and linkable to the grant of authority the action was taken under. ARP is runtime-agnostic — an agent built on any model, framework or custom stack emits the same receipt — and sits *above* the tool-integration and transport protocols as the human-facing layer those deliberately do not provide.
 
 This whitepaper makes the case that the *receipt* — the portable, human-facing record of an agent's action — is a primitive in its own right, separable from the runtimes that produce it and from the substrate evidence that engines emit. A single receipt proves one action; the *aggregate* of an agent's receipts is the substrate for portable, counterparty-corroborated **reputation** (§8) — a standing any party recomputes and verifies offline. The receipt envelope, signing, evidence model, and authority chain are documented in [`SPEC.md`](spec/arp/0.1/spec.md) as a working draft. This document covers motivation, design choices, composition, and the reputation profile built on the receipt.
 
@@ -19,7 +19,7 @@ Agents are moving from chat assistants to systems that *act*: they purchase serv
 The records that exist today fail the human on every axis:
 
 - **Conversation logs are too low-level.** Thousands of tokens of model trace are not a record a person, a regulator, or an insurer can read or act on. They are not signed, and they do not say *which* of a person's agents took an action or *under what authority*.
-- **Vendor receipts are merchant-scoped.** A Stripe charge or a calendar invite confirms a transaction happened, but tells the principal nothing about which agent acted, why it chose that action, or what authority it held. They are scoped to one merchant, not to the human's whole agency surface.
+- **Vendor receipts are merchant-scoped.** A payment processor's charge or a calendar invite confirms a transaction happened, but tells the principal nothing about which agent acted, why it chose that action, or what authority it held. They are scoped to one merchant, not to the human's whole agency surface.
 - **There is no cryptographic binding** between an action, the agent that took it, and the human it represents. No portable artefact a third party — a regulator, an insurer, a downstream agent, or the human's own diary application — can independently verify or dispute with evidence.
 
 As agents take more consequential actions under delegated authority, this gap becomes a public-safety, regulatory, and consumer-trust problem — and, under the EU AI Act and analogous regimes, a legal one. For delegation to be legible, the human needs a different artefact: a **per-action, cryptographically-signed, one-sentence-readable receipt, linked to the authority it was taken under**. That artefact is the Agency Receipt.
@@ -47,7 +47,7 @@ ARP specifies the *shape* of a receipt when one is emitted. It does **not** spec
 
 The natural reaction to "agents act through tools and transports" is to assume those layers can also produce the human's record. The argument against that conflation:
 
-- **MCP and A2A are plumbing, not accountability.** MCP integrates tools; A2A moves messages between agents. Neither produces a record the *represented human* can read, hold, and dispute. Folding the human-facing receipt into the tool or transport layer couples an accountability artefact to plumbing that has no reason to carry it.
+- **Tool and transport protocols are plumbing, not accountability.** A tool-integration protocol connects tools; a transport protocol moves messages between agents. Neither produces a record the *represented human* can read, hold, and dispute. Folding the human-facing receipt into the tool or transport layer couples an accountability artefact to plumbing that has no reason to carry it.
 - **The receipt outlives the action.** A tool call is ephemeral; the receipt is the durable record a regulator reads a year later or an insurer consults after a dispute. It must be portable across the runtime, the platform, and the transport — independent of all three.
 - **One human, many agents and runtimes.** A person may be represented by agents on several stacks. A receipt format anchored to a single runtime cannot give that human one coherent, verifiable record of everything done in their name. The receipt is a primitive precisely because it is the common shape above heterogeneous runtimes.
 
@@ -71,7 +71,7 @@ Consequence: a regulator, insurer, or downstream agent that has never contacted 
 
 ### 4.3 Runtime- and transport-agnostic
 
-The receipt shape is independent of the model, the hosting platform, and the underlying MCP/A2A plumbing.
+The receipt shape is independent of the model, the hosting platform, and the underlying tool and transport plumbing.
 
 Consequence: an agent on any stack emits the same receipt, and a single client can interpret a person's receipts across all of them. The format is the layer *above* tools and transport, not bound to either.
 
@@ -89,7 +89,7 @@ This is what makes a chain of agent actions auditable as *delegated* rather than
 
 ## 6. Where This Fits
 
-ARP is the **human-facing accountability layer above the tool and transport protocols**. MCP integrates tools; A2A moves messages; ARP records, for the human, the outcome an agent produced through them.
+ARP is the **human-facing accountability layer above the tool and transport protocols**. The tool protocol connects tools; the transport protocol moves messages; ARP records, for the human, the outcome an agent produced through them.
 
 ```
   +-----------------------------------------------------------+      +-----------------+
@@ -97,7 +97,7 @@ ARP is the **human-facing accountability layer above the tool and transport prot
   |     "agent X did Y for human Z, under authority A"        |      |  sm-conformance |
   |     signed · one-sentence-readable · authority-chained    |  ←   |                 |
   +-----------------------------------------------------------+      |  sm-arp defines |
-  |     A2A (transport)  ·  MCP (tools)                       |      |  receipt vectors|
+  |     transport protocol  ·  tool-integration protocol      |      |  receipt vectors|
   |     the plumbing ARP records the outcome of               |      |  + criteria and |
   +-----------------------------------------------------------+      |  POINTS HERE for|
                                                                      |  its conformance|
@@ -113,11 +113,11 @@ ARP is the **human-facing accountability layer above the tool and transport prot
 |---|---|---|
 | an agent runtime (any stack) | a signed ARP receipt of one action | the represented human's diary, a regulator, an insurer, a downstream agent |
 | ARP receipts (chained) | a defensible account of delegated agency | audit and dispute resolution |
-| a corpus of corroborated receipts | a recomputable `nanda-rep` score + `behavioral_merkle_root` (§8) | a registry's admission gate, an insurer, or a downstream agent deciding whom to trust |
+| a corpus of corroborated receipts | a recomputable reputation score + `behavioral_merkle_root` (§8) | a registry's admission gate, an insurer, or a downstream agent deciding whom to trust |
 | `sm-arp` conformance suite | receipt vectors + criteria | `sm-conformance`, which produces the runtime's badge |
 | `sm-conformance` | a signed conformance badge | a registry admitting the ARP runtime |
 
-A common deployment: an agent acts through MCP/A2A, emits an ARP receipt of the outcome, and ships a `sm-conformance` badge proving its ARP implementation is conformant. The human holds the receipts; a registry holds the badge.
+A common deployment: an agent acts through its tool and transport protocols, emits an ARP receipt of the outcome, and ships a `sm-conformance` badge proving its ARP implementation is conformant. The human holds the receipts; a registry holds the badge.
 
 ## 8. Verifiable Reputation: From Receipts to Standing
 
@@ -135,9 +135,9 @@ The property that makes this *verifiable* reputation rather than asserted reputa
 
 The IETF Internet-Draft [Portable Evidence, Local Trust](https://datatracker.ietf.org/doc/draft-chandra-portable-evidence-local-trust/) describes how a receiving network uses this signed evidence to make its own admission decision.
 
-## 9. NANDA Alignment
+## 9. Internet of Agents Alignment
 
-[Project NANDA](https://projectnanda.org) defines four pillars the open Internet of Agents must solve: **DNS** (discovery), **CA** (decentralized identity), **Orchestration** (routing), and **Attestation** (verifiable evidence). ARP contributes verifiable, per-action, human-facing evidence of what agents do under delegated authority — complementing NANDA's per-*credential* primitives (AgentFacts describes what an agent *is*; KYA attests *who vouches* for it; an ARP receipt records what it *did* for a human).
+An open Internet of Agents must solve four problems: **DNS** (discovery), **CA** (decentralized identity), **Orchestration** (routing), and **Attestation** (verifiable evidence). ARP contributes verifiable, per-action, human-facing evidence of what agents do under delegated authority — complementing per-*credential* primitives (an agent-facts record describes what an agent *is*; a know-your-agent attestation records *who vouches* for it; an ARP receipt records what it *did* for a human).
 
 > **Relationship to AAE.** The Attested Action Envelope, as [`sm-aae`](https://github.com/Sharathvc23/sm-aae) implements it, is a signed **pre-action authorization verdict**: eight members (`agent_id`, `action{verb, resource, params}`, `policy_id`, `outcome` ∈ `authorized`/`denied`/`conditional`, `prev_hash`, `issued_at`, `sig`, `pubkey`), chained per agent by `prev_hash`. It records what an agent was permitted or refused before acting. An ARP receipt records what the agent did, for a human, afterwards. The two are independent formats today. Neither references the other, sm-aae has no envelope kinds, checkpoints or Merkle commitments, and nothing ties an envelope's key to a receipt's `issuer_did`. A defined binding between them is future work. See `spec.md` §16.
 
@@ -164,4 +164,4 @@ Items deferred from v0.1, in rough priority order:
 
 *First published: 2026-05-31 | Last modified: 2026-06-14*
 
-*Personal research contributions aligned with [Project NANDA](https://projectnanda.org) standards. [Stellarminds.ai](https://stellarminds.ai)*
+*Personal research contributions. [Stellarminds.ai](https://stellarminds.ai)*

@@ -1,7 +1,7 @@
-"""End-to-end CLI scenario: build a NANDA-style 3-receipt delegation chain
+"""End-to-end CLI scenario: build a 3-receipt delegation chain
 from scratch using only `arp keygen` / `arp grant` / `arp issue`, then verify
-and walk it. This is the same shell story in README_NANDA.md, captured as
-a regression net.
+and walk it. This is the same shell story as the bundled cross-principal trace
+demo, captured as a regression net.
 """
 
 from __future__ import annotations
@@ -83,9 +83,9 @@ def test_full_delegation_chain_builds_verifies_and_walks(runner, tmp_path):
             "--principal",
             h,
             "--summary",
-            "E2E test: shared compliance summary with the NANDA Registry.",
+            "E2E test: shared compliance summary with the Example Registry.",
             "--counterparty-label",
-            "NANDA Registry",
+            "Example Registry",
             "--granted-by",
             r2_id,
             "--payload",

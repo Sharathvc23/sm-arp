@@ -54,7 +54,7 @@ DAT defines a portable, cryptographically signed grant from a principal (human o
 
 1. **Hierarchical grants.** Should a DAT be able to grant another DAT (sub-delegation)? Probably yes, with a chain depth limit. Each link in the chain logs in `authority_chain`.
 2. **Revocation cost.** A revocation list per issuer is the simple model; a CRL-like distributed revocation is harder but more scalable. v0.2 should specify the minimum-viable approach.
-3. **Scope language.** The `constraints` object above is illustrative. Real specification needs a grammar: arithmetic on amounts, set membership on counterparties, time-window predicates. CEL (Common Expression Language) is a candidate.
+3. **Scope language.** The `constraints` object above is illustrative. Real specification needs a grammar: arithmetic on amounts, set membership on counterparties, time-window predicates. An existing, non-Turing-complete expression language is a candidate.
 4. **Human-readable summary.** A DAT, like a receipt, needs a `human_summary` so the principal can review what they signed. Likely a required field in v0.2.
 5. **Integration with WebAuthn / Passkey.** Real-world grants from humans likely come via passkey-attested actions, not raw signature. The DAT envelope should record the underlying authentication ceremony.
 6. **Standing authority.** What represents the "initial bind" between principal and agent when no explicit DAT exists? Probably an implicit `dat:initial-bind` grant recorded at registration time.

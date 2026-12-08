@@ -3,8 +3,8 @@
 The portable, cryptographically signed receipt format AI agents emit when
 they act on behalf of humans. Runtime-agnostic, vendor-neutral, MIT-licensed.
 
-ARP sits above MCP (tool integration) and A2A (agent-to-agent transport)
-— the **human ↔ agent accountability layer** those standards deliberately
+ARP sits above the tool-integration and agent-to-agent transport protocols
+— the **human ↔ agent accountability layer** those protocols deliberately
 do not address.
 
 ## Status
@@ -19,8 +19,8 @@ do not address.
 
 ARP ships one canonical Python implementation, `sm_arp`, so every runtime
 imports the *same* build/sign/verify/store code instead of vendoring its own — the
-receipt envelope cannot drift between them. The library needs nothing but
-`cryptography`, `base58`, and `jcs`.
+receipt envelope cannot drift between them. The library needs only the three
+small runtime dependencies declared in `pyproject.toml`.
 
 ```python
 from sm_arp import Identity, build_action, issue_receipt, verify_receipt, IssuerLog
