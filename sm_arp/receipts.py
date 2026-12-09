@@ -1395,6 +1395,7 @@ def verify_direct_grant(
     grant: dict[str, Any],
     *,
     at: datetime,
+    revocations: Revocations | None = None,
     dats: dict[str, dict[str, Any]] | None = None,
     dat_verifier: Callable[[dict[str, Any], dict[str, Any]], VerifyResult] | None = None,
     require_dat: bool = False,
@@ -1405,6 +1406,14 @@ def verify_direct_grant(
     pq_pin_new: bool = False,
 ) -> VerifyResult:
     """Authenticate both receipts and evaluate one direct grant at a trusted instant.
+
+    ``revocations`` is the ``authority_revoked`` receipts the verifier holds, as
+    for :func:`verify_receipt`. With it, the grant is refused when its principal
+    revoked it before ``at`` (not only before the action): this function answers
+    whether the grant stands at the trusted instant, the same instant its expiry
+    is measured against. A revocation counts under the conditions of §4.5 step 8.
+    Without ``revocations`` revocation is not evaluated, and an accepted result
+    says nothing about it.
 
     Both receipts are verified as :func:`verify_receipt` does, under
     ``pq_policy`` (default ``"auto"``), ``pq_key_resolver``, ``pq_binding_store``,
@@ -1417,7 +1426,14 @@ def verify_direct_grant(
     pq = _PQ.of(pq_policy, pq_key_resolver, pq_binding_store, pq_trust_inline_pub, pq_pin_new)
     return pq.finish(
         _direct_grant(
-            action, grant, pq, at=at, dats=dats, dat_verifier=dat_verifier, require_dat=require_dat
+            action,
+            grant,
+            pq,
+            at=at,
+            revocations=revocations,
+            dats=dats,
+            dat_verifier=dat_verifier,
+            require_dat=require_dat,
         )
     )
 
@@ -1428,6 +1444,7 @@ def _direct_grant(
     pq: _PQ,
     *,
     at: datetime,
+    revocations: Revocations | None,
     dats: dict[str, dict[str, Any]] | None,
     dat_verifier: Callable[[dict[str, Any], dict[str, Any]], VerifyResult] | None,
     require_dat: bool,
@@ -1470,6 +1487,11 @@ def _direct_grant(
             return failure
         if not (start <= issued <= at < end):
             return failure
+        if revocations is not None:
+            # Before the DAT bridge, so a revoked grant never reaches the callback.
+            revoked = _revocation_of(grant["receipt_id"], grant, at, revocations, pq)
+            if revoked is not None:
+                return revoked
         if require_dat or "dat_grant_id" in payload or "dat_digest" in payload:
             dat_id = payload.get("dat_grant_id")
             if not isinstance(dat_id, str) or not dat_id:

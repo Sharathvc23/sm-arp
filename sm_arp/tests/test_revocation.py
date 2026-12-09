@@ -328,3 +328,68 @@ def test_an_action_without_a_grant_reference_is_unaffected() -> None:
     )
     grant = _grant()
     assert verify_receipt(standing, grants={}, revocations=[_revocation(grant["receipt_id"])]).ok
+
+
+# ── DIRECT GRANT ──────────────────────────────────────────────────────
+#
+# ``verify_direct_grant`` asks whether a grant stands at a trusted instant, so a
+# revocation counts when it came before that instant, not only before the action.
+
+
+def _direct(
+    action: dict[str, Any], grant: dict[str, Any], at: str, revocations: Any
+) -> VerifyResult:
+    from datetime import datetime
+
+    from sm_arp import verify_direct_grant
+
+    return verify_direct_grant(
+        action, grant, at=datetime.fromisoformat(at.replace("Z", "+00:00")), revocations=revocations
+    )
+
+
+def test_a_direct_grant_revoked_before_the_action_is_refused() -> None:
+    grant = _grant()
+    action = _action(grant)
+    assert _direct(action, grant, AFTER, None).ok
+    assert _direct(action, grant, AFTER, []).ok
+    verdict = _direct(action, grant, AFTER, [_revocation(grant["receipt_id"])])
+    assert (verdict.ok, verdict.stage) == (False, "authority_chain"), verdict
+    assert "revoked" in verdict.detail
+    assert [d.role for d in verdict.pq_dependencies] == ["grant", "revocation"]
+
+
+def test_a_direct_grant_revoked_after_the_action_but_before_now_is_refused() -> None:
+    """The chain check would accept this action: the grant stood when it was taken.
+    This check is about the trusted instant."""
+    grant = _grant()
+    action = _action(grant)
+    late = _revocation(grant["receipt_id"], issued_at="2026-03-03T12:00:00Z")
+    assert _both(action, grant, [late]).ok
+    verdict = _direct(action, grant, AFTER, [late])
+    assert (verdict.ok, verdict.stage) == (False, "authority_chain"), verdict
+
+
+def test_a_revocation_dated_at_or_after_the_trusted_instant_does_not_count() -> None:
+    grant = _grant()
+    action = _action(grant)
+    for stamp in (AFTER, "2026-03-05T00:00:00Z"):
+        assert _direct(action, grant, AFTER, [_revocation(grant["receipt_id"], issued_at=stamp)]).ok
+
+
+def test_only_the_principal_revokes_a_direct_grant() -> None:
+    grant = _grant()
+    action = _action(grant)
+    strangers = _revocation(grant["receipt_id"], issuer=STRANGER, principal_did=STRANGER.did)
+    posing = _revocation(grant["receipt_id"], issuer=STRANGER)
+    other_grant = _revocation("00000000-0000-4000-8000-000000000000")
+    assert _direct(action, grant, AFTER, [strangers, posing, other_grant]).ok
+
+
+def test_junk_in_the_revocations_of_a_direct_grant_never_raises() -> None:
+    grant = _grant()
+    action = _action(grant)
+    junk: list[Any] = [None, 7, "x", [], {}, {"action": 1}, {"action": {"category": []}}]
+    assert _direct(action, grant, AFTER, junk).ok
+    assert _direct(action, grant, AFTER, {"a": None, "b": {}}).ok
+    assert not _direct(action, grant, AFTER, [*junk, _revocation(grant["receipt_id"])]).ok

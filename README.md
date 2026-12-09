@@ -122,10 +122,12 @@ outcome.counterpart   # Bob's receipt, if it was sent and verify_counterpart acc
   receipt by `receipt_hash`. `verify_counterpart(counterpart, original)` checks that the
   two mirror each other: parties, categories, and amounts that add up to zero. A
   verifier that ignores the extension accepts the receipt as before.
-- **Reputation.** The scoring methods in `sm_arp.vrp` are unchanged. A pair records one
-  interaction, and `cosign.md` §5 says a scoring profile counts it once;
-  `is_counterpart(receipt)` is the test. Do not put counterpart receipts in a ledger
-  scored with `sm-rep/0.1` or `sm-rep/0.2`.
+- **Reputation.** A pair records one interaction, so it counts once. The scoring method
+  `sm-rep/0.3` (`sm_arp.vrp.SCORING_METHOD_V3`, opt-in) applies that: a receipt that
+  carries the counterpart link earns no weight and adds no edge to the collusion graph.
+  It also scores a receipt only in the ledger of its own issuer or principal. `sm-rep/0.1`
+  and `sm-rep/0.2` are unchanged and do neither, so do not put counterpart receipts, or
+  receipts that are not the subject's, in a ledger scored with them.
 
 ### Post-quantum signatures (optional)
 
@@ -342,8 +344,16 @@ and the badge path `.nanda/conformance.json` → `.sm/conformance.json`.
   names with `build_ledger(..., method=NEUTRAL_SCORING_METHOD_V2)` and
   `facet_from_ledger(..., ledger_media_type=NEUTRAL_LEDGER_MEDIA_TYPE)`. The new names
   become the default in 0.7.0.
-- **0.6.x verifies both names**, and refuses a `scoring_method` that is neither name of
-  0.1 or 0.2 (`unsupported_method`).
+- **0.6.x verifies both names**, and refuses a `scoring_method` it does not know
+  (`unsupported_method`).
+- **`sm-rep/0.3` (from 0.6.1) has one name and is opt-in:**
+  `build_ledger(..., method=SCORING_METHOD_V3)`. It is the 0.2 method plus two rules: a
+  receipt earns weight only in the ledger of its issuer or principal (the ledger's
+  `subject`), and a receipt carrying the counterpart link earns none. sm-arp 0.6.0 refuses
+  the name; 0.5.2 and earlier score it with the 0.1 formula, as they do every name they do
+  not know, so the upgrade order below applies to it too. `is_corroborated_method` stays
+  false for it: it selects the 0.2 formula. Use `verify_ledger`, or
+  `is_pair_aware_method` with `reputation_score_v3`.
 - **`SCORING_METHOD_V2` is the default name, not a fixed name.** It is `nanda-rep/0.2`
   throughout 0.6.x and becomes `sm-rep/0.2` in 0.7.0, so never compare a stored
   `scoring_method` with it by equality; use `is_corroborated_method`, which accepts both
@@ -388,4 +398,4 @@ MIT — see [LICENSE](./LICENSE).
 
 ### Authenticated direct grants (0.3.3)
 
-Use `verify_direct_grant(action, grant, at=trusted_aware_datetime)` for an explicit single-category grant. It checks both issuer signatures, the ID link, principal, grantee, and validity at the supplied time. A referenced DAT requires its evidence and an injected verifier. Supply an independently trusted grant issuer and policy at the application boundary. For historical checks supply the independently evidenced execution time. `verify_authority_chain` (0.4.0+) authenticates the grant it is handed — its signature, its `receipt_id` against the index key, a present grantee equal to the acting issuer, and a present RFC 3339 expiry compared as an instant — before checking scope. Witness co-signatures are detached from the issuer signature and the chain link (spec §5.1), so appending `evidence.witness_signatures` to an issued receipt preserves both.
+Use `verify_direct_grant(action, grant, at=trusted_aware_datetime)` for an explicit single-category grant. It checks both issuer signatures, the ID link, principal, grantee, and validity at the supplied time. Pass `revocations=` (the `authority_revoked` receipts you hold) and it also refuses a grant its principal revoked before that time; without it, revocation is not evaluated. A referenced DAT requires its evidence and an injected verifier. Supply an independently trusted grant issuer and policy at the application boundary. For historical checks supply the independently evidenced execution time. `verify_authority_chain` (0.4.0+) authenticates the grant it is handed — its signature, its `receipt_id` against the index key, a present grantee equal to the acting issuer, and a present RFC 3339 expiry compared as an instant — before checking scope. Witness co-signatures are detached from the issuer signature and the chain link (spec §5.1), so appending `evidence.witness_signatures` to an issued receipt preserves both.
