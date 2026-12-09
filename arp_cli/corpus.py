@@ -1,8 +1,9 @@
 """Vector corpus loader for the ARP CLI.
 
-Finds the in-repo golden vectors at ``vectors/arp/0.1/`` and knows which
-subset to feature in the demo. Other commands accept arbitrary file paths;
-this module is for the curated-corpus operations.
+Finds the in-repo golden vectors at ``vectors/arp/0.1/`` (and the ``arp/0.2``
+corpus next to it) and knows which subset to feature in the demo. Other
+commands accept arbitrary file paths; this module is for the curated-corpus
+operations.
 """
 
 from __future__ import annotations
@@ -30,6 +31,8 @@ def _find_repo_root() -> Path:
 
 REPO_ROOT = _find_repo_root()
 VECTORS_DIR = REPO_ROOT / "vectors" / "arp" / "0.1"
+#: The corpora ``arp vectors`` knows, by the name given to ``--corpus``.
+CORPORA = {"0.1": VECTORS_DIR, "0.2": REPO_ROOT / "vectors" / "arp" / "0.2"}
 NANDA_TRACE = REPO_ROOT / "nanda" / "nanda_interaction_trace.json"
 
 
@@ -38,7 +41,7 @@ class VectorMeta:
     vector_id: str
     description: str
     # verify_pass | schema_fail | signature_fail | freshness_fail | reversal_fail
-    # | hash_chain_fail
+    # | hash_chain_fail | authority_fail (arp/0.2)
     expected_outcome: str
     verifier_mode: str  # strict | tolerant
     path: Path
@@ -47,10 +50,12 @@ class VectorMeta:
         return json.loads(self.path.read_text())
 
 
-def list_vectors() -> list[VectorMeta]:
-    """Every golden vector in the corpus, sorted by filename."""
+def list_vectors(corpus: str = "0.1") -> list[VectorMeta]:
+    """Every golden vector in ``corpus`` (a key of :data:`CORPORA`), sorted by filename."""
+    if corpus not in CORPORA:
+        raise KeyError(f"unknown corpus {corpus!r}; expected one of {', '.join(CORPORA)}")
     out: list[VectorMeta] = []
-    for p in sorted(VECTORS_DIR.glob("*.json")):
+    for p in sorted(CORPORA[corpus].glob("*.json")):
         v = json.loads(p.read_text())
         out.append(
             VectorMeta(
@@ -64,12 +69,15 @@ def list_vectors() -> list[VectorMeta]:
     return out
 
 
-def get_vector(vector_id: str) -> VectorMeta:
+def get_vector(vector_id: str, corpus: str = "0.1") -> VectorMeta:
     """Look up a vector by its id (e.g. '01-basic-purchase')."""
-    for v in list_vectors():
+    for v in list_vectors(corpus):
         if v.vector_id == vector_id:
             return v
-    raise KeyError(f"unknown vector {vector_id!r} — run `arp vectors list` to see all")
+    raise KeyError(
+        f"unknown vector {vector_id!r} in corpus {corpus} — "
+        f"run `arp vectors list --corpus {corpus}` to see all"
+    )
 
 
 def chain_priors() -> dict[str, dict]:

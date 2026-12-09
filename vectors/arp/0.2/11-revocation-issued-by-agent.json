@@ -1,0 +1,28 @@
+{
+  "id": "11-revocation-issued-by-agent",
+  "description": "An authority_revoked receipt in the principal's name, issued and signed by an agent. In arp/0.2 a revocation MUST be issued by its principal.",
+  "spec_ref": "spec.md §3",
+  "expected_outcome": "authority_fail",
+  "verifier_mode": "strict",
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE=",
+    "other": "YXJwLXZlY3Rvci1vdGhlci1pc3N1ZXItc2VlZDMyYiE="
+  },
+  "receipt": {
+    "version": "arp/0.2",
+    "receipt_id": "11111111-1111-4111-8111-111111111111",
+    "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+    "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+    "issued_at": "2026-07-01T09:00:00Z",
+    "action": {
+      "category": "authority_revoked",
+      "human_summary": "Withdrew my shopping agent's authority to buy and pay on my behalf.",
+      "outcome": "completed",
+      "machine_payload": {
+        "revokes_receipt_id": "a0a0a0a0-a0a0-4a0a-8a0a-a0a0a0a0a0a0"
+      }
+    },
+    "signature": "co2IHOAUGEuEvvFm4RlqXe+cfD1sPwKToptP9vcPSU/eQjAw6nC3qC8lz6Z8JqrC3OnsBo6xN7n2bNLn3r/pDA=="
+  }
+}

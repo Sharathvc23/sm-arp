@@ -21,6 +21,8 @@ import jcs
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+from conformance.arp import AUTHORITY_CATEGORIES, HIGH_STAKES_CATEGORIES, SUPPORTED_VERSIONS
+
 # ── seeds and identities ───────────────────────────────────────────
 
 
@@ -170,7 +172,24 @@ def build_receipt(
     receipt_id: str | None = None,
     issued_at: str | None = None,
     authority_chain: list[str] | None = None,
+    version: str = "arp/0.1",
 ) -> dict[str, Any]:
+    """The unsigned receipt body. For ``arp/0.2`` it refuses a body that breaks
+    one of the two rules a verifier can read off the receipt alone
+    (``spec/arp/0.2/spec.md`` §3, §4 item 1)."""
+    if version not in SUPPORTED_VERSIONS:
+        raise ValueError(f"--arp-version {version!r} is not one of {', '.join(SUPPORTED_VERSIONS)}")
+    if version == "arp/0.2":
+        category = action.get("category")
+        if category in AUTHORITY_CATEGORIES and issuer_did != principal_did:
+            raise ValueError(
+                f"an arp/0.2 {category} receipt must be issued by its principal: "
+                "--issuer-key must be the key of --principal"
+            )
+        if category in HIGH_STAKES_CATEGORIES and not action.get("granted_by_receipt_id"):
+            raise ValueError(
+                f"an arp/0.2 {category!r} receipt must name its grant: add --granted-by"
+            )
     rid = receipt_id or new_receipt_id()
     iso = issued_at or now_iso()
     if not _UUID_V4_RE.match(rid):
@@ -180,7 +199,7 @@ def build_receipt(
             f"issued_at {iso!r} must be RFC 3339 UTC at second precision (YYYY-MM-DDTHH:MM:SSZ)"
         )
     r: dict[str, Any] = {
-        "version": "arp/0.1",
+        "version": version,
         "receipt_id": rid,
         "issuer_did": issuer_did,
         "principal_did": principal_did,

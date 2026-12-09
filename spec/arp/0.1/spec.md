@@ -271,7 +271,7 @@ Hash chains are a strong tamper-evidence property but not all use cases require 
 - a DID (e.g., `did:key:z6Mk...`) of a principal who explicitly granted authority, or
 - a DAT envelope ID of the form `dat:<issuer-did>:<grant-uuid>` referring to a Delegated Authority Token envelope (see `dat-companion.md` for the v0.1-draft sketch).
 
-In v0.1, `authority_chain` is descriptive: verifiers note it but do not yet evaluate the underlying grants. v0.2 will normalize the DAT spec and require verifiers to evaluate the chain.
+In v0.1, `authority_chain` is descriptive: verifiers note it but do not evaluate the underlying grants. `arp/0.2` ([`../0.2/spec.md`](../0.2/spec.md)) does not change this member. What it makes mandatory is the grant reference of §4.5, for some categories.
 
 An empty or absent `authority_chain` means the issuer relied on "standing authority" — the authority recorded at delegation time when the principal first bound their identity to the issuer. The audit trail for standing authority lives at the platform level, not inside individual receipts.
 
@@ -417,6 +417,8 @@ Implementations **SHOULD** document which mode they operate in. Issuers **SHOULD
 
 A receipt's `version` field is its self-declaration. Verifiers **MUST** check the version and apply the appropriate validation rules. v0.1 verifiers **MAY** reject `arp/0.0` (no prior versions exist) but **MUST** be prepared to coexist with future minor versions (`arp/0.2`, `arp/0.3`) that add fields without breaking v0.1 receipts.
 
+Coexisting means that a receipt of another version is rejected as a receipt of an unimplemented version, and is never verified by the `arp/0.1` rules: a later version may add rules that the `arp/0.1` rules would silently skip. `arp/0.2` is specified in [`../0.2/spec.md`](../0.2/spec.md). It keeps this envelope and adds two authority rules. `arp/0.1` receipts stay valid and are verified by this document alone.
+
 A major-version increment (`arp/1.0`) is reserved for breaking changes — removed required fields, changed signing scheme, changed canonicalization.
 
 ### 12.4 Published extensions
@@ -530,7 +532,7 @@ See [`governance.md`](./governance.md) for the change process, the contributor a
 
 ## 18. Open questions for v0.1 → v0.2
 
-- **DAT formalization.** v0.1 references `authority_chain` descriptively; v0.2 will make DAT normative with full evaluation rules.
+- **DAT formalization.** v0.1 references `authority_chain` descriptively. `arp/0.2` made the grant reference of §4.5 mandatory for high-stakes categories and left `authority_chain` and the DAT companion as they are; making DAT normative with full evaluation rules is still open.
 - **Counterparty co-signing.** Mandatory for some action categories (commitment_*) or optional? Likely category-dependent.
 - **Receipt revocation.** A receipt cannot be "deleted" (signatures are permanent), but a revocation receipt that supersedes a prior receipt with `outcome=reversed` is the convention. Worth a stronger explicit primitive in v0.2.
 - **Multi-principal actions.** What if an agent acts on behalf of two humans (couple booking joint flight)? v0.1 mandates a single `principal_did`; v0.2 may extend.

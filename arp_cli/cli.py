@@ -57,6 +57,8 @@ def _verify_one(
     priors: dict[str, dict] | None = None,
     originals: dict[str, dict] | None = None,
     now: datetime | None = None,
+    grants: dict[str, dict] | None = None,
+    revocations: list | None = None,
 ) -> tuple[bool, str, str]:
     """Run verify_receipt and return (ok, stage, detail).
 
@@ -69,9 +71,48 @@ def _verify_one(
     `originals` (receipt_id → receipt) are the receipts held for the spec §4.2
     reversal-issuer check; `now` is a reference instant for the §3.3 freshness
     window. Both default to "not supplied", which skips those stages.
+
+    `grants` (receipt_id → receipt) and `revocations` are what the verifier holds
+    for the authority rules of an arp/0.2 receipt (spec/arp/0.2/spec.md §4).
     """
-    result = verify_receipt(receipt, mode=mode, prior_receipts=priors, originals=originals, now=now)
+    result = verify_receipt(
+        receipt,
+        mode=mode,
+        prior_receipts=priors,
+        originals=originals,
+        now=now,
+        grants=grants,
+        revocations=revocations,
+    )
     return result.ok, result.stage, result.detail
+
+
+def _held_authority(entries: list) -> tuple[dict[str, dict] | None, list | None]:
+    """The grants and revocations a file gives the verifier: the receipts in it
+    of those two categories, and the ``grants`` and ``revocations`` members of a
+    conformance vector. ``None`` for a kind the file has none of.
+
+    Holding a receipt proves nothing about it. The verifier authenticates each
+    grant and revocation before it uses one.
+    """
+    grants: dict[str, dict] = {}
+    revocations: list = []
+    candidates: list = []
+    for entry in entries:
+        wrapped = isinstance(entry, dict) and "receipt" in entry and "version" not in entry
+        if wrapped:
+            for key in ("grants", "revocations"):
+                if isinstance(entry.get(key), list):
+                    candidates.extend(entry[key])
+        candidates.append(entry["receipt"] if wrapped else entry)
+    for receipt in candidates:
+        action = receipt.get("action") if isinstance(receipt, dict) else None
+        category = action.get("category") if isinstance(action, dict) else None
+        if category == "authority_granted" and isinstance(receipt.get("receipt_id"), str):
+            grants[receipt["receipt_id"]] = receipt
+        elif category == "authority_revoked":
+            revocations.append(receipt)
+    return grants or None, revocations or None
 
 
 def _pq_line(result: VerificationResult) -> str:
@@ -183,6 +224,11 @@ def verify(
     inspecting the JSON root. No freshness window is applied: this verifies
     receipts after the fact (spec §3.3).
 
+    An arp/0.2 receipt for a purchase, a payment or a commitment needs its
+    grant (spec/arp/0.2/spec.md §4). The grants and revocations the verifier
+    holds are the authority_granted and authority_revoked receipts in the same
+    file, so put the grant in the file with the receipt that names it.
+
     Each accepted receipt gets a line saying what its post-quantum signature
     established. A signature that is present but was not checked (no key, no
     ML-DSA support) is reported as such, never as verified, and so is one that
@@ -225,6 +271,8 @@ def verify(
         if isinstance(a, dict) and isinstance(a.get("receipt_id"), str)
     }
 
+    grants, revocations = _held_authority(receipts)
+
     failures = 0
     unchecked = 0
     untrusted = 0
@@ -235,6 +283,8 @@ def verify(
             mode=mode,
             prior_receipts=priors,
             originals=originals,
+            grants=grants,
+            revocations=revocations,
             pq_policy=pq_policy,
             pq_key_resolver=resolver,
         )
@@ -566,13 +616,22 @@ def walk_chain(
 # ── vectors list / vectors run ─────────────────────────────────────
 
 
+def _corpus_vectors(corpus_name: str) -> list[corpus.VectorMeta]:
+    try:
+        return corpus.list_vectors(corpus_name)
+    except KeyError as e:
+        typer.secho(f"error: {e.args[0]}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=2) from e
+
+
 @vectors_app.command("list")
 def vectors_list(
     positive: bool = typer.Option(False, "--positive", help="Show only verify_pass vectors."),
     negative: bool = typer.Option(False, "--negative", help="Show only failure vectors."),
+    corpus_name: str = typer.Option("0.1", "--corpus", help="Which corpus: 0.1 (default) or 0.2."),
 ) -> None:
     """List the in-repo golden vectors with one-line descriptions."""
-    metas = corpus.list_vectors()
+    metas = _corpus_vectors(corpus_name)
     if positive:
         metas = [m for m in metas if m.expected_outcome == "verify_pass"]
     if negative:
@@ -595,10 +654,12 @@ def vectors_run(
     vector_id: str = typer.Argument(
         ..., help="Vector id (e.g. '01-basic-purchase'). See `arp vectors list`."
     ),
+    corpus_name: str = typer.Option("0.1", "--corpus", help="Which corpus: 0.1 (default) or 0.2."),
 ) -> None:
     """Load a golden vector, verify it, and explain whether the outcome matches expectations."""
+    _corpus_vectors(corpus_name)
     try:
-        meta = corpus.get_vector(vector_id)
+        meta = corpus.get_vector(vector_id, corpus_name)
     except KeyError as e:
         typer.secho(f"error: {e.args[0]}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=2) from e
@@ -616,12 +677,20 @@ def vectors_run(
     verifier_now = body.get("verifier_now")
     if verifier_now:
         narrate.kv("verifier_now", verifier_now)
+    # An arp/0.2 vector says what the verifier holds; an absent member is "none".
+    grants, revocations = body.get("grants"), body.get("revocations")
+    if grants is not None:
+        narrate.kv("grants held", str(len(grants)))
+    if revocations is not None:
+        narrate.kv("revocations held", str(len(revocations)))
     ok_flag, stage, detail = _verify_one(
         receipt,
         mode,
         priors=corpus.chain_priors(),
         originals=corpus.originals(),
         now=datetime.fromisoformat(verifier_now) if verifier_now else None,
+        grants=None if grants is None else {g["receipt_id"]: g for g in grants},
+        revocations=revocations,
     )
     if expected == "verify_pass":
         if ok_flag:
@@ -637,6 +706,7 @@ def vectors_run(
             "freshness_fail": "freshness",
             "reversal_fail": "reversal",
             "hash_chain_fail": "hash_chain",
+            "authority_fail": "authority",
         }
         want_stage = expected_stage_map.get(expected, "?")
         if not ok_flag and stage == want_stage:
@@ -818,6 +888,17 @@ def _emit_receipt(receipt: dict, out: Path | None) -> None:
 
     # Self-check: a receipt we just signed should always verify.
     ok_flag, stage, detail = _verify_one(receipt, mode="strict")
+    grant_id = receipt["action"].get("granted_by_receipt_id")
+    if not ok_flag and stage == "authority" and grant_id:
+        # An arp/0.2 receipt that needs its grant. Its schema and signature are
+        # in order, and this command does not hold the grant.
+        typer.secho(
+            f"note: a verifier needs grant {grant_id} to accept this arp/0.2 receipt "
+            "(`arp verify` reads it from the same file)",
+            fg=typer.colors.BRIGHT_BLACK,
+            err=True,
+        )
+        return
     if not ok_flag:
         typer.secho(
             f"\nWARNING: emitted receipt failed self-verification at {stage}: {detail}",
@@ -934,6 +1015,11 @@ def issue(
     out: Path | None = typer.Option(
         None, "--out", "-o", help="Write the receipt to this file (default: stdout)."
     ),
+    arp_version: str = typer.Option(
+        "arp/0.1",
+        "--arp-version",
+        help="Receipt version: arp/0.1 or arp/0.2 (spec/arp/0.2/spec.md).",
+    ),
 ) -> None:
     """Issue a fresh signed ARP receipt.
 
@@ -964,6 +1050,7 @@ def issue(
             action=action,
             receipt_id=receipt_id,
             issued_at=issued_at,
+            version=arp_version,
         )
     except ValueError as e:
         typer.secho(f"error: {e}", fg=typer.colors.RED, err=True)
@@ -1011,6 +1098,11 @@ def grant(
     receipt_id: str | None = typer.Option(None, "--id", help="Override the receipt_id."),
     issued_at: str | None = typer.Option(None, "--issued-at", help="Override issued_at."),
     out: Path | None = typer.Option(None, "--out", "-o", help="Write the receipt to this file."),
+    arp_version: str = typer.Option(
+        "arp/0.1",
+        "--arp-version",
+        help="Receipt version: arp/0.1 or arp/0.2 (spec/arp/0.2/spec.md).",
+    ),
 ) -> None:
     """Emit an authority_granted receipt with the required machine_payload shape.
 
@@ -1050,6 +1142,7 @@ def grant(
             action=action,
             receipt_id=receipt_id,
             issued_at=issued_at,
+            version=arp_version,
         )
     except ValueError as e:
         typer.secho(f"error: {e}", fg=typer.colors.RED, err=True)
@@ -1078,6 +1171,11 @@ def revoke(
     receipt_id: str | None = typer.Option(None, "--id", help="Override the receipt_id."),
     issued_at: str | None = typer.Option(None, "--issued-at", help="Override issued_at."),
     out: Path | None = typer.Option(None, "--out", "-o", help="Write the receipt to this file."),
+    arp_version: str = typer.Option(
+        "arp/0.1",
+        "--arp-version",
+        help="Receipt version: arp/0.1 or arp/0.2 (spec/arp/0.2/spec.md).",
+    ),
 ) -> None:
     """Emit an authority_revoked receipt that supersedes a prior grant.
 
@@ -1100,6 +1198,7 @@ def revoke(
             action=action,
             receipt_id=receipt_id,
             issued_at=issued_at,
+            version=arp_version,
         )
     except ValueError as e:
         typer.secho(f"error: {e}", fg=typer.colors.RED, err=True)

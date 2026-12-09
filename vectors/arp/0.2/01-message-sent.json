@@ -1,0 +1,26 @@
+{
+  "id": "01-message-sent",
+  "description": "An arp/0.2 receipt in a category that needs no grant. The envelope is the arp/0.1 envelope with another version value.",
+  "spec_ref": "spec.md §2",
+  "expected_outcome": "verify_pass",
+  "verifier_mode": "strict",
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE=",
+    "other": "YXJwLXZlY3Rvci1vdGhlci1pc3N1ZXItc2VlZDMyYiE="
+  },
+  "receipt": {
+    "version": "arp/0.2",
+    "receipt_id": "01010101-0101-4101-8101-010101010101",
+    "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+    "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+    "issued_at": "2026-06-10T12:00:00Z",
+    "action": {
+      "category": "message_sent",
+      "human_summary": "Sent Harbor Books a question about delivery times.",
+      "outcome": "completed",
+      "counterparty_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp"
+    },
+    "signature": "5+mzuZwO498D7hJdEdVwxZ9c/arT8xcETlcJcolazB3cwsruZNmCWxPegp3IeUqYxU58TOvEL4oVaYLXTnKoAQ=="
+  }
+}

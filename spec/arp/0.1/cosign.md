@@ -119,6 +119,7 @@ identifier `https://stellarminds.ai/schemas/sm-arp/0.1/cosign.schema.json`.
 |---|---|---|
 | `type` | string | **REQUIRED.** `arp.cosign.request/0.1`. |
 | `receipt` | object | **REQUIRED.** The receipt, **with** the issuer's `signature`. B cannot perform §2 step 1 on an unsigned draft. |
+| `grants` | array | **OPTIONAL.** The `authority_granted` receipts the receipt relies on, at most 8. Defined in [`../0.2/spec.md`](../0.2/spec.md) §5: B checks each one it uses and never takes revocation status from A. An `arp/0.2` receipt for a purchase, a payment or a commitment does not verify without its grant. |
 
 The request carries no sender identity and needs none. The receipt is signed by its
 issuer, so it does not matter who delivers it.
@@ -141,12 +142,13 @@ issuer, so it does not matter who delivers it.
 | `status` | string | **REQUIRED.** `cosigned`, `pending` or `refused`. |
 | `witness` | object | With `cosigned`: the `{witness_did, signature}` entry of `spec.md` §5.1. |
 | `counterpart` | object | With `cosigned`, **OPTIONAL**: B's own receipt for the interaction (§4). |
+| `grants` | array | With `counterpart`, **OPTIONAL**: the `authority_granted` receipts the counterpart relies on, as in the request ([`../0.2/spec.md`](../0.2/spec.md) §5). A malformed value costs the counterpart, never the co-signature. |
 | `retry_after_seconds` | integer ≥ 0 | With `pending`, **OPTIONAL**: when to ask again. |
 | `reason` | string | With `refused`: one of the codes below. |
 
 | `reason` | Meaning |
 |---|---|
-| `malformed_request` | The request is not a request object or carries no receipt. |
+| `malformed_request` | The request is not a request object, carries no receipt, or carries a `grants` member that is not what [`../0.2/spec.md`](../0.2/spec.md) §5 allows. |
 | `invalid_receipt` | The receipt failed §2 step 1. |
 | `not_counterparty` | The receipt failed §2 step 2. |
 | `declined` | B decided not to confirm (§2 step 3). |
@@ -371,4 +373,6 @@ corpus, and each is marked `"profile": "cosign"`. Every receipt in them is a val
 
 `sm_arp.cosign` in this repository: `witness_receipt` (§2), `cosign_request`,
 `answer_cosign_request` and `apply_cosign_response` (§3), `issue_counterpart` and
-`verify_counterpart` (§4), and `is_counterpart` for a scoring profile (§5).
+`verify_counterpart` (§4), and `is_counterpart` for a scoring profile (§5). The `grants`
+member of §3 is `cosign_request(receipt, grants=[...])`,
+`answer_cosign_request(..., counterpart_grants=[...])` and `carried_grants(message)`.

@@ -1,0 +1,49 @@
+{
+  "id": "07-message-naming-a-grant",
+  "description": "A category that needs no grant may still name one. A verifier that holds the grant checks it the same way.",
+  "spec_ref": "spec.md §4",
+  "expected_outcome": "verify_pass",
+  "verifier_mode": "strict",
+  "grants": [
+    {
+      "version": "arp/0.2",
+      "receipt_id": "a5a5a5a5-a5a5-4a5a-8a5a-a5a5a5a5a5a5",
+      "issuer_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+      "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+      "issued_at": "2026-06-01T09:00:00Z",
+      "action": {
+        "category": "authority_granted",
+        "human_summary": "Authorized my shopping agent to buy and pay on my behalf until the end of 2026.",
+        "outcome": "completed",
+        "machine_payload": {
+          "granted_to_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+          "granted_scope": [
+            "*"
+          ],
+          "grant_expires_at": "2027-01-01T00:00:00Z"
+        }
+      },
+      "signature": "5hK1Dgdaa5D/HTmwHBnUW0a4UiOD0ZQjmdsx/rHpcF8pBOzgvEWx278xJUs0SaXgnZfgrIas2dM8T5j6CzuoAw=="
+    }
+  ],
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE=",
+    "other": "YXJwLXZlY3Rvci1vdGhlci1pc3N1ZXItc2VlZDMyYiE="
+  },
+  "receipt": {
+    "version": "arp/0.2",
+    "receipt_id": "07070707-0707-4707-8707-070707070707",
+    "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+    "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+    "issued_at": "2026-06-10T12:00:00Z",
+    "action": {
+      "category": "message_sent",
+      "human_summary": "Told Harbor Books the order may be left with a neighbour.",
+      "outcome": "completed",
+      "counterparty_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp",
+      "granted_by_receipt_id": "a5a5a5a5-a5a5-4a5a-8a5a-a5a5a5a5a5a5"
+    },
+    "signature": "REECht6ckcoeCsUb2TI3xbLiBqD5jKnu00fgGukOf8IHUvFDfJKJnXnhhczZKKcO1s7b9tQwLlisgsxcmwRyAQ=="
+  }
+}

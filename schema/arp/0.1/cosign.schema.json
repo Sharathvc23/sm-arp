@@ -29,12 +29,19 @@
         "signature": { "type": "string", "pattern": "^[A-Za-z0-9+/]{86}==$" }
       }
     },
+    "carriedGrants": {
+      "type": "array",
+      "maxItems": 8,
+      "items": { "type": "object", "required": ["receipt_id"] },
+      "description": "authority_granted receipts sent along with a receipt that relies on them (spec/arp/0.2/spec.md §5). Each is checked by the receiver like any grant; being carried proves nothing."
+    },
     "request": {
       "type": "object",
       "required": ["type", "receipt"],
       "properties": {
         "type": { "const": "arp.cosign.request/0.1" },
-        "receipt": { "type": "object" }
+        "receipt": { "type": "object" },
+        "grants": { "$ref": "#/$defs/carriedGrants" }
       }
     },
     "response": {
@@ -46,6 +53,7 @@
         "status": { "enum": ["cosigned", "pending", "refused"] },
         "witness": { "$ref": "#/$defs/witness" },
         "counterpart": { "type": "object" },
+        "grants": { "$ref": "#/$defs/carriedGrants" },
         "retry_after_seconds": { "type": "integer", "minimum": 0 },
         "reason": {
           "enum": ["malformed_request", "invalid_receipt", "not_counterparty", "declined", "conflict"]

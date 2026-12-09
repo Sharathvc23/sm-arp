@@ -1,7 +1,7 @@
 """sm-arp — the Agency Receipt Protocol, as a consumable library.
 
-One canonical implementation of building, signing, and verifying ARP v0.1
-receipts, plus a SQLite receipt log. Every runtime imports this rather than
+One canonical implementation of building, signing, and verifying ARP receipts
+(``arp/0.1`` and ``arp/0.2``), plus a SQLite receipt log. Every runtime imports this rather than
 vendoring its own copy, so the receipt envelope cannot drift between an issuer
 (server side / Issuer Log) and a principal's agent (client side / Agency Log)
 — drift is exactly what the conformance suite exists to catch.
@@ -23,6 +23,12 @@ needs an ML-DSA key the verifier trusts for the receipt's issuer
 (``pq_key_resolver(issuer_did, alg, kid)`` or a pin in ``pq_binding_store``); the
 key a receipt carries itself is not one, and neither is a key the verifier holds
 for some other issuer. See ``spec/arp/0.1/pq-signatures.md``.
+
+``issue_receipt`` writes ``arp/0.1`` unless given ``version="arp/0.2"``.
+``verify_receipt`` accepts both. ``arp/0.2`` has the same receipt and two
+mandatory rules: a grant or revocation is issued by its principal, and an action
+in a high-stakes category needs a grant the verifier holds. See
+``spec/arp/0.2/spec.md``.
 """
 
 from __future__ import annotations
@@ -38,11 +44,13 @@ from .cosign import (
     COSIGN_RESPONSE_TYPE,
     COUNTERPART_CATEGORIES,
     COUNTERPART_KEY,
+    MAX_CARRIED_GRANTS,
     CosignOutcome,
     CosignResult,
     answer_cosign_request,
     apply_cosign_response,
     attach_witness,
+    carried_grants,
     cosign_request,
     counterpart_link,
     counterpart_of,
@@ -68,10 +76,14 @@ from .pq import (
 )
 from .receipts import (
     ARP_VERSION,
+    ARP_VERSION_0_2,
+    AUTHORITY_CATEGORIES,
     DEFAULT_MAX_SKEW_SECONDS,
+    HIGH_STAKES_CATEGORIES,
     KNOWN_CATEGORIES,
     KNOWN_TOP_LEVEL_MEMBERS,
     OUTCOMES,
+    SUPPORTED_VERSIONS,
     VERIFIER_MODES,
     PQDependency,
     VerifyResult,
@@ -116,6 +128,8 @@ except _PackageNotFoundError:  # running from a source tree, not installed
 
 __all__ = [
     "ARP_VERSION",
+    "ARP_VERSION_0_2",
+    "AUTHORITY_CATEGORIES",
     "COSIGN_CAPABILITY",
     "COSIGN_METHOD",
     "COSIGN_REASONS",
@@ -124,8 +138,10 @@ __all__ = [
     "COUNTERPART_CATEGORIES",
     "COUNTERPART_KEY",
     "DEFAULT_MAX_SKEW_SECONDS",
+    "HIGH_STAKES_CATEGORIES",
     "KNOWN_CATEGORIES",
     "KNOWN_TOP_LEVEL_MEMBERS",
+    "MAX_CARRIED_GRANTS",
     "OUTCOMES",
     "PQ_EXTENSION_KEY",
     "PQ_ISSUER_AWARE_ATTR",
@@ -133,6 +149,7 @@ __all__ = [
     "PQ_KEY_SOURCES",
     "PQ_POLICIES",
     "PQ_PROFILE",
+    "SUPPORTED_VERSIONS",
     "VERIFIER_MODES",
     "AgencyLog",
     "AppendRefused",
@@ -152,6 +169,7 @@ __all__ = [
     "attach_witness",
     "build_action",
     "canonical_bytes",
+    "carried_grants",
     "chain_link",
     "cosign_request",
     "counterpart_link",

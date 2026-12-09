@@ -1,4 +1,5 @@
-"""ARP v0.1 receipts — build, sign, and verify per ``spec/arp/0.1``.
+"""ARP receipts — build, sign, and verify per ``spec/arp/0.1``, and the
+mandatory authority rules of ``spec/arp/0.2`` for a receipt of that version.
 
 * canonicalise the body sans-``signature`` and sans the detached witness
   evidence (``evidence.witness_signatures``) with RFC 8785 JCS,
@@ -42,6 +43,18 @@ if TYPE_CHECKING:
     from sm_signing import BindingStore, Signer
 
 ARP_VERSION = "arp/0.1"
+ARP_VERSION_0_2 = "arp/0.2"
+# The wire versions this library verifies. ``issue_receipt`` writes ``arp/0.1``
+# unless asked for ``arp/0.2``. An ``arp/0.2`` receipt has the same shape; its
+# two extra rules (``spec/arp/0.2/spec.md`` §3, §4) are below.
+SUPPORTED_VERSIONS = (ARP_VERSION, ARP_VERSION_0_2)
+# arp/0.2 §4: an action in one of these categories must name a grant, and a
+# verifier must hold that grant and find it valid.
+HIGH_STAKES_CATEGORIES = frozenset(
+    {"purchase", "payment_sent", "payment_received", "commitment_entered"}
+)
+# arp/0.2 §3: a receipt in one of these categories must be issued by its principal.
+AUTHORITY_CATEGORIES = frozenset({"authority_granted", "authority_revoked"})
 
 _UUID_V4_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
 _RFC3339_UTC_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")
@@ -112,6 +125,30 @@ def _held_revocations(revocations: Revocations | None) -> tuple[Any, ...] | None
             "is read; pass a list, a tuple or a mapping"
         )
     return tuple(revocations)
+
+
+def _accepted_versions(accept_versions: Collection[str] | None) -> frozenset[str]:
+    """The caller's ``accept_versions`` argument as a set of version identifiers.
+
+    ``None`` is every version this library implements. Refuses text with
+    ``TypeError`` (``"arp/0.2"`` would otherwise be read as a set of single
+    characters and accept nothing), and with ``ValueError`` an empty collection
+    or a version this library does not implement: a verifier configured to
+    accept only what it cannot verify would reject everything, which hides the
+    mistake.
+    """
+    if accept_versions is None:
+        return frozenset(SUPPORTED_VERSIONS)
+    if isinstance(accept_versions, (str, bytes, bytearray, Mapping)):
+        raise TypeError("accept_versions is a collection of version identifiers")
+    accepted = frozenset(accept_versions)
+    unknown = sorted(repr(v) for v in accepted if v not in SUPPORTED_VERSIONS)
+    if not accepted or unknown:
+        raise ValueError(
+            f"accept_versions must name at least one of {SUPPORTED_VERSIONS}"
+            + (f"; not {', '.join(unknown)}" if unknown else "")
+        )
+    return accepted
 
 
 def _held_grant_issuers(trusted_grant_issuers: Collection[str] | None) -> frozenset[str]:
@@ -296,8 +333,16 @@ def issue_receipt(
     extensions: dict[str, Any] | None = None,
     pq_signer: Signer | Sequence[Signer] | None = None,
     include_pq_pub: bool = True,
+    version: str = ARP_VERSION,
 ) -> dict[str, Any]:
     """Assemble and sign an ARP receipt with ``issuer``'s key.
+
+    ``version`` is the wire version written and signed: ``"arp/0.1"`` (default)
+    or ``"arp/0.2"``. An ``arp/0.2`` receipt that no verifier could accept is
+    refused here with ``ValueError``: a grant or revocation whose
+    ``principal_did`` is not the issuer, and an action in a high-stakes category
+    (:data:`HIGH_STAKES_CATEGORIES`) with no ``granted_by_receipt_id``
+    (``spec/arp/0.2/spec.md`` §3, §4).
 
     ``extensions`` is the receipt's §12.1 extensions object (keys
     ``<namespace>.<field>``); it is part of the signed body.
@@ -325,9 +370,15 @@ def issue_receipt(
         raise ValueError("extensions must be an object")
     if pq_signer is not None and extensions and PQ_EXTENSION_KEY in extensions:
         raise ValueError(f"extensions already has {PQ_EXTENSION_KEY!r}; pass pq_signer or it")
+    if not isinstance(version, str) or version not in SUPPORTED_VERSIONS:
+        raise ValueError(f"version {version!r} is not one of {SUPPORTED_VERSIONS}")
+    if version == ARP_VERSION_0_2:
+        unmet = _unmet_v02_rule({"principal_did": principal_did, "issuer_did": issuer.did}, action)
+        if unmet is not None:
+            raise ValueError(f"not a valid arp/0.2 receipt: {unmet}")
 
     receipt: dict[str, Any] = {
-        "version": ARP_VERSION,
+        "version": version,
         "receipt_id": rid,
         "issuer_did": issuer.did,
         "principal_did": principal_did,
@@ -530,8 +581,8 @@ def _check_structure(r: dict[str, Any], *, strict: bool) -> VerifyResult | None:
         unknown = sorted((k for k in r if k not in KNOWN_TOP_LEVEL_MEMBERS), key=str)
         if unknown:
             return VerifyResult(False, "structure", f"unknown top-level member(s) {unknown}")
-    if r["version"] != ARP_VERSION:
-        return VerifyResult(False, "structure", f"unexpected version {r['version']!r}")
+    if not isinstance(r["version"], str) or r["version"] not in SUPPORTED_VERSIONS:
+        return VerifyResult(False, "structure", f"unsupported version {str(r['version'])[:40]!r}")
     action = r["action"]
     if not isinstance(action, dict):
         return VerifyResult(False, "structure", "action is not an object")
@@ -1023,6 +1074,26 @@ def _reversal(r: dict[str, Any], originals: Mapping[str, dict[str, Any]], pq: _P
     return VerifyResult.accepted()
 
 
+def _unmet_v02_rule(r: dict[str, Any], action: object) -> str | None:
+    """The ``arp/0.2`` rule that ``action`` breaks in a receipt with ``r``'s
+    ``principal_did`` and ``issuer_did``, or ``None``. These are the two rules
+    that can be read off the receipt alone (``spec/arp/0.2/spec.md`` §3, §4).
+
+    Whether the grant an action names is valid is a separate question, answered
+    with the grant in hand by :func:`_authority_chain`.
+    """
+    if not isinstance(action, dict):
+        return None  # the structure stage reports a missing or malformed action
+    category = action.get("category")
+    if not isinstance(category, str):
+        return None
+    if category in AUTHORITY_CATEGORIES and r.get("issuer_did") != r.get("principal_did"):
+        return f"an {category} receipt must be issued by its principal"
+    if category in HIGH_STAKES_CATEGORIES and not action.get("granted_by_receipt_id"):
+        return f"a {category!r} action must name its grant in granted_by_receipt_id"
+    return None
+
+
 def dat_digest(dat: dict[str, Any]) -> str:
     """Canonical SHA-256 over the full *signed* DAT envelope — the value an
     ``authority_granted`` receipt commits to when it references a Delegated
@@ -1077,9 +1148,17 @@ def verify_authority_chain(
     accepted for any principal it names, so list only issuers trusted that far.
     Up to 0.6.0 this rule was not applied (CHANGELOG, 0.6.1).
 
-    **Standing authority.** An action with no ``granted_by_receipt_id`` passes
-    this check: authority chains are optional in ARP 0.1 (§4.6). A verifier
-    that requires a grant for some category must refuse such an action itself.
+    **Standing authority.** An ``arp/0.1`` action with no
+    ``granted_by_receipt_id`` passes this check: authority chains are optional in
+    ARP 0.1 (§4.6). A verifier that requires a grant for some category must
+    refuse such an action itself.
+
+    **arp/0.2** (``spec/arp/0.2/spec.md``). For a receipt whose ``version`` is
+    ``arp/0.2`` three things differ. A grant or revocation receipt must itself be
+    issued by its principal. An action in a high-stakes category
+    (:data:`HIGH_STAKES_CATEGORIES`) must name a grant, so there is no standing
+    authority for it. And ``trusted_grant_issuers`` is not consulted: only the
+    principal grants.
 
     ``revocations`` is the ``authority_revoked`` receipts the verifier holds (a
     list, tuple or set of receipts, a mapping whose values are receipts, or one
@@ -1219,7 +1298,7 @@ def _revocation_of(
 
 def _authority_chain(
     r: dict[str, Any],
-    grants: dict[str, dict[str, Any]],
+    grants: dict[str, dict[str, Any]] | None,
     pq: _PQ,
     *,
     revocations: tuple[Any, ...] | None = None,
@@ -1227,14 +1306,34 @@ def _authority_chain(
     dats: dict[str, dict[str, Any]] | None = None,
     dat_verifier: Callable[[dict[str, Any], dict[str, Any]], VerifyResult] | None = None,
 ) -> VerifyResult:
+    """§4.5 for either version. ``grants`` is ``None`` when the verifier holds no
+    grant index: nothing to check for ``arp/0.1``, a rejection for an ``arp/0.2``
+    action that needs a grant."""
     action = r.get("action") if isinstance(r, dict) else None
     if not isinstance(action, dict):
         return VerifyResult(False, "authority_chain", "receipt has no action object")
+    v02 = r.get("version") == ARP_VERSION_0_2
+    if v02:
+        unmet = _unmet_v02_rule(r, action)
+        if unmet is not None:
+            return VerifyResult(False, "authority_chain", f"arp/0.2: {unmet}")
+        # arp/0.2 §3 has no delegate exception: only the principal grants.
+        grant_issuers = frozenset()
     gid = action.get("granted_by_receipt_id")
     if not gid:
         return VerifyResult.accepted()  # standing authority; nothing to check
     if not isinstance(gid, str):
         return VerifyResult(False, "authority_chain", "granted_by_receipt_id is not a string")
+    if grants is None:
+        if v02 and action.get("category") in HIGH_STAKES_CATEGORIES:
+            # The grant is required, and a verifier without it cannot say it is valid.
+            return VerifyResult(
+                False,
+                "authority_chain",
+                f"arp/0.2: a {action['category']!r} action needs its grant {gid}, "
+                "and no grants were supplied",
+            )
+        return VerifyResult.accepted()  # an optional reference, not evaluated
     grant = grants.get(gid)
     if grant is None:
         return VerifyResult(False, "authority_chain", f"grant {gid} not found")
@@ -1366,6 +1465,7 @@ def verify_receipt(
     now: datetime | None = None,
     max_skew_seconds: int | None = None,
     originals: Mapping[str, dict[str, Any]] | None = None,
+    accept_versions: Collection[str] | None = None,
     pq_policy: str = "auto",
     pq_key_resolver: PQKeyResolver | None = None,
     pq_binding_store: BindingStore | None = None,
@@ -1423,6 +1523,22 @@ def verify_receipt(
     members. The JSON Schemas in ``schema/arp/0.1/`` do, and
     ``conformance.arp.verify_receipt`` validates against them.
 
+    **arp/0.2.** A receipt whose ``version`` is ``arp/0.2`` is verified by the
+    same rules, and the authority stage below always runs for it
+    (``spec/arp/0.2/spec.md`` §3, §4). A grant or revocation must be issued by
+    its principal. An action in a high-stakes category
+    (:data:`HIGH_STAKES_CATEGORIES`) must name a grant, and is **rejected when
+    ``grants`` is not given**: the grant is required, and a verifier that does
+    not hold it cannot say it is valid. ``trusted_grant_issuers`` is not
+    consulted for an ``arp/0.2`` receipt. To check only who signed a receipt,
+    use :func:`verify_signature`.
+
+    **The issuer chooses the version.** An agent with no grant can still issue
+    an ``arp/0.1`` receipt for a purchase, and it verifies, as it always has. If
+    you rely on the ``arp/0.2`` rules, say so: ``accept_versions=("arp/0.2",)``
+    rejects every other version at stage ``structure``. The default accepts
+    both.
+
     Each other stage needs context the receipt does not carry, so each runs only
     when the caller supplies that context, in this order:
 
@@ -1434,7 +1550,8 @@ def verify_receipt(
     * **reversal** (§4.2), when ``originals`` is given: a reversal's issuer must
       equal the issuer of the original it reverses, if the verifier holds that
       original. See :func:`verify_reversal`.
-    * **authority chain** (§4.5), when a ``grants`` index is given.
+    * **authority chain** (§4.5), when a ``grants`` index is given, and always
+      for an ``arp/0.2`` receipt.
     * **hash chain** (§6.4), when ``check_chain=True``, with ``prior`` being the
       predecessor or ``None`` for a genesis receipt.
 
@@ -1454,6 +1571,8 @@ def verify_receipt(
     ``max_skew_seconds``, a ``max_skew_seconds`` given without ``now`` (it
     would otherwise look like a freshness check that never runs), ``revocations``
     or ``trusted_grant_issuers`` given without ``grants`` (for the same reason),
+    an ``accept_versions`` that is empty or names a version this library does
+    not implement (``TypeError`` if it is text),
     ``revocations`` given as text or as a one-shot iterator (``TypeError``), an unknown
     ``pq_policy``, a ``pq_trust_inline_pub`` or ``pq_pin_new`` that is not a
     ``bool``, ``pq_pin_new`` without ``pq_binding_store``, either switch
@@ -1470,6 +1589,7 @@ def verify_receipt(
         raise ValueError("trusted_grant_issuers has no effect without grants")
     held = _held_revocations(revocations)
     grantors = _held_grant_issuers(trusted_grant_issuers)
+    versions = _accepted_versions(accept_versions)
     pq = _PQ.of(pq_policy, pq_key_resolver, pq_binding_store, pq_trust_inline_pub, pq_pin_new)
     window = DEFAULT_MAX_SKEW_SECONDS if max_skew_seconds is None else max_skew_seconds
     if now is None:
@@ -1490,6 +1610,7 @@ def verify_receipt(
             now=now,
             window=window,
             originals=originals,
+            versions=versions,
         )
     )
 
@@ -1507,10 +1628,17 @@ def _receipt(
     now: datetime | None = None,
     window: int = DEFAULT_MAX_SKEW_SECONDS,
     originals: Mapping[str, dict[str, Any]] | None = None,
+    versions: frozenset[str] = frozenset(SUPPORTED_VERSIONS),
 ) -> VerifyResult:
     """Every stage of :func:`verify_receipt`, with arguments already validated.
     Nothing is pinned here: the caller passes the result to ``pq.finish``."""
     structural = _check_structure(r, strict=strict)
+    if structural is None and r["version"] not in versions:
+        structural = VerifyResult(
+            False,
+            "structure",
+            f"version {r['version']!r} is not one this verifier accepts {tuple(sorted(versions))}",
+        )
     if structural is not None:
         return replace(structural, pq_present=_pq.find_container(r)[0])
     sig = _signatures(r, pq)
@@ -1524,7 +1652,8 @@ def _receipt(
         reversal = _reversal(r, originals, pq)
         if not reversal.ok:
             return _carry_signatures(reversal, sig)
-    if grants is not None:
+    if grants is not None or r["version"] == ARP_VERSION_0_2:
+        # arp/0.2 makes this stage mandatory (spec/arp/0.2/spec.md §3, §4).
         chain = _authority_chain(
             r, grants, pq, revocations=revocations, grant_issuers=grant_issuers
         )
