@@ -1,0 +1,25 @@
+{
+  "id": "32-issuer-did-trailing-newline",
+  "description": "issuer_did is the issuer's did:key followed by a line feed, and the signature is valid over the receipt as written. A pattern check whose `$` also matches before a final line feed, plus a base58 decoder that ignores whitespace, accepts it as a second name for the same key. A conforming verifier MUST reject it: a pattern matches the whole value.",
+  "spec_ref": "spec.md §3.3",
+  "expected_outcome": "schema_fail",
+  "verifier_mode": "strict",
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE="
+  },
+  "receipt": {
+    "version": "arp/0.1",
+    "receipt_id": "32323232-3232-4232-8232-323232323232",
+    "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3\n",
+    "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+    "issued_at": "2026-05-21T22:00:00Z",
+    "action": {
+      "category": "message_sent",
+      "human_summary": "Sent a reminder to the counterparty.",
+      "outcome": "completed",
+      "counterparty_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp"
+    },
+    "signature": "aerecHVbGGUQAmV6o0n/GXQaRcrg5E1JxyvOx5RrxDJ+IgnQH1ChCUH8I6ofGJ2zzYysLkqWwa0+hluzMyVCCg=="
+  }
+}

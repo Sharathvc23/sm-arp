@@ -29,7 +29,7 @@ As agents move from chat-only assistants to systems that purchase, file, decide,
 | `governance.md` | Stewardship, change process, and the path to public publication. |
 | `CHANGELOG.md` | Per-version history. |
 | `../../schema/arp/0.1/` | JSON Schemas (Draft 2020-12) for the receipt envelope. |
-| `../../vectors/arp/0.1/` | 30 language-agnostic golden receipt vectors. |
+| `../../vectors/arp/0.1/` | 34 language-agnostic golden receipt vectors. |
 | `../../vectors/arp/0.1-pq-signatures/` | 10 vectors for the optional post-quantum signatures extension, kept apart from the corpus above. |
 | `../../vectors/arp/0.1-cosign/` | 11 vectors for the optional co-signing companion, kept apart from the corpus above. |
 | `../../conformance/arp/` | Reference Python conformance harness that executes the vectors. |
@@ -38,7 +38,7 @@ As agents move from chat-only assistants to systems that purchase, file, decide,
 
 - **Spec:** Complete draft. Reviewable.
 - **Schemas:** Complete draft.
-- **Vectors:** 30 vectors covering core action categories, hash-chain semantics, `issued_at` freshness, the reversal issuer rule, canonical signature encoding, negative cases, and edge cases.
+- **Vectors:** 34 vectors covering core action categories, hash-chain semantics, `issued_at` freshness, the reversal issuer rule, canonical signature encoding, keys nobody holds, identifiers that must match as a whole, negative cases, and edge cases.
 - **Conformance harness:** `conformance/arp/test_arp_v01.py` — framework-agnostic; any runtime in any language passes the same vectors.
 - **Post-quantum signatures:** optional extension, specified in `pq-signatures.md`, with its own schema (`schema/arp/0.1/pq-signatures.schema.json`), vectors and harness tests (`conformance/arp/test_arp_v01_pq.py`). It is not required for conformance.
 

@@ -1,5 +1,60 @@
 # Changelog — sm-arp
 
+## 0.6.2 — an identifier has one accepted form
+
+### Behaviour change: `verify_receipt` checks every identifier's format (spec §3.3)
+
+`verify_receipt` now rejects, at stage `structure`, a receipt whose `receipt_id`,
+`issuer_did`, `principal_did`, `issued_at`, `previous_receipt_hash`,
+`action.counterparty_did`, `action.reversal_of_receipt_id` or
+`action.granted_by_receipt_id` does not match its format as a whole. Strict and
+tolerant mode apply the same check.
+
+- **What was accepted before.** A `receipt_id` followed by a line feed, validly
+  signed. The id was checked with a pattern ending in `$`, and in Python `$` also
+  matches before a final line feed. Two receipts could carry what reads as the same
+  id. The other identifiers were checked only by the stage that used them, so a
+  receipt verified with no `grants`, `originals` or chain context could carry a
+  malformed one.
+- **`issued_at` must name a real instant.** `2026-13-45T99:99:99Z` has the right
+  shape and was accepted when no `now` was supplied. It is rejected, as is a leap
+  second (`:60`), which cannot be compared with another instant.
+- **Stage names.** A malformed identifier that used to be reported by a later stage
+  (`signature` for a bad `issuer_did`, `freshness` for a bad `issued_at`,
+  `authority_chain` or `reversal` for a bad reference) is now reported as
+  `structure`, because that stage runs first. The standalone functions
+  (`verify_signature`, `verify_freshness`, `verify_reversal`,
+  `verify_authority_chain`) report as before.
+- **Not checked by the library:** the shape of `evidence`, `jurisdiction`,
+  `accessibility` and `extensions` members other than the ones named above. The JSON
+  Schemas in `schema/arp/0.1/` constrain them, and the conformance harness
+  (`conformance.arp.verify_receipt`, the `conformance` extra) validates a receipt
+  against those schemas. A witness entry is checked when it is used
+  (`sm_arp.vrp.is_corroborated`).
+
+### Conformance harness
+
+- Schema patterns match the whole value. The harness rewrites each pattern's final
+  `$` to the end-of-input anchor when it loads the schemas, which covers `pattern`
+  and extension keys (`patternProperties`). A patterned member followed by a line
+  feed is a `schema` failure.
+- `issued_at` must name a real instant (stage `schema`).
+
+### Vectors
+
+`vectors/arp/0.1/` has 34 vectors. New, all negative and all validly signed over what
+they say:
+
+| Vector | What it carries | Expected |
+|---|---|---|
+| `31-small-order-issuer-key` | an issuer key nobody holds; `R = identity, S = 0` | signature |
+| `32-issuer-did-trailing-newline` | `issuer_did` plus a line feed | schema |
+| `33-receipt-id-trailing-newline` | `receipt_id` plus a line feed | schema |
+| `34-issued-at-names-no-instant` | `issued_at` is `2026-13-45T99:99:99Z` | schema |
+
+0.6.1 already rejected `31` and `32`, and accepted `33` and `34`. The badge's
+`suite_digest` changes with the corpus.
+
 ## 0.6.1 — who may grant, two agents co-signing, `sm-rep/0.3`
 
 ### Behaviour change: a grant counts only when its principal issued it (spec §4.5 step 3a)

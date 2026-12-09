@@ -125,7 +125,7 @@ def test_plain_corpus_does_not_use_the_profile() -> None:
     """The plain ``arp/0.1`` corpus is what every runtime runs and what a badge
     pins. The profile adds nothing to it."""
     plain = sorted(PLAIN_VECTORS_DIR.glob("*.json"))
-    assert len(plain) == 30
+    assert len(plain) == 34
     for path in plain:
         v = load_vector(path)
         assert "profile" not in v and "expected_pq" not in v

@@ -64,6 +64,13 @@ an instant you have independent evidence for, such as when your log first record
 receipt.
 `mode` is `"strict"` (default) or `"tolerant"`; anything else raises `ValueError`.
 
+In both modes the structure stage checks the format of every identifier: `receipt_id`,
+the DIDs, `issued_at` (which must also name a real instant), `previous_receipt_hash`
+and the action's receipt references. Each must match as a whole, so an id followed by
+a line feed is rejected. The shape of the other `evidence`, `jurisdiction`,
+`accessibility` and `extensions` members is constrained by the JSON Schemas in
+`schema/arp/0.1/`, which the conformance harness applies and the library does not.
+
 The receipt logs are append-only. `IssuerLog` (an issuer's own log) refuses a receipt
 that rewrites one it holds, forks the chain, or does not extend the issuer's current
 head. `AgencyLog` (a principal's log, which holds partial chains) refuses rewrites and
@@ -76,7 +83,7 @@ are **detached evidence** (spec §5.1): appending one after issuance leaves the 
 signature and the chain link intact — `sm_arp.vrp.cosign_receipt` / `is_corroborated`
 read and write them.
 
-`sm_arp`'s verifier is tested against the canonical 30-vector corpus and asserted to
+`sm_arp`'s verifier is tested against the canonical 34-vector corpus and asserted to
 reach the conformance harness's verdict on every vector, so the library and the harness
 cannot disagree on any vector.
 
@@ -313,7 +320,7 @@ Things to know:
 - `spec/arp/0.1/governance.md` — stewardship and the path to public publication.
 - `spec/arp/0.1/dat-companion.md` — the Delegated Authority Token sketch the authority chain references.
 - `schema/arp/0.1/` — JSON Schemas (Draft 2020-12) for the receipt envelope.
-- `vectors/arp/0.1/` — 30 language-agnostic receipt vectors.
+- `vectors/arp/0.1/` — 34 language-agnostic receipt vectors.
 - `vectors/arp/0.1-pq-signatures/` — 10 vectors for the optional post-quantum signatures extension (not part of the corpus above).
 - `vectors/arp/0.1-cosign/` — 11 vectors for the optional co-signing companion (not part of the corpus above).
 - `conformance/arp/` — framework-agnostic Python conformance harness for receipts.
