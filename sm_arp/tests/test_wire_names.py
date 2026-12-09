@@ -172,13 +172,20 @@ def test_new_names() -> None:
     assert (NEUTRAL_SCORING_METHOD, NEUTRAL_SCORING_METHOD_V2) == ("sm-rep/0.1", "sm-rep/0.2")
     assert NEUTRAL_LEDGER_MEDIA_TYPE == "application/vnd.sm.receipts-ledger+json"
     assert SCORING_METHOD_ALIASES == {"nanda-rep/0.1": "sm-rep/0.1", "nanda-rep/0.2": "sm-rep/0.2"}
-    assert {"nanda-rep/0.1", "nanda-rep/0.2", "sm-rep/0.1", "sm-rep/0.2"} == KNOWN_SCORING_METHODS
+    # ``sm-rep/0.3`` was defined after the rename and has no old name.
+    assert {
+        "nanda-rep/0.1",
+        "nanda-rep/0.2",
+        "sm-rep/0.1",
+        "sm-rep/0.2",
+        "sm-rep/0.3",
+    } == KNOWN_SCORING_METHODS
     assert LEDGER_MEDIA_TYPES == (NEUTRAL_LEDGER_MEDIA_TYPE, LEGACY_LEDGER_MEDIA_TYPE)
 
 
 LOOKALIKES = [
     "",
-    "sm-rep/0.3",
+    "sm-rep/0.4",
     "sm-rep/0.3-typo",
     "nanda-rep/0.3",
     "NANDA-REP/0.2",
@@ -291,7 +298,7 @@ def test_result_reports_the_method_applied(label: str, applied: str) -> None:
 
 
 def test_no_method_is_reported_when_none_was_applied() -> None:
-    assert verify_ledger(_forged("sm-rep/0.3"), is_valid=_TRUE).method is None
+    assert verify_ledger(_forged("sm-rep/0.4"), is_valid=_TRUE).method is None
     assert verify_ledger([], is_valid=_TRUE).method is None  # type: ignore[arg-type]
 
 
@@ -317,14 +324,14 @@ def test_expected_method_mismatch_fails() -> None:
         assert v.method == "sm-rep/0.1"
 
 
-@pytest.mark.parametrize("expected", ["sm-rep/0.3", "SM-REP/0.2", ""])
+@pytest.mark.parametrize("expected", ["sm-rep/0.4", "SM-REP/0.2", ""])
 def test_unknown_expected_method_raises(expected: str) -> None:
     led = build_ledger(subject="did:key:zS", receipts=_receipts(), is_valid=_TRUE, as_of="t")
     with pytest.raises(ValueError, match="unknown expected_method"):
         verify_ledger(led, is_valid=_TRUE, expected_method=expected)
 
 
-@pytest.mark.parametrize("method", ["sm-rep/0.3", "NANDA-REP/0.2", ""])
+@pytest.mark.parametrize("method", ["sm-rep/0.4", "NANDA-REP/0.2", ""])
 def test_build_ledger_refuses_an_unknown_method(method: str) -> None:
     with pytest.raises(ValueError, match="unknown scoring method"):
         build_ledger(

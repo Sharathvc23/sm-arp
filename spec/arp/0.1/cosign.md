@@ -276,10 +276,16 @@ interaction once. The original and its counterpart record the same interaction, 
   issuers and counterparties. Otherwise every honest interaction that is recorded on
   both sides would look like two agents vouching for each other.
 
-The scoring methods published with this version of the library (`sm-rep/0.1` and
-`sm-rep/0.2`, and their earlier names) were defined before this extension and are
-unchanged. A ledger scored with them **SHOULD NOT** include receipts that carry the
-link. A later scoring method will apply the two rules above.
+The scoring method `sm-rep/0.3` applies both rules. A receipt whose `extensions`
+has the key `stellarminds.ai.counterpart` at all, whatever its value, is a counterpart
+for scoring: the key is inside the issuer's signature, so nobody else can add it, and a
+receipt must not be able to earn weight by damaging its own link. `sm-rep/0.3` also
+gives weight to a receipt only in the ledger of its own issuer or principal, so the
+copy of the original that the counterparty keeps earns the counterparty nothing.
+
+`sm-rep/0.1` and `sm-rep/0.2`, and their earlier names, were defined before this
+extension and are unchanged. A ledger scored with them **SHOULD NOT** include receipts
+that carry the link.
 
 ## 6. Security considerations
 

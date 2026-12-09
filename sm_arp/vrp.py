@@ -20,8 +20,15 @@ Writing uses the old names by default throughout 0.6.x (``SCORING_METHOD``,
 sm-arp 0.5.2 and earlier score any name other than ``nanda-rep/0.2`` with the 0.1
 formula and never check corroboration. The new names are opt-in
 (``NEUTRAL_SCORING_METHOD``, ``NEUTRAL_SCORING_METHOD_V2``,
-``NEUTRAL_LEDGER_MEDIA_TYPE``) and become the default in 0.7.0. A scoring method
-that is neither name of 0.1 or 0.2 is refused.
+``NEUTRAL_LEDGER_MEDIA_TYPE``) and become the default in 0.7.0.
+
+``sm-rep/0.3`` (``SCORING_METHOD_V3``) has one name. It is the 0.2 method with two
+more rules: a receipt earns weight only in the ledger of its own issuer or
+principal, and a receipt that carries the counterpart link (the counterparty's own
+record of an interaction, ``spec/arp/0.1/cosign.md`` §4) earns none and adds no edge
+to the collusion graph. It is opt-in: nothing writes it by default.
+
+A scoring method that is none of these names is refused.
 
 CRITICAL: ``behavioral_merkle_root`` here is NOT an RFC 6962 inclusion-proof tree;
 the two are different commitments and MUST NEVER be interchanged:
@@ -93,18 +100,29 @@ SCORING_METHOD = LEGACY_SCORING_METHOD
 SCORING_METHOD_V2 = LEGACY_SCORING_METHOD_V2
 LEDGER_MEDIA_TYPE = LEGACY_LEDGER_MEDIA_TYPE
 
+# The 0.2 method, plus: a receipt earns weight only in the ledger of its own issuer
+# or principal, and a receipt carrying the counterpart link earns none and adds no
+# edge to the collusion graph. Defined after the rename, so it has one name.
+SCORING_METHOD_V3 = "sm-rep/0.3"
+
+#: The ``extensions`` key of the counterpart link (``sm_arp.cosign.COUNTERPART_KEY``;
+#: repeated here because that module imports this one).
+_COUNTERPART_KEY = "stellarminds.ai.counterpart"
+
 #: Old name -> new name, for every renamed scoring method.
 SCORING_METHOD_ALIASES: dict[str, str] = {
     LEGACY_SCORING_METHOD: NEUTRAL_SCORING_METHOD,
     LEGACY_SCORING_METHOD_V2: NEUTRAL_SCORING_METHOD_V2,
 }
-#: The only scoring methods this release writes or verifies: both names of 0.1 and 0.2.
+#: The only scoring methods this release writes or verifies: both names of 0.1 and
+#: of 0.2, and 0.3.
 KNOWN_SCORING_METHODS: frozenset[str] = frozenset(
     (
         LEGACY_SCORING_METHOD,
         LEGACY_SCORING_METHOD_V2,
         NEUTRAL_SCORING_METHOD,
         NEUTRAL_SCORING_METHOD_V2,
+        SCORING_METHOD_V3,
     )
 )
 #: Every media type a reader accepts for a Receipts Ledger, the new name first.
@@ -119,16 +137,32 @@ def canonical_scoring_method(method: str) -> str:
 
 
 def is_known_scoring_method(method: object) -> bool:
-    """True for either name of the 0.1 or the 0.2 method, and for nothing else
-    (not a look-alike that differs in case or spacing, not a non-string)."""
+    """True for either name of the 0.1 or the 0.2 method and for ``sm-rep/0.3``,
+    and for nothing else (not a look-alike that differs in case or spacing, not a
+    non-string)."""
     return isinstance(method, str) and method in KNOWN_SCORING_METHODS
 
 
 def is_corroborated_method(method: object) -> bool:
-    """True for the corroborated scoring method under either name
-    (``sm-rep/0.2`` or the deprecated ``nanda-rep/0.2``). False for anything
-    else, including a value that is not a string."""
+    """True for the 0.2 scoring method under either name (``sm-rep/0.2`` or the
+    deprecated ``nanda-rep/0.2``). False for anything else, including a value that
+    is not a string and including ``sm-rep/0.3``: that method has rules of its own
+    (:func:`is_pair_aware_method`), so code that scores with
+    :func:`reputation_score_v2` when this is true never applies the 0.2 formula to
+    a 0.3 ledger."""
     return isinstance(method, str) and canonical_scoring_method(method) == NEUTRAL_SCORING_METHOD_V2
+
+
+def is_pair_aware_method(method: object) -> bool:
+    """True for ``sm-rep/0.3`` and nothing else: the method that scores with
+    :func:`reputation_score_v3`."""
+    return isinstance(method, str) and method == SCORING_METHOD_V3
+
+
+def publishes_corroboration_rate(method: object) -> bool:
+    """True for the methods whose ledger carries ``corroboration_rate``: 0.2 (either
+    name) and 0.3."""
+    return is_corroborated_method(method) or is_pair_aware_method(method)
 
 
 def is_ledger_media_type(media_type: object) -> bool:
@@ -252,14 +286,19 @@ def build_ledger(
     method (``SCORING_METHOD_V2``, §C), which also publishes
     ``corroboration_rate``. To write the new names, pass
     ``NEUTRAL_SCORING_METHOD`` or ``NEUTRAL_SCORING_METHOD_V2``; each scores
-    exactly as its old name.
+    exactly as its old name. ``SCORING_METHOD_V3`` (``sm-rep/0.3``) scores with
+    :func:`reputation_score_v3`: ``subject`` must then be the DID that the
+    receipts name as issuer or principal, because no other receipt earns weight.
 
-    Raises ``ValueError`` if ``method`` is not one of the four names in
-    ``KNOWN_SCORING_METHODS``, or if a receipt (same ``issuer_did`` and
-    ``receipt_id``) is listed twice: :func:`verify_ledger` refuses such a ledger.
+    Raises ``ValueError`` if ``method`` is not one of the names in
+    ``KNOWN_SCORING_METHODS``, if ``subject`` is not a non-empty string under
+    ``sm-rep/0.3``, or if a receipt (same ``issuer_did`` and ``receipt_id``) is
+    listed twice: :func:`verify_ledger` refuses such a ledger.
     """
     if not is_known_scoring_method(method):
         raise ValueError(f"unknown scoring method {method!r}")
+    if is_pair_aware_method(method) and not (isinstance(subject, str) and subject):
+        raise ValueError("sm-rep/0.3 needs the ledger's subject: a non-empty string")
     duplicate = _duplicate_receipt(receipts)
     if duplicate is not None:
         raise ValueError(f"receipt {duplicate} is listed more than once")
@@ -274,10 +313,9 @@ def build_ledger(
             }
             for r in receipts
         ]
-    if is_corroborated_method(method):
-        rep = reputation_score_v2(receipts, is_valid=is_valid, weights=weights)
-    else:
-        rep = reputation_score(receipts, is_valid=is_valid, weights=weights)
+    rep, corroboration = _scores(
+        receipts, method, subject=subject, is_valid=is_valid, weights=weights
+    )
     ledger: dict[str, Any] = {
         "subject": subject,
         "scoring_method": method,
@@ -288,9 +326,33 @@ def build_ledger(
         "as_of": as_of,
         "receipts": receipts_field,
     }
-    if is_corroborated_method(method):
-        ledger["corroboration_rate"] = corroboration_rate(receipts, is_valid=is_valid)
+    if corroboration is not None:
+        ledger["corroboration_rate"] = corroboration
     return ledger
+
+
+def _scores(
+    receipts: Sequence[dict[str, Any]],
+    method: str,
+    *,
+    subject: object,
+    is_valid: IsValid,
+    weights: dict[str, float],
+) -> tuple[float, float | None]:
+    """``(reputation_score, corroboration_rate)`` under ``method``, a known scoring
+    method. The rate is ``None`` for a method that does not publish one. The one
+    place a method name is turned into a formula, for writing and for verifying."""
+    if is_pair_aware_method(method):
+        return (
+            reputation_score_v3(receipts, subject=subject, is_valid=is_valid, weights=weights),
+            corroboration_rate_v3(receipts, subject=subject, is_valid=is_valid),
+        )
+    if is_corroborated_method(method):
+        return (
+            reputation_score_v2(receipts, is_valid=is_valid, weights=weights),
+            corroboration_rate(receipts, is_valid=is_valid),
+        )
+    return reputation_score(receipts, is_valid=is_valid, weights=weights), None
 
 
 def facet_from_ledger(
@@ -333,8 +395,9 @@ class LedgerVerification:
     # count_mismatch | duplicate_receipt | not_recomputable | accepted
     stage: str
     detail: str
-    # The method the ledger was scored with, by its new name (``sm-rep/0.1`` or
-    # ``sm-rep/0.2``; ``sm-rep/0.1`` for a ledger without ``scoring_method``). ``None``
+    # The method the ledger was scored with, by its new name (``sm-rep/0.1``,
+    # ``sm-rep/0.2`` or ``sm-rep/0.3``; ``sm-rep/0.1`` for a ledger without
+    # ``scoring_method``). ``None``
     # when no method was applied: the ledger is not an object or its method is unknown.
     method: str | None = None
 
@@ -390,7 +453,7 @@ def verify_ledger(
     when given, is the method the caller relies on (for example the
     ``scoring_method`` of an attested facet or a credential): a ledger scored with
     another method is ``method_mismatch``, the old and new names of a method
-    counting as one. An ``expected_method`` that is not one of the four known names
+    counting as one. An ``expected_method`` that is not one of the known names
     raises ``ValueError`` (it is the caller's input, not the sender's).
 
     A resolver SHOULD reject/down-rank a ledger whose recomputed values diverge.
@@ -398,10 +461,12 @@ def verify_ledger(
     caller must fetch the receipts first). A ledger that lists one receipt twice
     is ``duplicate_receipt``: the root cannot tell it from the ledger without the
     repeat. A published score that is not a finite JSON number is
-    ``score_mismatch``. A ``scoring_method`` that is not one of the four names in
+    ``score_mismatch``. A ``scoring_method`` that is not one of the names in
     ``KNOWN_SCORING_METHODS`` is ``unsupported_method``: it is refused, not scored
     with the 0.1 formula (a ledger without ``scoring_method`` is the 0.1 method, as
-    in every earlier release). The ledger is sender data: this function returns a
+    in every earlier release). A ledger scored with ``sm-rep/0.3`` whose ``subject``
+    is not a non-empty string is ``not_recomputable``: that method scores a receipt
+    by whose it is. The ledger is sender data: this function returns a
     verdict for any input and does not raise (an exception from ``is_valid``
     propagates).
     """
@@ -425,7 +490,7 @@ def verify_ledger(
             f"{canonical_scoring_method(expected_method)}",
             applied,
         )
-    if not is_corroborated_method(method) and "corroboration_rate" in ledger:
+    if not publishes_corroboration_rate(method) and "corroboration_rate" in ledger:
         # The 0.1 method never checks corroboration_rate: an unchecked field must
         # not survive an accepted verdict.
         return LedgerVerification(
@@ -450,6 +515,11 @@ def _verify_ledger_values(
 ) -> LedgerVerification:
     """The structural and recomputation checks of :func:`verify_ledger`, for a
     ledger whose ``method`` is known."""
+    subject = ledger.get("subject")
+    if is_pair_aware_method(method) and not (isinstance(subject, str) and subject):
+        return LedgerVerification(
+            False, "not_recomputable", "sm-rep/0.3 needs a subject: a non-empty string"
+        )
     receipts = ledger.get("receipts")
     if not isinstance(receipts, list) or any(
         not isinstance(r, dict) or "action" not in r for r in receipts
@@ -475,10 +545,9 @@ def _verify_ledger_values(
         return LedgerVerification(False, "root_mismatch", "recomputed root differs from published")
 
     # Either name of a method scores the same (``nanda-rep/0.2`` is ``sm-rep/0.2``).
-    if is_corroborated_method(method):
-        recomputed_score = reputation_score_v2(receipts, is_valid=is_valid, weights=weights)
-    else:
-        recomputed_score = reputation_score(receipts, is_valid=is_valid, weights=weights)
+    recomputed_score, recomputed_corr = _scores(
+        receipts, method, subject=subject, is_valid=is_valid, weights=weights
+    )
     published = _published_number(ledger, "reputation_score")
     if published is None or abs(recomputed_score - published) > score_tolerance:
         return LedgerVerification(False, "score_mismatch", "recomputed reputation_score differs")
@@ -488,8 +557,7 @@ def _verify_ledger_values(
     if published is None or abs(recomputed_validity - published) > score_tolerance:
         return LedgerVerification(False, "score_mismatch", "recomputed validity_rate differs")
 
-    if is_corroborated_method(method):
-        recomputed_corr = corroboration_rate(receipts, is_valid=is_valid)
+    if recomputed_corr is not None:
         published = _published_number(ledger, "corroboration_rate")
         if published is None or abs(recomputed_corr - published) > score_tolerance:
             return LedgerVerification(
@@ -740,6 +808,93 @@ def corroboration_rate(receipts: Sequence[dict[str, Any]], *, is_valid: IsValid)
     return len(_effective_receipts(receipts, is_valid=is_valid)) / len(valid)
 
 
+# ── 0.3 scoring (sm-rep/0.3): the subject's own receipts, a pair counted once ──
+#
+# Two things the 0.2 method does not look at:
+#
+#   * whose a receipt is. 0.2 gives weight to every corroborated receipt in the list,
+#     so a ledger about S that lists receipts issued by X for X scores them for S.
+#   * the counterpart link. When both sides of one interaction record it, the
+#     counterparty's receipt points at the original (``spec/arp/0.1/cosign.md`` §4).
+#     Counted like any receipt it would double the interaction, and its edge
+#     (counterparty -> issuer) next to the original's (issuer -> counterparty) makes
+#     every honest pair look like two agents vouching for each other.
+
+
+def _carries_counterpart_link(receipt: dict[str, Any]) -> bool:
+    """True if the receipt's ``extensions`` has the counterpart key at all, whatever
+    its value. A malformed link still marks the receipt as a counterpart: the key
+    is inside the issuer's signature, so nobody else can add it, and reading a
+    broken link as "not a counterpart" would let a receipt earn weight by breaking
+    its own link."""
+    extensions = receipt.get("extensions")
+    return isinstance(extensions, dict) and _COUNTERPART_KEY in extensions
+
+
+def _is_subjects(receipt: dict[str, Any], subject: object) -> bool:
+    """True if ``subject`` is the receipt's ``issuer_did`` or its ``principal_did``:
+    the agent that acted, or the one it acted for."""
+    return (
+        isinstance(subject, str)
+        and bool(subject)
+        and subject in (receipt.get("issuer_did"), receipt.get("principal_did"))
+    )
+
+
+def _effective_receipts_v3(
+    receipts: Sequence[dict[str, Any]], *, subject: object, is_valid: IsValid
+) -> tuple[list[dict[str, Any]], int]:
+    """``(earning, eligible)`` under ``sm-rep/0.3``.
+
+    ``eligible`` counts the receipts that could earn: ARP-valid, the subject's own
+    (:func:`_is_subjects`), and not a counterpart. ``earning`` are those of them
+    that are also corroborated and not severed.
+
+    The collusion graph is built from every valid, corroborated receipt in the list
+    that is not a counterpart, whoever issued it: other agents' receipts cannot
+    earn here, but they are the traffic that shows who is connected to whom.
+    """
+    originals = [r for r in receipts if is_valid(r) and not _carries_counterpart_link(r)]
+    corroborated = [r for r in originals if is_corroborated(r)]
+    severed = _severed_dids(_corroboration_graph(corroborated, is_valid=lambda _r: True))
+    backed = {id(r) for r in corroborated}
+    eligible = [r for r in originals if _is_subjects(r, subject)]
+    earning = [
+        r
+        for r in eligible
+        if id(r) in backed
+        and r.get("issuer_did") not in severed
+        and _counterparty(r) not in severed
+    ]
+    return earning, len(eligible)
+
+
+def reputation_score_v3(
+    receipts: Sequence[dict[str, Any]],
+    *,
+    subject: object,
+    is_valid: IsValid,
+    weights: dict[str, float] = DEFAULT_CATEGORY_WEIGHTS,
+) -> float:
+    """0.3 score (``sm-rep/0.3``): category weights over the receipts that are
+    ARP-valid, corroborated, not collusion-severed, **the subject's own** (it is
+    their ``issuer_did`` or ``principal_did``) and **not a counterpart** (they do
+    not carry the counterpart link). Everything else earns zero and still counts
+    toward :func:`validity_rate`."""
+    earning, _ = _effective_receipts_v3(receipts, subject=subject, is_valid=is_valid)
+    return sum(weights.get((r.get("action") or {}).get("category", ""), 0.0) for r in earning)
+
+
+def corroboration_rate_v3(
+    receipts: Sequence[dict[str, Any]], *, subject: object, is_valid: IsValid
+) -> float:
+    """Under ``sm-rep/0.3``: of the receipts that could earn (ARP-valid, the
+    subject's own, not a counterpart), the share that does (corroborated and not
+    severed). 0.0 if none could."""
+    earning, eligible = _effective_receipts_v3(receipts, subject=subject, is_valid=is_valid)
+    return len(earning) / eligible if eligible else 0.0
+
+
 # ── Agent-facts attestation (VRP 0.2 §A/§B) ──────────────────────────
 #
 # An authority (e.g. a chapter) signs a facts record so a resolver can establish,
@@ -939,6 +1094,7 @@ __all__ = [
     "SCORING_METHOD",
     "SCORING_METHOD_ALIASES",
     "SCORING_METHOD_V2",
+    "SCORING_METHOD_V3",
     "AttestationVerification",
     "LedgerVerification",
     "behavioral_merkle_root",
@@ -946,6 +1102,7 @@ __all__ = [
     "build_ledger",
     "canonical_scoring_method",
     "corroboration_rate",
+    "corroboration_rate_v3",
     "cosign_receipt",
     "did_key_from_pubkey",
     "facet_from_ledger",
@@ -954,9 +1111,12 @@ __all__ = [
     "is_corroborated_method",
     "is_known_scoring_method",
     "is_ledger_media_type",
+    "is_pair_aware_method",
     "pubkey_from_did_key",
+    "publishes_corroboration_rate",
     "reputation_score",
     "reputation_score_v2",
+    "reputation_score_v3",
     "validity_rate",
     "verify_attestation",
     "verify_ledger",

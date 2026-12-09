@@ -18,6 +18,8 @@ fluid working draft until v0.1 RC: changes accumulate here against the latest `m
   that does not implement the companion. Schema: `schema/arp/0.1/cosign.schema.json`.
   Vectors: `vectors/arp/0.1-cosign/` (10), marked `"profile": "cosign"`, run by
   `conformance/arp/test_arp_v01_cosign.py`.
+- `cosign.md` §5: the scoring method `sm-rep/0.3` applies the pair rule. A receipt that
+  carries the counterpart key earns no weight and adds no edge to the collusion graph.
 - §4.5: a **revocation rule** states which `authority_revoked` receipts satisfy step 8.
 - §6.3 step 4: a `signature` **MUST** be the canonical base64 encoding of its bytes.
   New vector `30-noncanonical-signature-encoding`; the corpus is 30 vectors.

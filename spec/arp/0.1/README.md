@@ -57,6 +57,12 @@ and the receipt format are not affected.
 | `application/vnd.nanda.receipts-ledger+json` | `application/vnd.sm.receipts-ledger+json` | `ledger_media_type` of the facet |
 | `.nanda/conformance.json` | `.sm/conformance.json` | the badge path (`conformance.md` §3) |
 
+`sm-rep/0.3` (sm-arp 0.6.1) was defined after the rename and has one name. It is opt-in.
+It is the 0.2 method with two more rules: a receipt earns weight only in the ledger of its
+own issuer or principal, and a receipt that carries the counterpart link earns none
+([`cosign.md`](cosign.md) §5). The compatibility note below applies to it as to every
+`sm-rep/*` name.
+
 - **Phase 1 (0.6.x): old names written by default.** `SCORING_METHOD`,
   `SCORING_METHOD_V2` and `LEDGER_MEDIA_TYPE` keep their 0.5.2 values, so
   `build_ledger` and `facet_from_ledger` write what 0.5.2 wrote. The new names are
