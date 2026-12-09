@@ -14,7 +14,7 @@ def test_render_uses_date_and_summary() -> None:
     receipt = issue_receipt(
         owner,
         principal_did=owner.did,
-        action=build_action(category="authority_granted", human_summary="Publish your listing"),
+        action=build_action(category="record_filed", human_summary="Publish your listing"),
     )
     line = render(receipt)
     assert "Publish your listing" in line
@@ -30,10 +30,10 @@ def test_render_annotates_non_completed_outcome() -> None:
         action=build_action(
             category="data_shared",
             human_summary="Shared your profile",
-            outcome="denied",
+            outcome="failed",
         ),
     )
-    assert render(receipt).endswith("(denied)")
+    assert render(receipt).endswith("(failed)")
 
 
 def test_render_tolerates_a_bare_receipt() -> None:

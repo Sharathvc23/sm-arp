@@ -28,6 +28,7 @@ from sm_arp import (
     verify_receipt,
     verify_reversal,
 )
+from sm_arp.tests.unchecked import issue_unchecked
 
 T0 = datetime(2026, 5, 21, 14, 23, 1, tzinfo=UTC)
 T0_ISO = "2026-05-21T14:23:01Z"
@@ -307,7 +308,7 @@ def test_non_string_reversal_reference_fails_without_raising(ref: object) -> Non
     issuer = Identity.generate()
     action = build_action(category="purchase", human_summary="Refunded it.", outcome="reversed")
     action["reversal_of_receipt_id"] = ref
-    r = issue_receipt(issuer, principal_did=issuer.did, action=action)
+    r = issue_unchecked(issuer, principal_did=issuer.did, action=action)
     originals = {"x": _receipt(issuer)}
     res = verify_receipt(r, originals=originals)
     assert (res.ok, res.stage) == (False, "structure")

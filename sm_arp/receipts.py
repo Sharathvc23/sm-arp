@@ -36,6 +36,7 @@ import jcs
 from cryptography.exceptions import InvalidSignature
 
 from . import pq as _pq
+from ._shape import shape_problem
 from .identity import Identity, pubkey_from_did
 from .pq import PQ_EXTENSION_KEY, PQKeyResolver
 
@@ -344,6 +345,14 @@ def issue_receipt(
     (:data:`HIGH_STAKES_CATEGORIES`) with no ``granted_by_receipt_id``
     (``spec/arp/0.2/spec.md`` §3, §4).
 
+    A receipt of either version that the structure stage of
+    :func:`verify_receipt` would reject is refused the same way: an ``amount``
+    that is not a currency code and a whole number of cents, a member the schemas
+    do not define, the category ``other`` without
+    ``machine_payload.action_type_label``, and so on. Two things a strict
+    verifier rejects can still be written, as before, for tolerant verifiers: a
+    category this version does not know, and ``composition``.
+
     ``extensions`` is the receipt's §12.1 extensions object (keys
     ``<namespace>.<field>``); it is part of the signed body.
 
@@ -407,6 +416,11 @@ def issue_receipt(
 
     sig = issuer.sign(canonical_bytes(receipt, include_signature=False))
     receipt["signature"] = base64.b64encode(sig).decode("ascii")
+    # Never issue what no verifier accepts. Tolerant, so that ``composition`` and a
+    # category this version does not know can still be written, as before.
+    malformed = _check_structure(receipt, strict=False)
+    if malformed is not None:
+        raise ValueError(f"not a valid receipt: {malformed.detail}")
     return receipt
 
 
@@ -598,7 +612,14 @@ def _check_structure(r: dict[str, Any], *, strict: bool) -> VerifyResult | None:
         return VerifyResult(False, "structure", f"bad outcome {action['outcome']!r}")
     if strict and action["category"] not in KNOWN_CATEGORIES:
         return VerifyResult(False, "structure", f"unknown category {action['category']!r}")
-    return _check_identifiers(r, action)
+    bad_identifier = _check_identifiers(r, action)
+    if bad_identifier is not None:
+        return bad_identifier
+    # Everything else the schemas say about a receipt's members, in both modes.
+    misshapen = shape_problem(r)
+    if misshapen is not None:
+        return VerifyResult(False, "structure", misshapen)
+    return None
 
 
 # The members that name something: this receipt, an agent, another receipt, the
@@ -1541,13 +1562,15 @@ def verify_receipt(
     only after every stage below has accepted the receipt. A receipt that is
     rejected at any stage, a stale replay included, leaves the store untouched.
 
-    **What structure covers.** The required members, the action's category and
-    outcome, and the format of every identifier (§3.3): ``receipt_id``, the DIDs,
-    ``issued_at`` (which must also name a real instant), ``previous_receipt_hash``
-    and the action's two receipt references. It does not check the shape of the
-    other ``evidence``, ``jurisdiction``, ``accessibility`` and ``extensions``
-    members. The JSON Schemas in ``schema/arp/0.1/`` do, and
-    ``conformance.arp.verify_receipt`` validates against them.
+    **What structure covers.** Everything the JSON Schemas in ``schema/arp/0.1/``
+    say about a receipt: the required members, the action's category and outcome,
+    the format of every identifier (§3.3: ``receipt_id``, the DIDs, ``issued_at``,
+    which must also name a real instant, ``previous_receipt_hash`` and the
+    action's two receipt references), and the shape of every other member of
+    ``action``, ``authority_chain``, ``evidence``, ``jurisdiction``,
+    ``accessibility`` and ``extensions``. A receipt the schemas reject is rejected
+    here, in both modes. ``tolerant`` forgives two things only: a top-level member
+    this version does not know, and a category it does not know.
 
     **arp/0.2.** A receipt whose ``version`` is ``arp/0.2`` is verified by the
     same rules, and the authority stage below always runs for it

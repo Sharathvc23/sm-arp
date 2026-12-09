@@ -29,6 +29,7 @@ from sm_arp import (
     chain_link,
     issue_receipt,
 )
+from sm_arp.tests.unchecked import issue_unchecked
 from sm_arp.vrp import cosign_receipt
 
 
@@ -320,7 +321,7 @@ def test_hostile_indexed_column_types_do_not_crash(log: ReceiptLog, issuer: Iden
     action = build_action(category="vote_cast", human_summary="Voted.")
     action["category"] = {"nested": True}
     action["counterparty_did"] = ["x"]
-    r = issue_receipt(issuer, principal_did=issuer.did, action=action)
+    r = issue_unchecked(issuer, principal_did=issuer.did, action=action)
     log.append(r)
     assert log.get(r["receipt_id"]) == r
 

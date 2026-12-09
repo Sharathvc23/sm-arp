@@ -1,5 +1,87 @@
 # Changelog — sm-arp
 
+## 0.8.0 — the library rejects every receipt the schemas reject
+
+### Behaviour change: `verify_receipt` checks the shape of every member (spec §3)
+
+Until now the structure stage checked the required members, the category, the outcome
+and the identifiers. The shape of everything else was left to the JSON Schemas in
+`schema/arp/0.1/`, which only the conformance harness applies. So
+`sm_arp.verify_receipt` accepted validly signed receipts that
+`conformance.arp.verify_receipt` rejects, for example:
+
+- `action.amount` as text, without `cents`, or with `"cents": 9.5`;
+- a member inside `action` that the schema does not define;
+- the category `other` without `machine_payload.action_type_label`, or
+  `authority_granted` without a scope, a grantee and an expiry;
+- `evidence`, `jurisdiction` or `accessibility` of the wrong type or with unknown
+  members, a region code in lower case, an evidence hash that is not `sha256:`;
+- an extension key that is not `<namespace>.<field>`.
+
+A caller that reads `receipt["action"]["amount"]["cents"]` after a successful
+`verify_receipt` could get text, or a `KeyError`.
+
+The structure stage now applies every rule in the schemas (`sm_arp/_shape.py`), so the
+library rejects exactly the receipts the schemas reject. In a run of 270,000 randomly
+altered, validly signed receipts the two gave the same answer on every one. With the
+new check switched off they disagree on about one such receipt in three.
+
+- **Strict and tolerant mode alike.** Tolerant mode forgives a top-level member this
+  version does not know and a category it does not know (spec §3, §7). It no longer
+  accepts an unknown member inside `action` or a malformed optional member.
+- Failures are at stage `structure`, with the member's path in the detail
+  (`action.amount.cents is not an integer`).
+- A whole number of cents written with a decimal point (`500.0`) is the same JSON
+  number as `500`, has the same canonical bytes, and is accepted, as the schemas do.
+- A grant is checked the same way before it can authorize anything (it already had to
+  pass the structure stage), so a principal-signed grant with a malformed payload is
+  reported as `is not a valid receipt` at stage `authority_chain`.
+
+### Behaviour change: `issue_receipt` refuses to sign what the verifier rejects
+
+`issue_receipt` checked `receipt_id`, `issued_at` and the `arp/0.2` rules, and signed
+anything else: an outcome that is not one of the five, `other` without a label, a
+fractional amount. It now runs the structure stage on the finished receipt and raises
+`ValueError("not a valid receipt: ...")`. Two things a strict verifier rejects can
+still be written, as before, because tolerant verifiers accept them: a category this
+version does not know, and `composition`.
+
+### A co-signature under `signer_did` is valid in the schema too (spec §5.1)
+
+The spec says readers accept `signer_did` as an alias for `witness_did`, and the
+library does. `schema/arp/0.1/evidence.schema.json` required `witness_did` and refused
+any other member, so the harness rejected such a receipt. A co-signature entry now
+needs `signature` and at least one of the two names. Writers still emit `witness_did`.
+
+A co-signature entry must also be well formed for the receipt to verify: a co-signer
+that is a `did:key` and a signature of the right length. Whether the co-signature
+verifies is still not part of receipt verification (spec §5.1).
+
+### Vectors
+
+`vectors/arp/0.1/` has 41 vectors. New:
+
+| Vector | What it carries | Verdict |
+|---|---|---|
+| `35-witness-under-signer-did` | a co-signature whose co-signer is under `signer_did` | accepted |
+| `36-unknown-action-member` | `action.order_id` | schema |
+| `37-amount-cents-not-a-whole-number` | `"cents": -950.5` | schema |
+| `38-other-without-action-type-label` | category `other`, no label | schema |
+| `39-region-code-in-lower-case` | `action_locus` is `us-ma` | schema |
+| `40-extension-key-without-namespace` | the extension key `workflow_id` | schema |
+| `41-evidence-hash-not-a-sha256` | a screenshot hash that is an MD5 digest | schema |
+
+Each negative one is validly signed over the receipt as written. 0.7.0 accepted `36`
+to `41`. The badge's `suite_digest` changes with the corpus.
+
+### Tests
+
+`sm_arp/tests/test_schema_shape.py` (155): one signed receipt per rule, each rejected
+at `structure` in both modes and by the schemas; what the schemas allow; four seeds of
+2,500 altered receipts on which the library and the schemas must agree; what
+`issue_receipt` refuses. Tests that issued malformed receipts through `issue_receipt`
+now sign them with `sm_arp/tests/unchecked.py`.
+
 ## 0.7.0 — `arp/0.2`: a purchase carries the grant it was made under
 
 ### New: `arp/0.2` (`spec/arp/0.2/spec.md`)

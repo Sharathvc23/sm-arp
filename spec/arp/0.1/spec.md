@@ -31,6 +31,8 @@ A "conformant ARP implementation" is one that:
 
 A Receipt is a JSON object. Unknown members at the top level **MUST** be rejected by a strict verifier; an interoperability-tolerant verifier **MAY** accept and preserve them. (See §12 for the namespace-prefixed `extensions` carrier intended for forward-compatible additions.) The known members are exactly those listed in §3.1 and §3.2; `schema/arp/0.1/receipt.schema.json` enforces this with `additionalProperties: false`, and the reference implementation (`sm_arp.verify_receipt`, strict mode) rejects any other member at its structural stage.
 
+A verifier **MUST** reject a receipt that the schemas in `schema/arp/0.1/` reject, whatever else it checks: a member inside `action`, `evidence`, `jurisdiction` or `accessibility` that the schema does not define, an `amount` that is not a currency code and a whole number of cents, a `machine_payload` without what its category requires (§4.3, §4.5), an extension key that is not namespaced (§12.1). A signature says who wrote a receipt, not that the receipt is well formed, and a consumer that reads `amount.cents` as a number must be able to rely on a verified receipt carrying one. Tolerant mode (§12) forgives an unknown top-level member and an unknown category, and nothing inside a known object. Vectors `36` to `41` are validly signed receipts that differ from acceptable ones only in shape.
+
 ### 3.1 Required top-level members
 
 | Field | Type | Notes |

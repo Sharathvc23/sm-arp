@@ -526,11 +526,16 @@ def test_hostile_receipts_never_raise(issuer: Identity, hybrid: dict[str, Any]) 
             assert res.pq_status in ("verified", "failed", "not-checked")
             if res.pq_status == "failed":
                 assert res.ok is False, res
-            assert verify_signature(case, pq_policy=policy).ok is res.ok
+            if res.stage != "structure":
+                # verify_signature answers who signed; it does not check the shape.
+                assert verify_signature(case, pq_policy=policy).ok is res.ok
     # What cannot be canonicalized is rejected, not raised.
-    for case in (unsignable, not_a_number, bad_key):
+    for case in (unsignable, not_a_number):
         res = verify_receipt(case)
         assert (res.ok, res.stage) == (False, "signature") and "canonicalized" in res.detail
+    # A member name that is not a string is not the name of an extension.
+    res = verify_receipt(bad_key)
+    assert (res.ok, res.stage) == (False, "structure") and "member name" in res.detail
     # A null container is a present, malformed one; it is not "no container".
     null_container = cases[-1]
     assert null_container["extensions"] == {PQ_EXTENSION_KEY: None}

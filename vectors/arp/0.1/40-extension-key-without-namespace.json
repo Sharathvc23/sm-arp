@@ -1,0 +1,32 @@
+{
+  "id": "40-extension-key-without-namespace",
+  "description": "extensions carries the key `workflow_id`. An extension key is `<namespace>.<field>`, the namespace being a domain its author controls, so that two authors cannot pick the same key. The signature is valid. A conforming verifier MUST reject.",
+  "spec_ref": "spec.md §12.1",
+  "expected_outcome": "schema_fail",
+  "verifier_mode": "strict",
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE="
+  },
+  "receipt": {
+    "version": "arp/0.1",
+    "receipt_id": "40404040-4040-4040-8040-404040404040",
+    "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+    "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+    "issued_at": "2026-05-21T22:45:00Z",
+    "action": {
+      "category": "purchase",
+      "human_summary": "Paid Toscanini's $9.50 for two scoops.",
+      "outcome": "completed",
+      "counterparty_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp",
+      "amount": {
+        "currency": "USD",
+        "cents": -950
+      }
+    },
+    "extensions": {
+      "workflow_id": "WF-12345"
+    },
+    "signature": "jUo5crijGWVZMxzWTznH3ptEG+UWUvhSjzsWLqKwxLNy+/MtgINLV9GIecRLFiIjtNU89sgy1ZuzYh3Oi1rdBQ=="
+  }
+}

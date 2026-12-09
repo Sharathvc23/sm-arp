@@ -50,6 +50,7 @@ import base64
 import hashlib
 import json
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import jcs
@@ -1087,6 +1088,123 @@ def vector_34_issued_at_names_no_instant() -> None:
     )
 
 
+def vector_35_witness_under_signer_did() -> None:
+    """A co-signature whose co-signer is named under the alias readers accept."""
+    r = _witnessed_receipt(
+        receipt_id="35353535-3535-4535-8535-353535353535", issued_at="2026-05-21T22:30:00Z"
+    )
+    counterparty_entry = r["evidence"]["witness_signatures"][0]
+    counterparty_entry["signer_did"] = counterparty_entry.pop("witness_did")
+    emit(
+        "35-witness-under-signer-did",
+        "The counterparty's co-signature names the co-signer under `signer_did`, "
+        "the older name some writers still use. Writers emit `witness_did`; readers "
+        "accept both. A conforming verifier MUST accept this receipt, and the "
+        "co-signature corroborates it as it would under `witness_did`.",
+        "spec.md §5.1",
+        "verify_pass",
+        r,
+        extra_keys=witness_keys_b64(),
+    )
+
+
+def _malformed(
+    name: str, receipt_id: str, description: str, spec_ref: str, change: Callable[[dict], None]
+) -> None:
+    """A purchase with every member in order, then ``change`` applied, then signed:
+    the signature is valid over the receipt as written, so its shape is the only
+    thing a verifier can refuse it for."""
+    r = base_receipt(
+        receipt_id=receipt_id,
+        issued_at="2026-05-21T22:45:00Z",
+        category="purchase",
+        human_summary="Paid Toscanini's $9.50 for two scoops.",
+    )
+    r["action"]["counterparty_did"] = COUNTERPARTY_DID
+    r["action"]["amount"] = {"currency": "USD", "cents": -950}
+    change(r)
+    sign_receipt(ISSUER_SK, r)
+    emit(name, description, spec_ref, "schema_fail", r)
+
+
+def vector_36_unknown_action_member() -> None:
+    _malformed(
+        "36-unknown-action-member",
+        "36363636-3636-4636-8636-363636363636",
+        "The action carries `order_id`, a member the action schema does not define. "
+        "The signature is valid. An action has no unknown members in strict or "
+        "tolerant mode: tolerance covers an unknown top-level member and an unknown "
+        "category, nothing inside a known object. A conforming verifier MUST reject.",
+        "spec.md §3, §4",
+        lambda r: r["action"].update(order_id="TOSC-20260521-0042"),
+    )
+
+
+def vector_37_amount_cents_not_a_whole_number() -> None:
+    _malformed(
+        "37-amount-cents-not-a-whole-number",
+        "37373737-3737-4737-8737-373737373737",
+        "action.amount.cents is -950.5. Cents are a whole number of the currency's "
+        "minor unit. The signature is valid. A conforming verifier MUST reject.",
+        "spec.md §4.2",
+        lambda r: r["action"]["amount"].update(cents=-950.5),
+    )
+
+
+def vector_38_other_without_action_type_label() -> None:
+    _malformed(
+        "38-other-without-action-type-label",
+        "38383838-3838-4838-8838-383838383838",
+        "The category is `other` and there is no machine_payload.action_type_label "
+        "to say what the action was. The signature is valid. A conforming verifier "
+        "MUST reject.",
+        "spec.md §4.3",
+        lambda r: r["action"].update(category="other"),
+    )
+
+
+def vector_39_region_code_in_lower_case() -> None:
+    _malformed(
+        "39-region-code-in-lower-case",
+        "39393939-3939-4939-8939-393939393939",
+        "jurisdiction.action_locus is `us-ma`. A region is an ISO 3166 code in "
+        "upper case. The signature is valid. A conforming verifier MUST reject.",
+        "spec.md §8",
+        lambda r: r.update(jurisdiction={"action_locus": "us-ma"}),
+    )
+
+
+def vector_40_extension_key_without_namespace() -> None:
+    _malformed(
+        "40-extension-key-without-namespace",
+        "40404040-4040-4040-8040-404040404040",
+        "extensions carries the key `workflow_id`. An extension key is "
+        "`<namespace>.<field>`, the namespace being a domain its author controls, so "
+        "that two authors cannot pick the same key. The signature is valid. A "
+        "conforming verifier MUST reject.",
+        "spec.md §12.1",
+        lambda r: r.update(extensions={"workflow_id": "WF-12345"}),
+    )
+
+
+def vector_41_evidence_hash_not_a_sha256() -> None:
+    _malformed(
+        "41-evidence-hash-not-a-sha256",
+        "41414141-4141-4141-8141-414141414141",
+        "evidence.screenshots[0].hash is an MD5 digest. Evidence is referred to by "
+        "`sha256:` and 64 lower-case hex digits. The signature is valid. A "
+        "conforming verifier MUST reject.",
+        "spec.md §5",
+        lambda r: r.update(
+            evidence={
+                "screenshots": [
+                    {"hash": "md5:9e107d9d372bb6826bd81d3542a419d6", "mime": "image/png"}
+                ]
+            }
+        ),
+    )
+
+
 def main() -> int:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     print(f"Generating ARP v0.1 conformance vectors in {OUTPUT_DIR}\n")
@@ -1127,8 +1245,15 @@ def main() -> int:
     vector_32_issuer_did_trailing_newline()
     vector_33_receipt_id_trailing_newline()
     vector_34_issued_at_names_no_instant()
+    vector_35_witness_under_signer_did()
+    vector_36_unknown_action_member()
+    vector_37_amount_cents_not_a_whole_number()
+    vector_38_other_without_action_type_label()
+    vector_39_region_code_in_lower_case()
+    vector_40_extension_key_without_namespace()
+    vector_41_evidence_hash_not_a_sha256()
 
-    print("\nDone. 34 vectors generated.")
+    print("\nDone. 41 vectors generated.")
     return 0
 
 

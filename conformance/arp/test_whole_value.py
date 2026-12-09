@@ -84,7 +84,11 @@ def _full_receipt() -> dict[str, Any]:
                     "timestamp": "2026-06-07T00:00:00Z",
                 }
             ],
-            "witness_signatures": [{"witness_did": _ISSUER, "signature": "A" * 86 + "=="}],
+            "witness_signatures": [
+                {"witness_did": _ISSUER, "signature": "A" * 86 + "=="},
+                # The name readers also accept for the co-signer (spec §5.1).
+                {"signer_did": _ISSUER, "signature": "A" * 86 + "=="},
+            ],
         },
         jurisdiction={
             "principal_residence": "US-CA",
@@ -122,6 +126,8 @@ _PATTERNED: list[tuple[str | int, ...]] = [
     ("evidence", "tool_invocations", 0, "timestamp"),
     ("evidence", "witness_signatures", 0, "witness_did"),
     ("evidence", "witness_signatures", 0, "signature"),
+    ("evidence", "witness_signatures", 1, "signer_did"),
+    ("evidence", "witness_signatures", 1, "signature"),
     ("jurisdiction", "principal_residence"),
     ("jurisdiction", "action_locus"),
     ("jurisdiction", "data_residency", 0),
@@ -185,7 +191,9 @@ def test_patterned_list_covers_every_patterned_schema_member() -> None:
     # two members under `machine_payload` of the authority categories. In
     # _PATTERNED but not a direct reference: `action.amount.currency`, which is
     # reached through the `amount` definition.
-    assert expected == (len(_PATTERNED) - 1) + 3, expected
+    # `signature` of the second co-signature is in _PATTERNED twice over: the
+    # schema references it once, for every entry of the array.
+    assert expected == (len(_PATTERNED) - 2) + 3, expected
 
 
 def test_extension_key_with_trailing_newline_is_a_schema_failure() -> None:

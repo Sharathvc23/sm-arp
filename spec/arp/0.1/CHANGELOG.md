@@ -5,6 +5,23 @@ fluid working draft until v0.1 RC: changes accumulate here against the latest `m
 
 ## Unreleased — key rule for verifiers; neutral badge path
 
+- **§3: a verifier MUST reject a receipt the schemas reject.** The schemas were stated
+  as a requirement on emitters (§2), and the reference library checked the required
+  members and the identifiers only. A validly signed receipt with a fractional
+  `amount.cents`, an unknown member inside `action` or a malformed `jurisdiction` was
+  accepted by the library and rejected by the conformance harness. The rule is now
+  stated for verifiers, in strict and tolerant mode: tolerance covers an unknown
+  top-level member and an unknown category, nothing inside a known object. Vectors
+  `36-unknown-action-member`, `37-amount-cents-not-a-whole-number`,
+  `38-other-without-action-type-label`, `39-region-code-in-lower-case`,
+  `40-extension-key-without-namespace` and `41-evidence-hash-not-a-sha256`.
+- **`evidence.schema.json` accepts a co-signature under `signer_did`.** §5.1 has said
+  since the detached-witness change that readers **MUST** accept `signer_did` as an
+  alias for `witness_did`. The schema required `witness_did` and refused any other
+  member, so a harness that validated against it rejected a receipt the text told it to
+  accept. An entry now needs `signature` and at least one of the two names. Writers
+  still emit `witness_did`. Vector `35-witness-under-signer-did`. The corpus is 41
+  vectors.
 - **`arp/0.2` is specified in [`../0.2/spec.md`](../0.2/spec.md).** It keeps this
   envelope and adds two authority rules for receipts of that version, which do not apply
   to an `arp/0.1` receipt. §12.3 now says what coexisting with another version means:
