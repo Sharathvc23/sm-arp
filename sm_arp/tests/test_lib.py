@@ -36,6 +36,7 @@ from sm_arp import (
     verify_hash_chain,
     verify_receipt,
 )
+from sm_arp.tests.unchecked import issue_unchecked
 from sm_arp.vrp import cosign_receipt, is_corroborated
 
 # The spec's language-agnostic vector corpus lives at <repo>/vectors/arp/0.1.
@@ -293,7 +294,8 @@ def _grant_and_action(
     }
     payload.update(payload_overrides or {})
     payload = {k: v for k, v in payload.items() if v is not None}
-    grant = issue_receipt(
+    # Not issue_receipt: some callers ask for a payload it would refuse to sign.
+    grant = issue_unchecked(
         grantor,
         principal_did=grantor.did,
         issued_at=grant_issued_at,
@@ -355,7 +357,7 @@ def test_witness_only_evidence_detaches_to_no_evidence() -> None:
     issuer = Identity.generate()
     r = issue_receipt(issuer, principal_did=issuer.did, action=_action())
     bare = canonical_bytes(r, include_signature=False)
-    r["evidence"] = {"witness_signatures": [{"witness_did": issuer.did, "signature": "AA=="}]}
+    r["evidence"] = {"witness_signatures": [cosign_receipt(r, signing_key_bytes=issuer.sk_bytes)]}
     assert canonical_bytes(r, include_signature=False) == bare
     assert "evidence" not in detach_witnesses(r)
     assert verify_receipt(r).ok

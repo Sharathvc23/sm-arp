@@ -30,6 +30,7 @@ from sm_arp import (
     verify_counterpart,
     verify_receipt,
 )
+from sm_arp.tests.unchecked import issue_unchecked
 from sm_arp.vrp import cosign_receipt
 
 ALICE = Identity.from_seed(b"A" * 32)
@@ -77,8 +78,9 @@ def _linked(
     link: Any = None,
 ) -> dict[str, Any]:
     """A signed receipt carrying a counterpart link, built without the checks
-    ``issue_counterpart`` applies, so the verifier is what is under test."""
-    return issue_receipt(
+    ``issue_counterpart`` and ``issue_receipt`` apply, so the verifier is what is
+    under test."""
+    return issue_unchecked(
         issuer,
         principal_did=BOB_HUMAN.did,
         issued_at="2026-03-03T00:00:05Z",
@@ -288,8 +290,8 @@ def test_the_amounts_must_mirror(cents: int, currency: str, fragment: str) -> No
 
 
 def test_a_malformed_amount_on_either_side_is_a_verdict() -> None:
-    """Receipt verification does not check the shape of ``action.amount``, so a
-    signed receipt can carry anything there."""
+    """A signed receipt can carry anything as ``action.amount``. Receipt
+    verification rejects the receipt before the two amounts are compared."""
     bad_amounts: list[Any] = [
         "five dollars",
         500,
@@ -304,14 +306,16 @@ def test_a_malformed_amount_on_either_side_is_a_verdict() -> None:
         original = _original()
         mine = _mirror(cents=None)
         mine["amount"] = bad
-        _fails(_linked(original, mine), original, "an amount is not")
+        verdict = verify_counterpart(_linked(original, mine), original)
+        assert not verdict.ok and "action.amount" in verdict.detail, verdict
 
         theirs = build_action(
             category="payment_sent", human_summary="Paid Bob.", counterparty_did=BOB.did
         )
         theirs["amount"] = bad
-        odd_original = issue_receipt(ALICE, principal_did=ALICE_HUMAN.did, action=theirs)
-        _fails(_linked(odd_original), odd_original, "an amount is not")
+        odd_original = issue_unchecked(ALICE, principal_did=ALICE_HUMAN.did, action=theirs)
+        verdict = verify_counterpart(_linked(odd_original), odd_original)
+        assert not verdict.ok and "action.amount" in verdict.detail, verdict
 
 
 def test_cents_written_with_a_decimal_point_are_the_same_number() -> None:

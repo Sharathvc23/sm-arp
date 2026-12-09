@@ -198,14 +198,16 @@ def test_library_and_harness_name_the_same_categories_and_versions() -> None:
 
 def test_issue_receipt_writes_0_1_unless_asked() -> None:
     plain = issue_receipt(
-        AGENT, principal_did=PRINCIPAL.did, action=build_action(category="other", human_summary="x")
+        AGENT,
+        principal_did=PRINCIPAL.did,
+        action=build_action(category="message_sent", human_summary="x"),
     )
     assert plain["version"] == "arp/0.1"
     asked = issue_receipt(
         AGENT,
         principal_did=PRINCIPAL.did,
         version=V02,
-        action=build_action(category="other", human_summary="x"),
+        action=build_action(category="message_sent", human_summary="x"),
     )
     assert asked["version"] == "arp/0.2"
     assert verify_receipt(plain).ok and verify_receipt(asked).ok

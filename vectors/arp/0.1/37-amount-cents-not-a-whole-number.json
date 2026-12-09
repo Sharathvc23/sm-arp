@@ -1,0 +1,29 @@
+{
+  "id": "37-amount-cents-not-a-whole-number",
+  "description": "action.amount.cents is -950.5. Cents are a whole number of the currency's minor unit. The signature is valid. A conforming verifier MUST reject.",
+  "spec_ref": "spec.md §4.2",
+  "expected_outcome": "schema_fail",
+  "verifier_mode": "strict",
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE="
+  },
+  "receipt": {
+    "version": "arp/0.1",
+    "receipt_id": "37373737-3737-4737-8737-373737373737",
+    "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+    "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+    "issued_at": "2026-05-21T22:45:00Z",
+    "action": {
+      "category": "purchase",
+      "human_summary": "Paid Toscanini's $9.50 for two scoops.",
+      "outcome": "completed",
+      "counterparty_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp",
+      "amount": {
+        "currency": "USD",
+        "cents": -950.5
+      }
+    },
+    "signature": "mKV5SOkKVsrXPEw4Xy5be8ON4OgKVyMnuuvMb6+ZQCl6NSc5yyaVHFySUpsWVdIlV3BVtonPnW79zONMIn/fDQ=="
+  }
+}

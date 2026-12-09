@@ -52,10 +52,16 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["witness_did", "signature"],
+        "description": "A co-signature (spec §5.1). Writers emit the co-signer under `witness_did`. Readers also accept it under `signer_did`, an older name; when both are present `witness_did` governs.",
+        "required": ["signature"],
+        "anyOf": [
+          { "required": ["witness_did"] },
+          { "required": ["signer_did"] }
+        ],
         "additionalProperties": false,
         "properties": {
           "witness_did": { "$ref": "common.schema.json#/$defs/didKey" },
+          "signer_did": { "$ref": "common.schema.json#/$defs/didKey" },
           "signature": { "$ref": "common.schema.json#/$defs/base64Ed25519Signature" }
         }
       }

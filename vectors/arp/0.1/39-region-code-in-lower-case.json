@@ -1,0 +1,32 @@
+{
+  "id": "39-region-code-in-lower-case",
+  "description": "jurisdiction.action_locus is `us-ma`. A region is an ISO 3166 code in upper case. The signature is valid. A conforming verifier MUST reject.",
+  "spec_ref": "spec.md §8",
+  "expected_outcome": "schema_fail",
+  "verifier_mode": "strict",
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE="
+  },
+  "receipt": {
+    "version": "arp/0.1",
+    "receipt_id": "39393939-3939-4939-8939-393939393939",
+    "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+    "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+    "issued_at": "2026-05-21T22:45:00Z",
+    "action": {
+      "category": "purchase",
+      "human_summary": "Paid Toscanini's $9.50 for two scoops.",
+      "outcome": "completed",
+      "counterparty_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp",
+      "amount": {
+        "currency": "USD",
+        "cents": -950
+      }
+    },
+    "jurisdiction": {
+      "action_locus": "us-ma"
+    },
+    "signature": "tl+RFU/+rLn3sVZX/CBHB1Sq8OX4N9ZlasXfain/E2KO8awO3IRUW7+OTBgB3Gys+L8nxJpNCghCPFRek4hLCg=="
+  }
+}

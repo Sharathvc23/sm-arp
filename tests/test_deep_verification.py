@@ -286,7 +286,11 @@ def test_published_score_must_be_the_finite_number(value: object) -> None:
 def test_published_zero_score_must_still_be_a_number(value: object) -> None:
     me = Identity.generate()
     r = issue_receipt(
-        me, principal_did=me.did, action=build_action(category="other", human_summary="x.")
+        me,
+        principal_did=me.did,
+        action=build_action(
+            category="other", human_summary="x.", machine_payload={"action_type_label": "x"}
+        ),
     )
     led = vrp.build_ledger(subject="s", receipts=[r], is_valid=_valid, as_of="x")
     assert led["reputation_score"] == 0.0

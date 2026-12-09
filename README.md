@@ -68,9 +68,16 @@ receipt.
 In both modes the structure stage checks the format of every identifier: `receipt_id`,
 the DIDs, `issued_at` (which must also name a real instant), `previous_receipt_hash`
 and the action's receipt references. Each must match as a whole, so an id followed by
-a line feed is rejected. The shape of the other `evidence`, `jurisdiction`,
-`accessibility` and `extensions` members is constrained by the JSON Schemas in
-`schema/arp/0.1/`, which the conformance harness applies and the library does not.
+a line feed is rejected.
+
+The structure stage also checks the shape of every other member, as the JSON Schemas
+in `schema/arp/0.1/` give it: `action` (no member the schema does not define, `amount`
+as a currency code and a whole number of cents, the `machine_payload` a category
+requires), `authority_chain`, `evidence`, `jurisdiction`, `accessibility` and
+`extensions`. A receipt the schemas reject is rejected by `verify_receipt`, in both
+modes. Tolerant mode forgives two things only: a top-level member and a category this
+version does not know. `issue_receipt` raises `ValueError` rather than sign a receipt
+the structure stage would reject.
 
 The receipt logs are append-only. `IssuerLog` (an issuer's own log) refuses a receipt
 that rewrites one it holds, forks the chain, or does not extend the issuer's current
@@ -84,9 +91,12 @@ are **detached evidence** (spec §5.1): appending one after issuance leaves the 
 signature and the chain link intact — `sm_arp.vrp.cosign_receipt` / `is_corroborated`
 read and write them.
 
-`sm_arp`'s verifier is tested against the canonical 34-vector corpus, and the 32
+`sm_arp`'s verifier is tested against the canonical 41-vector corpus, and the 32
 `arp/0.2` vectors, and asserted to reach the conformance harness's verdict on every
-vector, so the library and the harness cannot disagree on any vector.
+vector, so the library and the harness cannot disagree on any vector. Beyond the
+vectors, `sm_arp/tests/test_schema_shape.py` gives 10,000 randomly altered, validly
+signed receipts to the library and to the JSON Schemas and requires the same answer
+on each.
 
 ### `arp/0.2`: a purchase carries the grant it was made under
 
@@ -375,7 +385,7 @@ Things to know:
 - `spec/arp/0.1/dat-companion.md` — the Delegated Authority Token sketch the authority chain references.
 - `schema/arp/0.1/` — JSON Schemas (Draft 2020-12) for the receipt envelope.
 - `schema/arp/0.2/` — the `arp/0.2` receipt schema, which refers to the 0.1 schemas for everything but `version`.
-- `vectors/arp/0.1/` — 34 language-agnostic receipt vectors.
+- `vectors/arp/0.1/` — 41 language-agnostic receipt vectors.
 - `vectors/arp/0.2/` — 32 `arp/0.2` vectors, each with the grants and revocations its verifier holds.
 - `vectors/arp/0.2-cosign/` — 8 co-sign requests that carry grants.
 - `vectors/arp/0.1-pq-signatures/` — 10 vectors for the optional post-quantum signatures extension (not part of the corpus above).
