@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import base64
 import re
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from cryptography.exceptions import InvalidSignature
@@ -118,7 +119,7 @@ def check_cosign_response(receipt: dict[str, Any], response: object) -> tuple[st
     return "invalid_response", "unknown status"
 
 
-def _amount(action: dict[str, Any]) -> tuple[str, int] | None | bool:
+def _amount(action: dict[str, Any]) -> tuple[str, int] | bool | None:
     """``(currency, cents)``; ``None`` when the action has no amount; ``False`` when
     it has one that is not an object with a string currency and an integer cents.
     An integer is a JSON number with no fractional part: ``1250.0`` is ``1250``
@@ -139,10 +140,21 @@ def _amount(action: dict[str, Any]) -> tuple[str, int] | None | bool:
     return currency, cents
 
 
-def verify_pair(counterpart: dict[str, Any], original: dict[str, Any]) -> tuple[bool, str]:
-    """§4.2, items 1 to 7 in order. Returns ``(accepted, detail)``."""
+def verify_pair(
+    counterpart: dict[str, Any],
+    original: dict[str, Any],
+    *,
+    grants: Mapping[str, dict[str, Any]] | None = None,
+    revocations: Sequence[Any] | None = None,
+) -> tuple[bool, str]:
+    """§4.2, items 1 to 7 in order. Returns ``(accepted, detail)``.
+
+    ``grants`` and ``revocations`` are what the verifier holds for the authority
+    rules of ``arp/0.2`` (``spec/arp/0.2/spec.md`` §4), as on
+    :func:`conformance.arp.verify_receipt`. They apply to both receipts.
+    """
     for name, receipt in (("counterpart", counterpart), ("original", original)):
-        verdict = verify_receipt(receipt)
+        verdict = verify_receipt(receipt, grants=grants, revocations=revocations)
         # Item 1 is the signature check (``spec.md`` §6.3). No predecessor is
         # given here, so the only ``hash_chain`` verdict possible is "the prior
         # was not provided", for a receipt whose schema and signatures passed.

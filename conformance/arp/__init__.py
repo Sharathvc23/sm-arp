@@ -1,9 +1,10 @@
-"""ARP v0.1 conformance harness.
+"""ARP conformance harness, for ``arp/0.1`` and ``arp/0.2``.
 
 Public entry points:
 
     verify_receipt(receipt: dict, *, mode: str = "strict", prior_receipts=None,
                    originals=None, now=None, max_skew_seconds=None,
+                   grants=None, revocations=None,
                    pq_policy="auto", pq_key_resolver=None, pq_binding_store=None,
                    pq_trust_inline_pub=False, pq_pin_new=False) -> VerificationResult
 
@@ -13,6 +14,11 @@ when the caller supplies the context it needs: ``issued_at`` freshness against a
 reference instant (``now``, spec §3.3), a reversal's issuer against the original
 it reverses (``originals``, spec §4.2), and the hash chain (``prior_receipts``,
 spec §6.4; ``compute_chain_link(prior_receipt)`` gives the link).
+
+The receipt's ``version`` selects the schema. An ``arp/0.2`` receipt is the same
+envelope with two mandatory authority rules (``spec/arp/0.2/spec.md`` §3, §4),
+checked with the ``grants`` and ``revocations`` the verifier holds. See
+:func:`verify_authority`.
 
 A receipt that carries post-quantum signatures (the optional profile in
 ``spec/arp/0.1/pq-signatures.md``) has them checked after the Ed25519 signature,
@@ -33,7 +39,8 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
-from collections.abc import Callable, Mapping
+import re
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
@@ -46,7 +53,16 @@ from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
 
-SCHEMA_DIR = Path(__file__).resolve().parent.parent.parent / "schema" / "arp" / "0.1"
+SCHEMA_ROOT = Path(__file__).resolve().parent.parent.parent / "schema" / "arp"
+# The directory every definition lives in. ``arp/0.2`` adds one file, its own
+# ``receipt.schema.json``, which references these.
+SCHEMA_DIR = SCHEMA_ROOT / "0.1"
+SUPPORTED_VERSIONS = ("arp/0.1", "arp/0.2")
+# arp/0.2 §4: an action in one of these categories needs a grant the verifier holds.
+HIGH_STAKES_CATEGORIES = frozenset(
+    {"purchase", "payment_sent", "payment_received", "commitment_entered"}
+)
+AUTHORITY_CATEGORIES = frozenset({"authority_granted", "authority_revoked"})
 
 
 # ── public types ───────────────────────────────────────────────────
@@ -156,9 +172,32 @@ def _load_registry() -> Registry:
     return registry
 
 
-_REGISTRY = _load_registry()
-_RECEIPT_SCHEMA = _load_schema(SCHEMA_DIR / "receipt.schema.json")
-_VALIDATOR = Draft202012Validator(_RECEIPT_SCHEMA, registry=_REGISTRY)
+def _build_validators() -> dict[str, Draft202012Validator]:
+    """One validator per wire version, keyed by the ``version`` value.
+
+    The ``arp/0.2`` receipt schema references the ``arp/0.1`` files by relative
+    path, which resolves against its ``$id`` to their ``$id``s. It is registered
+    under its ``$id`` only: the bare-filename alias belongs to the 0.1 file.
+    """
+    registry = _load_registry()
+    validators: dict[str, Draft202012Validator] = {}
+    for version in SUPPORTED_VERSIONS:
+        schema = _load_schema(SCHEMA_ROOT / version.rsplit("/", 1)[-1] / "receipt.schema.json")
+        resource = Resource.from_contents(schema, default_specification=DRAFT202012)
+        registry = registry.with_resource(uri=schema["$id"], resource=resource)
+        validators[version] = Draft202012Validator(schema, registry=registry)
+    return validators
+
+
+_VALIDATORS = _build_validators()
+# ``rfc3339Timestamp`` as the schema spells it, matched as a whole value.
+_RFC3339 = re.compile(
+    _whole_value_pattern(
+        json.loads((SCHEMA_DIR / "common.schema.json").read_text())["$defs"]["rfc3339Timestamp"][
+            "pattern"
+        ]
+    )
+)
 
 
 # ── core verification ──────────────────────────────────────────────
@@ -684,9 +723,22 @@ def _authenticate(
 
 
 def validate_schema(receipt: dict[str, Any]) -> VerificationResult:
-    """Run the receipt against the JSON Schema. Returns failure on first error."""
+    """Run the receipt against the JSON Schema for its ``version``. Returns
+    failure on first error. A version this harness does not implement is a
+    failure: a verifier must not fall back to the rules of another version."""
+    version = receipt.get("version") if isinstance(receipt, dict) else None
+    validator = _VALIDATORS.get(version) if isinstance(version, str) else None
+    if validator is None:
+        if isinstance(receipt, dict) and "version" in receipt:
+            return VerificationResult(
+                False,
+                "schema",
+                f"unsupported version {str(version)[:40]!r}; expected one of {SUPPORTED_VERSIONS}",
+            )
+        # Not an object, or no version: let the schema say what is missing.
+        validator = _VALIDATORS[SUPPORTED_VERSIONS[0]]
     try:
-        errors = list(_VALIDATOR.iter_errors(receipt))
+        errors = list(validator.iter_errors(receipt))
     except _UNPROCESSABLE as e:
         # Nested beyond what the validator can walk: a verdict, not an error.
         return VerificationResult(
@@ -797,6 +849,191 @@ def verify_reversal(
     return _finish(result, stage)
 
 
+def _instant(value: object) -> datetime | None:
+    """The instant an RFC 3339 timestamp names, or ``None``: not a string, not
+    the syntax the schema allows, no such date, or no UTC offset."""
+    if not isinstance(value, str) or not _RFC3339.search(value):
+        return None
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return parsed if parsed.utcoffset() is not None else None
+
+
+def _revoked(
+    grant_id: str, grant: dict[str, Any], issued: datetime, revocations: Sequence[Any]
+) -> str | None:
+    """Spec 0.1 §4.5 step 8: why the grant no longer stood at ``issued``, or ``None``.
+
+    A held revocation counts when it names this grant, its ``principal_did`` and
+    ``issuer_did`` are both the grant's principal, its Ed25519 signature
+    verifies, and its ``issued_at`` is earlier than ``issued`` (one that does not
+    parse is treated as earlier). Anything else in ``revocations`` is ignored.
+    """
+    principal = grant.get("principal_did")
+    for revocation in revocations:
+        if not isinstance(revocation, dict):
+            continue
+        action = revocation.get("action")
+        if not isinstance(action, dict) or action.get("category") != "authority_revoked":
+            continue
+        payload = action.get("machine_payload")
+        if not isinstance(payload, dict) or payload.get("revokes_receipt_id") != grant_id:
+            continue
+        if revocation.get("principal_did") != principal:
+            continue
+        if revocation.get("issuer_did") != principal:
+            continue
+        revoked_at = _instant(revocation.get("issued_at"))
+        if revoked_at is not None and revoked_at >= issued:
+            continue
+        if not verify_signature(revocation).ok:
+            continue
+        return f"grant {grant_id} was revoked before this action"
+    return None
+
+
+def _check_revocations(revocations: Sequence[Any] | None) -> None:
+    """Text and one-shot iterators are caller bugs that would hide a held
+    revocation: raise rather than verify without it."""
+    if revocations is None:
+        return
+    if (
+        isinstance(revocations, (str, bytes, bytearray, Mapping))
+        or iter(revocations) is revocations
+    ):
+        raise TypeError("revocations is a list or tuple of receipts")
+
+
+def verify_authority(
+    receipt: dict[str, Any],
+    *,
+    grants: Mapping[str, dict[str, Any]] | None = None,
+    revocations: Sequence[Any] | None = None,
+    pq_policy: str = "auto",
+    pq_key_resolver: PQKeyResolver | None = None,
+    pq_binding_store: Any = None,
+    pq_trust_inline_pub: bool = False,
+) -> VerificationResult:
+    """The authority rules of ``arp/0.2`` (``spec/arp/0.2/spec.md`` §3, §4).
+
+    Accepts every ``arp/0.1`` receipt without looking: an authority chain is
+    optional in 0.1, and this harness does not run that optional check.
+
+    For an ``arp/0.2`` receipt:
+
+    * §3. An ``authority_granted`` or ``authority_revoked`` receipt must be
+      issued by its principal (``issuer_did == principal_did``).
+    * §4. An action in :data:`HIGH_STAKES_CATEGORIES` must name a grant in
+      ``action.granted_by_receipt_id``, the verifier must hold that grant in
+      ``grants`` (keyed by ``receipt_id``), and the grant must pass every step
+      of spec 0.1 §4.5 with no delegate exception: it is the receipt the key
+      names, its signature verifies, it is an ``authority_granted`` receipt
+      issued by this action's principal, it has not expired at this action's
+      ``issued_at`` (compared as instants), its scope covers the category, and
+      it names this action's issuer as the grantee. With ``revocations`` (the
+      ``authority_revoked`` receipts the verifier holds), a grant its principal
+      revoked before the action is rejected.
+    * An action in another category may name a grant. It is checked the same
+      way when ``grants`` is given, and not evaluated otherwise.
+
+    The grant is authenticated under the post-quantum arguments, which mean what
+    they mean on :func:`verify_receipt`. Nothing is pinned here.
+    """
+    _check_pq_args(pq_policy, pq_key_resolver, pq_binding_store, pq_trust_inline_pub, False)
+    _check_revocations(revocations)
+    return _authority(
+        receipt,
+        grants,
+        revocations,
+        policy=pq_policy,
+        key_resolver=pq_key_resolver,
+        binding_store=pq_binding_store,
+        trust_inline_pub=pq_trust_inline_pub,
+        pin_new=False,
+    )
+
+
+def _refused(detail: str) -> VerificationResult:
+    return VerificationResult(False, "authority", detail)
+
+
+def _authority(
+    receipt: dict[str, Any],
+    grants: Mapping[str, dict[str, Any]] | None,
+    revocations: Sequence[Any] | None,
+    **pq: Any,
+) -> VerificationResult:
+    if not isinstance(receipt, dict) or receipt.get("version") != "arp/0.2":
+        return VerificationResult.accepted()
+    action = receipt.get("action")
+    if not isinstance(action, dict):
+        return _refused("receipt has no action object")
+    category = action.get("category")
+    principal = receipt.get("principal_did")
+    high_stakes = isinstance(category, str) and category in HIGH_STAKES_CATEGORIES
+
+    authority = isinstance(category, str) and category in AUTHORITY_CATEGORIES
+    if authority and receipt.get("issuer_did") != principal:
+        return _refused(f"an {category} receipt must be issued by its principal")
+
+    grant_id = action.get("granted_by_receipt_id")
+    if not grant_id:
+        if high_stakes:
+            return _refused(f"a {category!r} action must name its grant in granted_by_receipt_id")
+        return VerificationResult.accepted()
+    if not isinstance(grant_id, str):
+        return _refused("granted_by_receipt_id is not a string")
+    if grants is None:
+        if high_stakes:
+            return _refused(f"a {category!r} action needs its grant {grant_id}, and none is held")
+        return VerificationResult.accepted()  # an optional reference, not evaluated
+
+    grant = grants.get(grant_id)
+    if grant is None:
+        return _refused(f"grant {grant_id} not found")
+    if not isinstance(grant, dict) or not isinstance(grant.get("action"), dict):
+        return _refused(f"grant {grant_id} is not a receipt object")
+    if grant.get("receipt_id") != grant_id:
+        return _refused(f"grant index key {grant_id} does not match the grant's receipt_id")
+    authentic = _authenticate(grant, **pq)
+    if not authentic.ok:
+        return _refused(f"grant {grant_id} signature: {authentic.detail}")
+    if not isinstance(principal, str) or grant.get("principal_did") != principal:
+        return _refused("the grant names another principal")
+    if grant.get("issuer_did") != principal:
+        return _refused(f"grant {grant_id} was not issued by its principal")
+    if grant["action"].get("category") != "authority_granted":
+        return _refused(f"{grant_id} is not an authority_granted receipt")
+    payload = grant["action"].get("machine_payload")
+    if not isinstance(payload, dict):
+        return _refused(f"grant {grant_id} has no machine_payload")
+    expires = _instant(payload.get("grant_expires_at"))
+    if expires is None:
+        return _refused("grant_expires_at is missing or not an RFC 3339 timestamp")
+    issued = _instant(receipt.get("issued_at"))
+    if issued is None:
+        return _refused("issued_at is not an RFC 3339 timestamp")
+    if expires <= issued:
+        return _refused(f"grant {grant_id} had expired at this action's issued_at")
+    scope = payload.get("granted_scope")
+    if not isinstance(scope, list) or not scope:
+        return _refused("granted_scope is missing or empty")
+    if category not in scope and "*" not in scope:
+        return _refused(f"category {category!r} is outside the grant's scope")
+    grantee = payload.get("granted_to_did")
+    if not isinstance(grantee, str) or not grantee:
+        return _refused("granted_to_did is missing")
+    if grantee != receipt.get("issuer_did"):
+        return _refused("this action's issuer is not the grantee")
+    if revocations is not None:
+        revoked = _revoked(grant_id, grant, issued, revocations)
+        if revoked is not None:
+            return _refused(revoked)
+    return VerificationResult.accepted()
+
+
 def _finish(result: VerificationResult, stage: _PinStage | None) -> VerificationResult:
     """Write the staged pins, only for an accepted result (pin last)."""
     if stage is None or not result.ok:
@@ -861,6 +1098,8 @@ def verify_receipt(
     originals: Mapping[str, dict[str, Any]] | None = None,
     now: datetime | None = None,
     max_skew_seconds: int | None = None,
+    grants: Mapping[str, dict[str, Any]] | None = None,
+    revocations: Sequence[Any] | None = None,
     pq_policy: str = "auto",
     pq_key_resolver: PQKeyResolver | None = None,
     pq_binding_store: Any = None,
@@ -891,7 +1130,13 @@ def verify_receipt(
       5. Reversal issuer (only when ``originals`` is supplied, keyed by
          ``receipt_id``): see :func:`verify_reversal`. The original is
          authenticated under the same post-quantum arguments.
-      6. Hash chain verification (if previous_receipt_hash present AND
+      6. Authority (``arp/0.2`` receipts only, and always for them): a grant
+         or revocation is issued by its principal, and an action in a
+         high-stakes category has a valid grant among ``grants`` (keyed by
+         ``receipt_id``) that no receipt in ``revocations`` withdrew first.
+         Such an action is rejected when ``grants`` is not given. See
+         :func:`verify_authority`.
+      7. Hash chain verification (if previous_receipt_hash present AND
          a matching prior receipt is supplied via ``prior_receipts`` keyed
          by hash)
 
@@ -909,12 +1154,14 @@ def verify_receipt(
     without a store, or either switch under ``"classical"`` also raise. A bad
     receipt never raises: whatever its shape, size or depth, it gets a verdict.
 
-    This harness has no authority-chain stage (spec §4.5), so the grant half of
-    pq-signatures.md §5.5 is not exercised through it.
+    For an ``arp/0.1`` receipt this harness does not run the optional
+    authority-chain check (spec §4.5). ``revocations`` given as text, a mapping
+    or a one-shot iterator raises ``TypeError``.
     """
     if mode not in VERIFIER_MODES:
         raise ValueError(f"unknown verifier mode {mode!r}; expected one of {VERIFIER_MODES}")
     _check_pq_args(pq_policy, pq_key_resolver, pq_binding_store, pq_trust_inline_pub, pq_pin_new)
+    _check_revocations(revocations)
     window = DEFAULT_MAX_SKEW_SECONDS if max_skew_seconds is None else max_skew_seconds
     if now is None:
         if max_skew_seconds is not None:
@@ -929,7 +1176,10 @@ def verify_receipt(
         "trust_inline_pub": pq_trust_inline_pub,
         "pin_new": pq_pin_new,
     }
-    return _finish(_receipt(receipt, mode, prior_receipts, originals, now, window, pq), stage)
+    return _finish(
+        _receipt(receipt, mode, prior_receipts, originals, now, window, grants, revocations, pq),
+        stage,
+    )
 
 
 def _receipt(
@@ -939,6 +1189,8 @@ def _receipt(
     originals: Mapping[str, dict[str, Any]] | None,
     now: datetime | None,
     window: int,
+    grants: Mapping[str, dict[str, Any]] | None,
+    revocations: Sequence[Any] | None,
     pq: dict[str, Any],
 ) -> VerificationResult:
     schema_res = validate_schema(receipt)
@@ -958,6 +1210,10 @@ def _receipt(
         reversal_res = _reversal(receipt, originals, **pq)
         if not reversal_res.ok:
             return _with_pq(reversal_res, pq_res)
+
+    authority_res = _authority(receipt, grants, revocations, **pq)
+    if not authority_res.ok:
+        return _with_pq(authority_res, pq_res)
 
     prev_hash = receipt.get("previous_receipt_hash")
     if prev_hash:
@@ -1017,15 +1273,19 @@ def compute_chain_link(prior_receipt: dict[str, Any]) -> str:
 
 
 __all__ = [
+    "AUTHORITY_CATEGORIES",
     "DEFAULT_MAX_SKEW_SECONDS",
+    "HIGH_STAKES_CATEGORIES",
     "MAX_DID_KEY_CHARS",
     "PQ_EXTENSION_KEY",
     "PQ_POLICIES",
+    "SUPPORTED_VERSIONS",
     "VERIFIER_MODES",
     "PQKeyResolver",
     "VerificationResult",
     "compute_chain_link",
     "validate_schema",
+    "verify_authority",
     "verify_freshness",
     "verify_pq_signatures",
     "verify_receipt",

@@ -1,0 +1,33 @@
+{
+  "id": "10-grant-issued-by-agent",
+  "description": "An authority_granted receipt that names the principal and is issued and signed by the agent it grants to. Its signature verifies. In arp/0.2 a grant MUST be issued by its principal.",
+  "spec_ref": "spec.md §3",
+  "expected_outcome": "authority_fail",
+  "verifier_mode": "strict",
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE=",
+    "other": "YXJwLXZlY3Rvci1vdGhlci1pc3N1ZXItc2VlZDMyYiE="
+  },
+  "receipt": {
+    "version": "arp/0.2",
+    "receipt_id": "10101010-1010-4010-8010-101010101010",
+    "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+    "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+    "issued_at": "2026-06-01T09:00:00Z",
+    "action": {
+      "category": "authority_granted",
+      "human_summary": "Authorized my shopping agent to buy and pay on my behalf until the end of 2026.",
+      "outcome": "completed",
+      "machine_payload": {
+        "granted_to_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+        "granted_scope": [
+          "purchase",
+          "payment_sent"
+        ],
+        "grant_expires_at": "2027-01-01T00:00:00Z"
+      }
+    },
+    "signature": "aaLRHSANe6UZHiAiN9+cbVzAoIuf7B8OoJS3uXlD8lfDiT1B4xaB2XgoFCpR6nJvEJtZ9wWnBYJhD6crjuzqDg=="
+  }
+}

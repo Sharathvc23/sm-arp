@@ -1,0 +1,25 @@
+{
+  "id": "23-unknown-version",
+  "description": "version is arp/0.3, which this specification does not define. The signature is valid. A verifier MUST reject a version it does not implement and MUST NOT fall back to the rules of another.",
+  "spec_ref": "spec.md §2",
+  "expected_outcome": "schema_fail",
+  "verifier_mode": "strict",
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE=",
+    "other": "YXJwLXZlY3Rvci1vdGhlci1pc3N1ZXItc2VlZDMyYiE="
+  },
+  "receipt": {
+    "version": "arp/0.3",
+    "receipt_id": "23232323-2323-4323-8323-232323232323",
+    "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+    "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+    "issued_at": "2026-06-10T12:00:00Z",
+    "action": {
+      "category": "message_sent",
+      "human_summary": "Sent a message under a version that does not exist.",
+      "outcome": "completed"
+    },
+    "signature": "TCGaG6wFPXwkmPOLueqk2XHmCfBDeGqhtCprE3kmEesKjHLfJqANyg71EccBgv+d7JgRD+3P0uB9gUsx0icGDw=="
+  }
+}

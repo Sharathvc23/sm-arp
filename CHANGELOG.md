@@ -1,5 +1,88 @@
 # Changelog — sm-arp
 
+## 0.7.0 — `arp/0.2`: a purchase carries the grant it was made under
+
+### New: `arp/0.2` (`spec/arp/0.2/spec.md`)
+
+`arp/0.2` is the `arp/0.1` receipt with another `version` value and two rules a
+verifier applies to receipts of that version:
+
+- **A grant or revocation is issued by its principal.** An `authority_granted` or
+  `authority_revoked` receipt whose `issuer_did` is not its `principal_did` is
+  rejected. There is no delegate exception: `trusted_grant_issuers` is not consulted
+  for an `arp/0.2` receipt.
+- **A high-stakes action carries its grant.** A receipt in `purchase`,
+  `payment_sent`, `payment_received` or `commitment_entered`
+  (`HIGH_STAKES_CATEGORIES`) must name a grant in `action.granted_by_receipt_id`, and
+  the verifier must hold that grant and find it valid by every step of spec 0.1 §4.5.
+  **`verify_receipt` rejects such a receipt when `grants` is not given.**
+
+**Nothing changes for an `arp/0.1` receipt**, and `issue_receipt` still writes
+`arp/0.1` unless asked.
+
+- `issue_receipt(..., version="arp/0.2")`. It raises `ValueError` for an `arp/0.2`
+  receipt that breaks either rule as far as the receipt alone shows, and for a version
+  it does not implement.
+- `verify_receipt` and `verify_authority_chain` apply the rules to an `arp/0.2`
+  receipt. Failures are at stage `authority_chain`.
+- `verify_receipt(r, accept_versions=("arp/0.2",))`. The issuer chooses the version,
+  so an agent with no grant can still issue a purchase as `arp/0.1`, and it verifies as
+  it always has. A verifier that relies on the new rules says which versions it
+  accepts; any other is rejected at stage `structure`. The default accepts both.
+- New names: `ARP_VERSION_0_2`, `SUPPORTED_VERSIONS`, `HIGH_STAKES_CATEGORIES`,
+  `AUTHORITY_CATEGORIES`.
+
+### Behaviour change: a version the library does not implement
+
+`verify_receipt` rejected any `version` other than `arp/0.1` at stage `structure`. It
+now accepts `arp/0.2`. A deployment that must keep refusing `arp/0.2` receipts passes
+`accept_versions=("arp/0.1",)`.
+
+### New: a grant can travel with the receipt (`spec/arp/0.2/spec.md` §5)
+
+A counterparty asked to co-sign an `arp/0.2` purchase needs the buyer's grant.
+
+- `cosign_request(receipt, grants=[...])` adds an optional `grants` member to the
+  request. `answer_cosign_request` adds carried grants to its `grants` option before it
+  verifies. A carried grant counts only if the receipt's principal signed it, a grant
+  the co-signer already holds under the same `receipt_id` is kept, and revocation
+  status is never taken from the request. A malformed `grants` member is
+  `malformed_request`.
+- A co-signer that passes `revocations` or `trusted_grant_issuers` and no `grants` of
+  its own no longer gets `ValueError` from `answer_cosign_request`: the grant index is
+  the carried grants, or empty. Otherwise the sender would decide whether the call
+  raises, by sending a grant or not. A receipt that names a grant nobody supplied is
+  refused as `invalid_receipt`.
+- `answer_cosign_request(..., counterpart_grants=[...])` sends the co-signer's own
+  grants with its counterpart receipt. `apply_cosign_response(receipt, response,
+  **verify_options)` now takes verify options and uses the grants a response carries
+  when it checks the counterpart.
+- `issue_counterpart(..., verify_options={...})`. Before this, the original and the
+  pair were verified with no options, so an `arp/0.2` purchase could not be given a
+  counterpart at all.
+- `carried_grants(message)` and `MAX_CARRIED_GRANTS` (8).
+- The request and response `type` values are unchanged. An older counterparty ignores
+  the member.
+
+### Conformance harness and CLI
+
+- `conformance.arp.verify_receipt(receipt, grants=..., revocations=...)` and
+  `verify_authority`, with failures at stage `authority`. The harness picks the schema
+  by `version` and reports an unknown one as `unsupported version`.
+  `conformance.arp.cosign.verify_pair` takes `grants` and `revocations`.
+- `schema/arp/0.2/receipt.schema.json` fixes `version` and refers to the 0.1 schemas
+  for every other member.
+- `arp issue`, `arp grant` and `arp revoke` take `--arp-version`. `arp verify` uses the
+  grants and revocations in the file it is given. `arp vectors list` and `arp vectors
+  run` take `--corpus 0.2`.
+
+### Vectors
+
+`vectors/arp/0.2/` has 23 vectors, each with the `grants` and `revocations` its
+verifier holds: 9 that verify, 13 that fail an authority rule with a valid signature
+(`authority_fail`), and one with an unknown version. `vectors/arp/0.1/` is unchanged,
+and so is the badge's `suite_digest`, which pins that corpus only.
+
 ## 0.6.2 — an identifier has one accepted form
 
 ### Behaviour change: `verify_receipt` checks every identifier's format (spec §3.3)

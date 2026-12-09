@@ -5,6 +5,15 @@ fluid working draft until v0.1 RC: changes accumulate here against the latest `m
 
 ## Unreleased — key rule for verifiers; neutral badge path
 
+- **`arp/0.2` is specified in [`../0.2/spec.md`](../0.2/spec.md).** It keeps this
+  envelope and adds two authority rules for receipts of that version. Nothing changes
+  for an `arp/0.1` receipt. §12.3 now says what coexisting with another version means:
+  a receipt of a version the verifier does not implement is rejected, never verified
+  by the `arp/0.1` rules. §7 and §18 no longer say what v0.2 "will" do.
+- `cosign.md` §3.1, §3.2: the request and the response may carry an optional `grants`
+  member, the grants a receipt relies on (`../0.2/spec.md` §5). The `type` values are
+  unchanged and an implementation that does not know the member ignores it. Schema:
+  `carriedGrants` in `schema/arp/0.1/cosign.schema.json`.
 - **New optional companion, `cosign.md`: co-signing between two agents.** `spec.md` §5.1
   defines a counterparty's co-signature and nothing around it. The companion adds, for
   implementations that choose it: what a counterparty **MUST** check before co-signing

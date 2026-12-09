@@ -1,0 +1,55 @@
+{
+  "id": "18-grant-names-another-principal",
+  "description": "A valid grant to this agent, issued by a different principal than the one this purchase is made for.",
+  "spec_ref": "spec.md §4; spec 0.1 §4.5 step 3",
+  "expected_outcome": "authority_fail",
+  "verifier_mode": "strict",
+  "grants": [
+    {
+      "version": "arp/0.2",
+      "receipt_id": "a0a0a0a0-a0a0-4a0a-8a0a-a0a0a0a0a0a0",
+      "issuer_did": "did:key:z6MkvubQ1Kmo5kZTBcCbpbML9dErFiTHPrkLRFk19PE3C4Sp",
+      "principal_did": "did:key:z6MkvubQ1Kmo5kZTBcCbpbML9dErFiTHPrkLRFk19PE3C4Sp",
+      "issued_at": "2026-06-01T09:00:00Z",
+      "action": {
+        "category": "authority_granted",
+        "human_summary": "Authorized my shopping agent to buy and pay on my behalf until the end of 2026.",
+        "outcome": "completed",
+        "machine_payload": {
+          "granted_to_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+          "granted_scope": [
+            "purchase",
+            "payment_sent"
+          ],
+          "grant_expires_at": "2027-01-01T00:00:00Z"
+        }
+      },
+      "signature": "wehZxQD9ADJvpvEnKDP+3mydJRUlxC4RNVqK/R4u2Ri8MqfNTdcaK9icSnaoBp4VI57bmRZQj2soP1SuGkXjBA=="
+    }
+  ],
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE=",
+    "other": "YXJwLXZlY3Rvci1vdGhlci1pc3N1ZXItc2VlZDMyYiE="
+  },
+  "receipt": {
+    "version": "arp/0.2",
+    "receipt_id": "18181818-1818-4818-8818-181818181818",
+    "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+    "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+    "issued_at": "2026-06-10T12:00:00Z",
+    "action": {
+      "category": "purchase",
+      "human_summary": "Bought a paperback from Harbor Books ($23.99).",
+      "outcome": "completed",
+      "counterparty_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp",
+      "counterparty_label": "Harbor Books",
+      "amount": {
+        "currency": "USD",
+        "cents": -2399
+      },
+      "granted_by_receipt_id": "a0a0a0a0-a0a0-4a0a-8a0a-a0a0a0a0a0a0"
+    },
+    "signature": "5JB2yiJOMMWe62ErNcOuZCShcX0k7PZEEvoskI3g5n+N3xTWN9IFvgDveq3/MYdnz2AdwXtU6M5ZVBVxv9BbDg=="
+  }
+}

@@ -12,6 +12,7 @@ do not address.
 - [Portable Evidence, Local Trust](https://datatracker.ietf.org/doc/draft-chandra-portable-evidence-local-trust/) — related IETF Internet-Draft that cites ARP receipts and the verifiable reputation module.
 - **[WHITEPAPER.md](./WHITEPAPER.md)** — motivation, design choices, and how ARP fits the portfolio.
 - **[spec/arp/0.1/spec.md](./spec/arp/0.1/spec.md)** — the canonical normative document (RFC-style).
+- **[spec/arp/0.2/spec.md](./spec/arp/0.2/spec.md)** — `arp/0.2`: the same receipt, with two rules about authority that a verifier must apply. `arp/0.1` receipts stay valid.
 - **[spec/arp/0.1/pq-signatures.md](./spec/arp/0.1/pq-signatures.md)** — optional extension: a post-quantum (ML-DSA, FIPS 204) signature next to the Ed25519 one. The wire version stays `arp/0.1`.
 - **[THREATMODEL.md](./THREATMODEL.md)** — what a receipt does and does not prove, threats A1–A11, the delegation/transparency trust-rung roadmap, and a verifier checklist.
 
@@ -83,9 +84,55 @@ are **detached evidence** (spec §5.1): appending one after issuance leaves the 
 signature and the chain link intact — `sm_arp.vrp.cosign_receipt` / `is_corroborated`
 read and write them.
 
-`sm_arp`'s verifier is tested against the canonical 34-vector corpus and asserted to
-reach the conformance harness's verdict on every vector, so the library and the harness
-cannot disagree on any vector.
+`sm_arp`'s verifier is tested against the canonical 34-vector corpus, and the 23
+`arp/0.2` vectors, and asserted to reach the conformance harness's verdict on every
+vector, so the library and the harness cannot disagree on any vector.
+
+### `arp/0.2`: a purchase carries the grant it was made under
+
+In `arp/0.1` a receipt for a payment verifies whether or not anyone authorised the
+agent to pay. `arp/0.2` ([`spec/arp/0.2/spec.md`](./spec/arp/0.2/spec.md)) is the same
+receipt with two rules a verifier applies:
+
+1. A receipt that grants or revokes authority is issued by its principal.
+2. A receipt for a `purchase`, `payment_sent`, `payment_received` or
+   `commitment_entered` names its grant, and the verifier must hold that grant and
+   find it valid. Without the grant the receipt is rejected.
+
+```python
+from sm_arp import build_action, issue_receipt, verify_receipt
+
+# The principal authorises the agent. The principal's own key signs this.
+grant = issue_receipt(
+    human, principal_did=human.did, version="arp/0.2",
+    action=build_action(
+        category="authority_granted", human_summary="My agent may buy books for me.",
+        machine_payload={"granted_to_did": agent.did, "granted_scope": ["purchase"],
+                         "grant_expires_at": "2027-01-01T00:00:00Z"}))
+
+# The agent acts, and names the grant.
+purchase = issue_receipt(
+    agent, principal_did=human.did, version="arp/0.2",
+    action=build_action(category="purchase", human_summary="Bought a paperback, $23.99.",
+                        amount_cents=-2399, granted_by_receipt_id=grant["receipt_id"]))
+
+verify_receipt(purchase).ok                                           # False: no grant held
+verify_receipt(purchase, grants={grant["receipt_id"]: grant}).ok      # True
+verify_receipt(purchase, grants={...}, revocations=[...])             # and not revoked
+```
+
+- **Nothing changes for `arp/0.1`.** `issue_receipt` still writes `arp/0.1` unless you
+  pass `version="arp/0.2"`, and an `arp/0.1` receipt is verified exactly as before.
+- **The issuer chooses the version.** An agent with no grant can still issue its
+  purchase as `arp/0.1`. If you rely on the rules above, accept only `arp/0.2` where
+  you need them: `verify_receipt(r, accept_versions=("arp/0.2",), grants=...)`.
+- **The grant can travel with the receipt.** `cosign_request(receipt, grants=[grant])`
+  sends it to the counterparty, which checks it like any grant: it counts only if the
+  principal signed it. Whether a grant was revoked is never taken from the sender;
+  pass the revocations you hold as `revocations=`.
+- **What it does not show.** Who the principal is, that a grant was not revoked when
+  you hold no revocations, and limits on amount (a grant lists categories). See
+  `spec/arp/0.2/spec.md` §6.
 
 ### Two agents: co-signing and the counterparty's own receipt (optional)
 
@@ -314,13 +361,16 @@ Things to know:
 - `arp_cli/` — the `arp` command-line tool (`pip install 'sm-arp[cli]'`).
 - `WHITEPAPER.md` — design rationale and portfolio positioning.
 - `spec/arp/0.1/spec.md` — the canonical normative receipt spec (RFC-style).
+- `spec/arp/0.2/spec.md` — `arp/0.2`, a delta over the 0.1 spec: principal-issued grants, and a required grant for purchases, payments and commitments.
 - `spec/arp/0.1/pq-signatures.md` — optional extension: post-quantum (ML-DSA) signatures carried in `extensions`.
 - `spec/arp/0.1/cosign.md` — optional companion: co-signing between two agents and the counterparty's own linked receipt.
 - `spec/arp/0.1/conformance.md` — ARP conformance criteria; points at `sm-conformance` for the badge.
 - `spec/arp/0.1/governance.md` — stewardship and the path to public publication.
 - `spec/arp/0.1/dat-companion.md` — the Delegated Authority Token sketch the authority chain references.
 - `schema/arp/0.1/` — JSON Schemas (Draft 2020-12) for the receipt envelope.
+- `schema/arp/0.2/` — the `arp/0.2` receipt schema, which refers to the 0.1 schemas for everything but `version`.
 - `vectors/arp/0.1/` — 34 language-agnostic receipt vectors.
+- `vectors/arp/0.2/` — 23 `arp/0.2` vectors, each with the grants and revocations its verifier holds.
 - `vectors/arp/0.1-pq-signatures/` — 10 vectors for the optional post-quantum signatures extension (not part of the corpus above).
 - `vectors/arp/0.1-cosign/` — 11 vectors for the optional co-signing companion (not part of the corpus above).
 - `conformance/arp/` — framework-agnostic Python conformance harness for receipts.

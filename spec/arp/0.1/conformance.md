@@ -46,6 +46,20 @@ The ARP conformance suite is `conformance/arp/` — it loads the vectors and
 checks a runtime against (1)–(3). It is framework-agnostic: no framework-specific
 code paths are exercised.
 
+### 2.0 `arp/0.2`
+
+`arp/0.2` ([`../0.2/spec.md`](../0.2/spec.md)) has its own corpus,
+`vectors/arp/0.2/`, run by `conformance/arp/test_arp_v02.py`. Its vectors carry
+what the verifier holds, in `grants` and `revocations`, and add the outcome
+`authority_fail`. A runtime that claims `arp/0.2` meets criteria (1)–(3) above and
+gives every vector of that corpus its documented outcome (`../0.2/spec.md` §7).
+
+Claiming `arp/0.1` does not require `arp/0.2`. An `arp/0.1` verifier rejects an
+`arp/0.2` receipt as a version it does not implement (`spec.md` §12.3).
+
+A conformance badge (§3) attests the `arp/0.1` suite: its `suite_digest` pins
+`vectors/arp/0.1/` only, and adding the `arp/0.2` corpus did not change it.
+
 ### 2.1 Optional profile: post-quantum signatures
 
 `pq-signatures.md` specifies an optional extension: a post-quantum signature

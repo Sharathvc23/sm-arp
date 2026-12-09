@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://stellarminds.ai/schemas/sm-arp/0.2/receipt.schema.json",
+  "title": "ARP Receipt (v0.2)",
+  "description": "Top-level Receipt envelope for ARP v0.2. The envelope is the v0.1 envelope with a different `version`: every other member is defined by the v0.1 schemas this file references. The two rules v0.2 adds are about authority, not shape, and are in spec/arp/0.2/spec.md §3 and §4.",
+  "type": "object",
+  "required": [
+    "version",
+    "receipt_id",
+    "issuer_did",
+    "principal_did",
+    "issued_at",
+    "action",
+    "signature"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": "arp/0.2",
+      "description": "MUST equal 'arp/0.2' for v0.2 receipts."
+    },
+    "receipt_id":    { "$ref": "../0.1/common.schema.json#/$defs/uuidv4" },
+    "issuer_did":    { "$ref": "../0.1/common.schema.json#/$defs/didKey" },
+    "principal_did": { "$ref": "../0.1/common.schema.json#/$defs/didKey" },
+    "issued_at":     { "$ref": "../0.1/common.schema.json#/$defs/rfc3339UtcTimestamp" },
+    "action":        { "$ref": "../0.1/action.schema.json" },
+    "signature":     { "$ref": "../0.1/common.schema.json#/$defs/base64Ed25519Signature" },
+
+    "authority_chain": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "description": "DID or DAT envelope identifier (e.g., 'did:key:z6Mk...' or 'dat:did:key:z6Mki...:grant-uuid')."
+      }
+    },
+    "evidence":      { "$ref": "../0.1/evidence.schema.json" },
+    "previous_receipt_hash": { "$ref": "../0.1/common.schema.json#/$defs/sha256Hash" },
+    "jurisdiction":  { "$ref": "../0.1/jurisdiction.schema.json" },
+    "accessibility": { "$ref": "../0.1/accessibility.schema.json" },
+    "extensions":    { "$ref": "../0.1/common.schema.json#/$defs/extensionsObject" }
+  }
+}

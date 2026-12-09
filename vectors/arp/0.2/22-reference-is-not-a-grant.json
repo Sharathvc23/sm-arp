@@ -1,0 +1,47 @@
+{
+  "id": "22-reference-is-not-a-grant",
+  "description": "granted_by_receipt_id names a receipt the principal issued, but it is a message_sent receipt, not an authority_granted one.",
+  "spec_ref": "spec.md §4; spec 0.1 §4.5 step 4",
+  "expected_outcome": "authority_fail",
+  "verifier_mode": "strict",
+  "grants": [
+    {
+      "version": "arp/0.2",
+      "receipt_id": "a2a2a2a2-a2a2-4a2a-8a2a-a2a2a2a2a2a2",
+      "issuer_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+      "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+      "issued_at": "2026-06-01T09:00:00Z",
+      "action": {
+        "category": "message_sent",
+        "human_summary": "Told my agent it may buy books.",
+        "outcome": "completed"
+      },
+      "signature": "j4sI7/nTBnxCYHLjO9TaQjvG1ZD/JufrttqsB09lJd32nK9/PyIiTRfppbhlVrNxCVFWmIRS1PjCF3PYxvQDAw=="
+    }
+  ],
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE=",
+    "other": "YXJwLXZlY3Rvci1vdGhlci1pc3N1ZXItc2VlZDMyYiE="
+  },
+  "receipt": {
+    "version": "arp/0.2",
+    "receipt_id": "22222222-2222-4222-8222-222222222222",
+    "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+    "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+    "issued_at": "2026-06-10T12:00:00Z",
+    "action": {
+      "category": "purchase",
+      "human_summary": "Bought a paperback from Harbor Books ($23.99).",
+      "outcome": "completed",
+      "counterparty_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp",
+      "counterparty_label": "Harbor Books",
+      "amount": {
+        "currency": "USD",
+        "cents": -2399
+      },
+      "granted_by_receipt_id": "a2a2a2a2-a2a2-4a2a-8a2a-a2a2a2a2a2a2"
+    },
+    "signature": "AdrsBFuCe/ym739RZkZTYiHLGA1QfUq+DXi/Z0VRapW3x+ulCQ+nyNkfSKuqRz9VFqsvuiwHe7n68QH334nCBg=="
+  }
+}
