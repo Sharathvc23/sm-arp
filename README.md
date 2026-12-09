@@ -84,7 +84,7 @@ are **detached evidence** (spec §5.1): appending one after issuance leaves the 
 signature and the chain link intact — `sm_arp.vrp.cosign_receipt` / `is_corroborated`
 read and write them.
 
-`sm_arp`'s verifier is tested against the canonical 34-vector corpus, and the 23
+`sm_arp`'s verifier is tested against the canonical 34-vector corpus, and the 32
 `arp/0.2` vectors, and asserted to reach the conformance harness's verdict on every
 vector, so the library and the harness cannot disagree on any vector.
 
@@ -121,17 +121,23 @@ verify_receipt(purchase, grants={grant["receipt_id"]: grant}).ok      # True
 verify_receipt(purchase, grants={...}, revocations=[...])             # and not revoked
 ```
 
-- **Nothing changes for `arp/0.1`.** `issue_receipt` still writes `arp/0.1` unless you
-  pass `version="arp/0.2"`, and an `arp/0.1` receipt is verified exactly as before.
-- **The issuer chooses the version.** An agent with no grant can still issue its
-  purchase as `arp/0.1`. If you rely on the rules above, accept only `arp/0.2` where
-  you need them: `verify_receipt(r, accept_versions=("arp/0.2",), grants=...)`.
+- **The rules do not apply to `arp/0.1`.** `issue_receipt` still writes `arp/0.1` unless
+  you pass `version="arp/0.2"`, and an `arp/0.1` purchase still verifies without a grant.
+- **The issuer chooses the version, and the category.** An agent with no grant can
+  still issue its purchase as `arp/0.1`, or as an `arp/0.2` receipt in a category the
+  rule does not list (`other`, `subscription_changed`). Both verify. If you rely on the
+  rules above, accept only `arp/0.2` where you need them,
+  `verify_receipt(r, accept_versions=("arp/0.2",), grants=...)`, verify in strict mode
+  (the default), and check that `r["action"]["category"]` is the category you are
+  about to act on.
 - **The grant can travel with the receipt.** `cosign_request(receipt, grants=[grant])`
   sends it to the counterparty, which checks it like any grant: it counts only if the
   principal signed it. Whether a grant was revoked is never taken from the sender;
-  pass the revocations you hold as `revocations=`.
+  pass the revocations you hold as `revocations=`. A co-signer that wants only grants
+  it already holds to count passes `accept_carried_grants=False`.
 - **What it does not show.** Who the principal is, that a grant was not revoked when
-  you hold no revocations, and limits on amount (a grant lists categories). See
+  you hold no revocations, that the grant existed when the action was taken (the two
+  dates are not compared), and limits on amount (a grant lists categories). See
   `spec/arp/0.2/spec.md` §6.
 
 ### Two agents: co-signing and the counterparty's own receipt (optional)
@@ -370,7 +376,8 @@ Things to know:
 - `schema/arp/0.1/` — JSON Schemas (Draft 2020-12) for the receipt envelope.
 - `schema/arp/0.2/` — the `arp/0.2` receipt schema, which refers to the 0.1 schemas for everything but `version`.
 - `vectors/arp/0.1/` — 34 language-agnostic receipt vectors.
-- `vectors/arp/0.2/` — 23 `arp/0.2` vectors, each with the grants and revocations its verifier holds.
+- `vectors/arp/0.2/` — 32 `arp/0.2` vectors, each with the grants and revocations its verifier holds.
+- `vectors/arp/0.2-cosign/` — 8 co-sign requests that carry grants.
 - `vectors/arp/0.1-pq-signatures/` — 10 vectors for the optional post-quantum signatures extension (not part of the corpus above).
 - `vectors/arp/0.1-cosign/` — 11 vectors for the optional co-signing companion (not part of the corpus above).
 - `conformance/arp/` — framework-agnostic Python conformance harness for receipts.

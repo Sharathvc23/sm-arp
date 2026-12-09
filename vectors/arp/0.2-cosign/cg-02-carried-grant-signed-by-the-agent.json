@@ -1,0 +1,59 @@
+{
+  "id": "cg-02-carried-grant-signed-by-the-agent",
+  "profile": "cosign-grants",
+  "description": "The carried grant names the principal and is issued and signed by the agent. Arriving with the receipt proves nothing: it is checked like any grant, and fails.",
+  "spec_ref": "spec.md §5",
+  "expected": "invalid_receipt",
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE=",
+    "other": "YXJwLXZlY3Rvci1vdGhlci1pc3N1ZXItc2VlZDMyYiE=",
+    "counterparty": "YXJwLXZlY3Rvci1jb3VudGVycGFydHktc2VlZDMyYiE="
+  },
+  "request": {
+    "type": "arp.cosign.request/0.1",
+    "receipt": {
+      "version": "arp/0.2",
+      "receipt_id": "b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b2",
+      "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+      "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+      "issued_at": "2026-06-10T12:00:00Z",
+      "action": {
+        "category": "purchase",
+        "human_summary": "Bought a paperback from Harbor Books ($23.99).",
+        "outcome": "completed",
+        "counterparty_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp",
+        "counterparty_label": "Harbor Books",
+        "amount": {
+          "currency": "USD",
+          "cents": -2399
+        },
+        "granted_by_receipt_id": "a0a0a0a0-a0a0-4a0a-8a0a-a0a0a0a0a0a0"
+      },
+      "signature": "TxSMvefla8o5/LN+Q19FmcmvL5bG2/5McNccR9G5ZdDa+zVG8Njm3uZs9877Ui7D8Ux3vM0J+LBJD6aPUGYNAQ=="
+    },
+    "grants": [
+      {
+        "version": "arp/0.2",
+        "receipt_id": "a0a0a0a0-a0a0-4a0a-8a0a-a0a0a0a0a0a0",
+        "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+        "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+        "issued_at": "2026-06-01T09:00:00Z",
+        "action": {
+          "category": "authority_granted",
+          "human_summary": "Authorized my shopping agent to buy and pay on my behalf until the end of 2026.",
+          "outcome": "completed",
+          "machine_payload": {
+            "granted_to_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+            "granted_scope": [
+              "purchase",
+              "payment_sent"
+            ],
+            "grant_expires_at": "2027-01-01T00:00:00Z"
+          }
+        },
+        "signature": "Bv0FgkoatY/EvtF5wF1o42X/LkL8bjd7iGuctbKyO/fmpWZ/OYk8Wwu9zgGKDUDCiZFwEbN6P72rKvnFIibOCQ=="
+      }
+    ]
+  }
+}

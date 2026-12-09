@@ -15,6 +15,7 @@ from __future__ import annotations
 import base64
 import copy
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -40,12 +41,17 @@ from sm_arp import (
     issue_receipt,
     verify_authority_chain,
     verify_counterpart,
+    verify_direct_grant,
     verify_receipt,
     verify_signature,
+    witness_receipt,
 )
 from sm_arp.vrp import is_corroborated
 
 VECTORS = sorted((Path(__file__).resolve().parents[2] / "vectors" / "arp" / "0.2").glob("*.json"))
+COSIGN_VECTORS = sorted(
+    (Path(__file__).resolve().parents[2] / "vectors" / "arp" / "0.2-cosign").glob("*.json")
+)
 EXPECTED_STAGE = {
     "verify_pass": "accepted",
     "schema_fail": "structure",
@@ -175,7 +181,7 @@ def test_library_and_harness_agree(path: Path) -> None:
 
 
 def test_corpus_is_present() -> None:
-    assert len(VECTORS) == 23
+    assert len(VECTORS) == 32
 
 
 def test_library_and_harness_name_the_same_categories_and_versions() -> None:
@@ -818,3 +824,247 @@ def test_accept_versions_as_text_or_a_mapping_is_a_caller_error(versions: Any) -
 def test_a_malformed_receipt_is_still_reported_as_malformed() -> None:
     result = verify_receipt({"version": ["arp/0.2"]}, accept_versions=("arp/0.2",))
     assert (result.ok, result.stage) == (False, "structure")
+
+
+# ── THE GRANT IS A RECEIPT (spec 0.2 §4 item 2) ───────────────────────
+
+
+@pytest.mark.parametrize("version", ["arp/0.3", "nonsense", None])
+@pytest.mark.parametrize("action_version", ["arp/0.1", "arp/0.2"])
+def test_grant_of_an_unknown_version_authorizes_nothing(version: Any, action_version: str) -> None:
+    """A principal-signed object of a version this library does not implement
+    may carry limits it would not see. For an arp/0.1 action too."""
+    grant = _signed_as(PRINCIPAL, _grant(), version=version)
+    action = _purchase(grant, version=action_version)
+    result = verify_receipt(action, grants=_index(grant))
+    assert (result.stage, "not a valid receipt" in result.detail) == ("authority_chain", True)
+    assert not verify_authority_chain(action, _index(grant)).ok
+
+
+@pytest.mark.parametrize("member", ["issued_at", "principal_did", "version"])
+def test_grant_missing_a_required_member_authorizes_nothing(member: str) -> None:
+    whole = _grant(version="arp/0.1")
+    body = {k: v for k, v in whole.items() if k not in ("signature", member)}
+    body["signature"] = base64.b64encode(
+        PRINCIPAL.sign(canonical_bytes(body, include_signature=False))
+    ).decode()
+    action = _purchase(whole, version="arp/0.1")
+    result = verify_receipt(action, grants={whole["receipt_id"]: body})
+    assert (result.ok, result.stage) == (False, "authority_chain")
+
+
+def test_an_0_2_grant_is_judged_by_0_2_even_for_an_0_1_action() -> None:
+    """A delegate cannot issue an arp/0.2 grant (§3). Listing the delegate in
+    trusted_grant_issuers does not make that grant valid for an arp/0.1 action."""
+    by_delegate_v02 = _signed_as(MALLORY, _grant(), issuer_did=MALLORY.did)
+    by_delegate_v01 = _signed_as(MALLORY, _grant(version="arp/0.1"), issuer_did=MALLORY.did)
+    trusted = {MALLORY.did}
+    for grant, accepted in ((by_delegate_v02, False), (by_delegate_v01, True)):
+        action = _purchase(grant, version="arp/0.1")
+        result = verify_receipt(action, grants=_index(grant), trusted_grant_issuers=trusted)
+        assert result.ok is accepted, result.detail
+
+
+@pytest.mark.parametrize("outcome", ["failed", "pending", "partial", "reversed"])
+def test_grant_that_did_not_complete_authorizes_no_0_2_action(outcome: str) -> None:
+    grant = _grant()
+    grant["action"]["outcome"] = outcome
+    grant = _signed_as(PRINCIPAL, grant)
+    result = verify_receipt(_purchase(grant), grants=_index(grant))
+    assert (result.stage, "did not complete" in result.detail) == ("authority_chain", True)
+
+
+def test_authority_chain_needs_an_index() -> None:
+    """``None`` used to raise by accident. It must not read as "holds none"."""
+    grant = _grant(version="arp/0.1")
+    action = _purchase(grant, version="arp/0.1")
+    for not_an_index in (None, [grant], "x"):
+        with pytest.raises(TypeError, match="grants"):
+            verify_authority_chain(action, not_an_index)  # type: ignore[arg-type]
+    assert verify_authority_chain(action, _index(grant)).ok
+    assert not verify_authority_chain(action, {}).ok
+
+
+def test_standalone_authority_check_refuses_a_0_2_receipt_with_an_unreadable_category() -> None:
+    junk = {"version": "arp/0.2", "action": {"category": ["purchase"]}}
+    assert not verify_authority_chain(junk, {}).ok
+
+
+# ── verify_direct_grant ───────────────────────────────────────────────
+
+AT = datetime(2026, 6, 11, tzinfo=UTC)
+
+
+def test_direct_grant_accepts_a_0_2_purchase_with_its_grant() -> None:
+    grant = _grant(scope=("purchase",))
+    assert verify_direct_grant(_purchase(grant), grant, at=AT).ok
+    old = _grant(scope=("purchase",), version="arp/0.1")
+    assert verify_direct_grant(_purchase(old, version="arp/0.1"), old, at=AT).ok
+    assert verify_direct_grant(_purchase(old), old, at=AT).ok  # 0.2 action, 0.1 grant
+
+
+def test_direct_grant_still_applies_the_0_2_rules() -> None:
+    grant = _grant(scope=("purchase",))
+    other = _grant(scope=("purchase",))
+    assert not verify_direct_grant(_purchase(other), grant, at=AT).ok  # names another grant
+    forged = _signed_as(AGENT, grant, issuer_did=AGENT.did)
+    assert not verify_direct_grant(_purchase(forged), forged, at=AT).ok
+    # An agent-issued arp/0.2 grant presented as the "action" under a grant for that category.
+    meta = _grant(scope=("authority_granted",))
+    self_grant = _signed_as(
+        AGENT,
+        _grant(),
+        issuer_did=AGENT.did,
+        action={**_grant()["action"], "granted_by_receipt_id": meta["receipt_id"]},
+    )
+    assert not verify_direct_grant(self_grant, meta, at=AT).ok
+
+
+# ── CO-SIGN: vectors, the allow-list switch, pins ─────────────────────
+
+
+@pytest.mark.parametrize("path", COSIGN_VECTORS, ids=lambda p: p.stem)
+def test_cosign_request_vector_through_the_library(path: Path) -> None:
+    from conformance.arp.cosign import check_cosign_request
+
+    v = json.loads(path.read_text())
+    held: dict[str, Any] = {}
+    if "held_grants" in v:
+        held["grants"] = {g["receipt_id"]: g for g in v["held_grants"]}
+    if "held_revocations" in v:
+        held["revocations"] = v["held_revocations"]
+    receiver = Identity.from_seed(base64.b64decode(v["private_keys"]["counterparty"]))
+    response = answer_cosign_request(v["request"], receiver, confirm=_yes, **held)
+    got = "accepted" if response["status"] == "cosigned" else response["reason"]
+    assert got == v["expected"]
+    assert check_cosign_request(v["request"], **held)[0] == got
+
+
+def test_accept_carried_grants_false_makes_the_held_index_the_only_one() -> None:
+    held, unseen = _grant(), _grant()
+    index = _index(held)
+    for version in ("arp/0.1", "arp/0.2"):
+        purchase = _purchase(unseen, version=version)
+        request = cosign_request(purchase, grants=[unseen])
+        assert answer_cosign_request(request, SHOP, confirm=_yes, grants=index)["status"] == (
+            "cosigned"
+        )
+        closed = answer_cosign_request(
+            request, SHOP, confirm=_yes, grants=index, accept_carried_grants=False
+        )
+        assert (closed["status"], closed["reason"]) == ("refused", "invalid_receipt"), version
+    own = cosign_request(_purchase(held), grants=[held])
+    assert answer_cosign_request(
+        own, SHOP, confirm=_yes, grants=index, accept_carried_grants=False
+    )["status"] == ("cosigned")
+    # Ignored means ignored: a malformed member is not looked at either.
+    junk = {**cosign_request(_purchase(held)), "grants": "x"}
+    assert answer_cosign_request(
+        junk, SHOP, confirm=_yes, grants=index, accept_carried_grants=False
+    )["status"] == ("cosigned")
+
+
+def test_accept_carried_grants_false_on_a_response() -> None:
+    purchase, counterpart, buyer_grant, shop_grant = _pair()
+    response = answer_cosign_request(
+        cosign_request(purchase, grants=[buyer_grant]),
+        SHOP,
+        confirm=_yes,
+        counterpart=lambda _r: counterpart,
+        counterpart_grants=[shop_grant],
+    )
+    closed = apply_cosign_response(
+        copy.deepcopy(purchase), response, grants=_index(buyer_grant), accept_carried_grants=False
+    )
+    assert closed.ok and closed.counterpart is None
+    known = apply_cosign_response(
+        copy.deepcopy(purchase),
+        response,
+        grants=_index(buyer_grant, shop_grant),
+        accept_carried_grants=False,
+    )
+    assert known.counterpart == counterpart
+
+
+@pytest.mark.parametrize("flag", [None, 0, 1, "no"])
+def test_accept_carried_grants_must_be_a_bool(flag: Any) -> None:
+    purchase = _purchase(_grant())
+    with pytest.raises(ValueError, match="accept_carried_grants"):
+        answer_cosign_request(
+            cosign_request(purchase), SHOP, confirm=_yes, accept_carried_grants=flag
+        )
+    with pytest.raises(ValueError, match="accept_carried_grants"):
+        apply_cosign_response(purchase, {}, accept_carried_grants=flag)
+
+
+def test_a_replayed_request_is_answered_from_the_log_without_its_grant(tmp_path: Path) -> None:
+    """Documented on witness_receipt: the co-signature already left, so a replay
+    returns the same bytes and verifies nothing again."""
+    grant = _grant()
+    purchase = _purchase(grant)
+    log = ReceiptLog(tmp_path / "shop.db")
+    first = witness_receipt(purchase, SHOP, confirm=_yes, log=log, grants=_index(grant))
+    again = witness_receipt(purchase, SHOP, confirm=lambda _r: False, log=log)
+    assert first.ok and first.fresh and again.ok and not again.fresh
+    assert again.witness == first.witness
+
+
+def test_only_a_cosigned_receipt_pins_a_post_quantum_key() -> None:
+    from sm_signing import InMemoryBindingStore
+
+    from sm_arp.tests.pq_support import pq_signer, require_pq
+
+    require_pq()
+
+    def grant_and_purchase(counterparty: Identity) -> tuple[dict[str, Any], dict[str, Any]]:
+        grant = issue_receipt(
+            PRINCIPAL,
+            principal_did=PRINCIPAL.did,
+            issued_at=GRANTED,
+            version=V02,
+            pq_signer=pq_signer(),
+            action=_grant()["action"],
+        )
+        purchase = issue_receipt(
+            AGENT,
+            principal_did=PRINCIPAL.did,
+            issued_at=ACTED,
+            version=V02,
+            pq_signer=pq_signer(),
+            action=build_action(
+                category="purchase",
+                human_summary="Bought a paperback.",
+                counterparty_did=counterparty.did,
+                granted_by_receipt_id=grant["receipt_id"],
+            ),
+        )
+        return grant, purchase
+
+    def answer(purchase: dict[str, Any], grant: dict[str, Any], confirm: Any) -> tuple[str, Any]:
+        store = InMemoryBindingStore()
+        response = answer_cosign_request(
+            cosign_request(purchase, grants=[grant]),
+            SHOP,
+            confirm=confirm,
+            pq_binding_store=store,
+            pq_pin_new=True,
+            pq_trust_inline_pub=True,
+        )
+        return response["status"], store
+
+    for_someone_else = grant_and_purchase(MALLORY)
+    for_the_shop = grant_and_purchase(SHOP)
+    for purchase_and_grant, confirm in (
+        (for_someone_else, _yes),  # refused: not the counterparty
+        (for_the_shop, lambda _r: False),  # declined
+        (for_the_shop, lambda _r: None),  # pending
+    ):
+        grant, purchase = purchase_and_grant
+        status, store = answer(purchase, grant, confirm)
+        assert status != "cosigned"
+        assert store.get(AGENT.did) is None and store.get(PRINCIPAL.did) is None
+
+    grant, purchase = for_the_shop
+    status, store = answer(purchase, grant, _yes)
+    assert status == "cosigned"
+    assert store.get(AGENT.did) is not None and store.get(PRINCIPAL.did) is not None

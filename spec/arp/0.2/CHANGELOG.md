@@ -17,5 +17,9 @@ accumulate here against the latest `main`.
   relying party that needs these rules accepts only `arp/0.2` where it needs them.
 - §5: the co-sign request and response of `../0.1/cosign.md` may carry the grants a
   receipt relies on, in an optional `grants` member.
-- Schema: `schema/arp/0.2/receipt.schema.json`. Vectors: `vectors/arp/0.2/` (23), run
-  by `conformance/arp/test_arp_v02.py`.
+- §4 item 2: the grant is itself a valid receipt of a version the verifier implements,
+  and its outcome is `completed`.
+- §2 item 4, §6: the issuer chooses the category as well as the version. What the rules
+  do not establish is listed in §6.
+- Schema: `schema/arp/0.2/receipt.schema.json`. Vectors: `vectors/arp/0.2/` (32) and
+  `vectors/arp/0.2-cosign/` (8, for §5), run by `conformance/arp/test_arp_v02.py`.

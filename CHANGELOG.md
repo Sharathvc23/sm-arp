@@ -17,8 +17,9 @@ verifier applies to receipts of that version:
   the verifier must hold that grant and find it valid by every step of spec 0.1 §4.5.
   **`verify_receipt` rejects such a receipt when `grants` is not given.**
 
-**Nothing changes for an `arp/0.1` receipt**, and `issue_receipt` still writes
-`arp/0.1` unless asked.
+**The two rules do not apply to an `arp/0.1` receipt**, and `issue_receipt` still
+writes `arp/0.1` unless asked. What does change for existing callers is listed under
+"Behaviour changes" below.
 
 - `issue_receipt(..., version="arp/0.2")`. It raises `ValueError` for an `arp/0.2`
   receipt that breaks either rule as far as the receipt alone shows, and for a version
@@ -29,14 +30,41 @@ verifier applies to receipts of that version:
   so an agent with no grant can still issue a purchase as `arp/0.1`, and it verifies as
   it always has. A verifier that relies on the new rules says which versions it
   accepts; any other is rejected at stage `structure`. The default accepts both.
+- `verify_direct_grant` accepts an `arp/0.2` action with its grant and applies the
+  two rules to it.
+- For an `arp/0.2` action the grant's `outcome` must be `completed`.
+- **The issuer also chooses the category.** The grant rule covers the four categories
+  above and nothing else. An `arp/0.2` receipt for the same spending under `other` or
+  `subscription_changed` verifies without a grant, and tolerant mode treats a
+  misspelt category as `other`. Check `action.category` yourself, in strict mode.
+- Not checked: that the grant's `issued_at` is before the action's. Both dates are
+  self-asserted (`spec/arp/0.2/spec.md` §6).
 - New names: `ARP_VERSION_0_2`, `SUPPORTED_VERSIONS`, `HIGH_STAKES_CATEGORIES`,
   `AUTHORITY_CATEGORIES`.
 
-### Behaviour change: a version the library does not implement
+### Behaviour changes for existing callers
 
-`verify_receipt` rejected any `version` other than `arp/0.1` at stage `structure`. It
-now accepts `arp/0.2`. A deployment that must keep refusing `arp/0.2` receipts passes
-`accept_versions=("arp/0.1",)`.
+- **`arp/0.2` is accepted.** `verify_receipt` rejected any `version` other than
+  `arp/0.1` at stage `structure`. A deployment that must keep refusing `arp/0.2`
+  receipts passes `accept_versions=("arp/0.1",)`.
+- **A grant must itself be a valid receipt (spec 0.1 §4.5 step 2), for `arp/0.1`
+  actions too.** The authority check verified the grant's signature and read the
+  members it needed. A principal-signed object with an unknown `version`, or with a
+  required member missing, could authorize an action. The grant now has to pass the
+  structure check of `verify_receipt` (strict) first, and is rejected at stage
+  `authority_chain` with `is not a valid receipt` otherwise. An `arp/0.2` grant that
+  its principal did not issue authorizes nothing, also for an `arp/0.1` action and
+  also when its issuer is in `trusted_grant_issuers`.
+- **`verify_authority_chain(r, None)` raises `TypeError`.** It raised `AttributeError`
+  by accident before. `grants` must be a mapping; an empty one is a verifier that
+  holds no grants.
+- **A co-signer's `grants=` index is no longer the only source of grants** when a
+  request carries its own (see below). On 0.6.2 a receipt naming a grant outside the
+  index was refused. `accept_carried_grants=False` keeps that behaviour.
+- **`witness_receipt` pins a post-quantum key only when it co-signs.** With
+  `pq_pin_new=True` it pinned the issuer's key as soon as the receipt verified, also
+  for a request it then refused as `not_counterparty`, declined or left pending.
+  Nothing is pinned for those now, for the issuer or for a grant's issuer.
 
 ### New: a grant can travel with the receipt (`spec/arp/0.2/spec.md` §5)
 
@@ -60,7 +88,13 @@ A counterparty asked to co-sign an `arp/0.2` purchase needs the buyer's grant.
 - `issue_counterpart(..., verify_options={...})`. Before this, the original and the
   pair were verified with no options, so an `arp/0.2` purchase could not be given a
   counterpart at all.
-- `carried_grants(message)` and `MAX_CARRIED_GRANTS` (8).
+- `carried_grants(message)` and `MAX_CARRIED_GRANTS` (8). Verify a carried grant
+  before you store it in an index you keep.
+- `accept_carried_grants=False` on `answer_cosign_request` and
+  `apply_cosign_response` ignores the member, so only grants you hold count.
+- A request for a receipt this witness already co-signed is answered from its log
+  without verifying again, as before: no grant, revocation or `accept_versions` is
+  applied to a replay. The co-signature had already been given.
 - The request and response `type` values are unchanged. An older counterparty ignores
   the member.
 
@@ -69,7 +103,8 @@ A counterparty asked to co-sign an `arp/0.2` purchase needs the buyer's grant.
 - `conformance.arp.verify_receipt(receipt, grants=..., revocations=...)` and
   `verify_authority`, with failures at stage `authority`. The harness picks the schema
   by `version` and reports an unknown one as `unsupported version`.
-  `conformance.arp.cosign.verify_pair` takes `grants` and `revocations`.
+  `conformance.arp.cosign.verify_pair` takes `grants` and `revocations`, and
+  `check_cosign_request` is the receiver's check of a request that carries grants.
 - `schema/arp/0.2/receipt.schema.json` fixes `version` and refers to the 0.1 schemas
   for every other member.
 - `arp issue`, `arp grant` and `arp revoke` take `--arp-version`. `arp verify` uses the
@@ -78,10 +113,14 @@ A counterparty asked to co-sign an `arp/0.2` purchase needs the buyer's grant.
 
 ### Vectors
 
-`vectors/arp/0.2/` has 23 vectors, each with the `grants` and `revocations` its
-verifier holds: 9 that verify, 13 that fail an authority rule with a valid signature
-(`authority_fail`), and one with an unknown version. `vectors/arp/0.1/` is unchanged,
-and so is the badge's `suite_digest`, which pins that corpus only.
+`vectors/arp/0.2/` has 32 vectors, each with the `grants` and `revocations` its
+verifier holds: 12 that verify, 19 that fail an authority rule with a valid signature
+(`authority_fail`), and one with an unknown version. Nine of them sit on a boundary
+(expiry at the action's instant, a revocation at the same instant, a revocation with
+a bad signature, a grant of an unknown version) so that a nearly correct verifier
+fails at least one. `vectors/arp/0.2-cosign/` has 8 co-sign requests that carry
+grants. `vectors/arp/0.1/` is unchanged, and so is the badge's `suite_digest`, which
+pins that corpus only.
 
 ## 0.6.2 — an identifier has one accepted form
 

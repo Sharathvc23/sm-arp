@@ -1,6 +1,7 @@
 """Generates the ``arp/0.2`` vectors (``spec/arp/0.2/spec.md`` §6).
 
-Writes ``vectors/arp/0.2/``. Deterministic: the seeds are those of
+Writes ``vectors/arp/0.2/``, and the co-sign requests that carry grants
+(§5) to ``vectors/arp/0.2-cosign/``. Deterministic: the seeds are those of
 ``_vector_gen.py`` and Ed25519 signing has no randomness, so a second run
 produces identical files. Like ``_vector_gen.py`` it builds everything from
 primitives and does not import the ``sm_arp`` library.
@@ -27,6 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 from conformance.arp._vector_gen import (
     COUNTERPARTY_DID,
+    COUNTERPARTY_SEED,
     ISSUER_DID,
     ISSUER_SEED,
     ISSUER_SK,
@@ -40,6 +42,8 @@ from conformance.arp._vector_gen import (
 )
 
 OUTPUT_DIR = Path(__file__).resolve().parent.parent.parent / "vectors" / "arp" / "0.2"
+COSIGN_DIR_NAME = "0.2-cosign"  # next to OUTPUT_DIR
+REQUEST_TYPE = "arp.cosign.request/0.1"
 VERSION = "arp/0.2"
 
 # In these vectors the issuer key is the agent, the principal key is the person
@@ -458,12 +462,266 @@ def negatives() -> None:
     )
 
 
+def resigned(signed: dict, sk: object = PRINCIPAL_SK, **action: object) -> dict:
+    """``signed`` with ``action`` members replaced, signed again by ``sk``."""
+    body = copy.deepcopy({k: v for k, v in signed.items() if k != "signature"})
+    body["action"].update(action)
+    return sign_receipt(sk, body)  # type: ignore[arg-type]
+
+
+def boundaries() -> None:
+    """Vectors that separate a correct verifier from a nearly correct one."""
+    emit(
+        "24-grant-expires-at-the-actions-instant",
+        "The grant expires at exactly this purchase's issued_at. A grant is valid "
+        "until its expiry, not at it.",
+        "spec.md §4; spec 0.1 §4.5 step 5",
+        "authority_fail",
+        purchase("24242424-2424-4424-8424-242424242424"),
+        grants=[grant(expires=ACTED_AT)],
+    )
+    emit(
+        "25-revocation-at-the-actions-instant",
+        "The principal revoked the grant at exactly this purchase's issued_at. A "
+        "revocation counts when it is earlier than the action; one at the same "
+        "instant does not reach back.",
+        "spec.md §4; spec 0.1 §4.5 revocation rule item 4",
+        "verify_pass",
+        purchase("25252525-2525-4525-8525-252525252525"),
+        grants=[grant()],
+        revocations=[revocation("c5c5c5c5-c5c5-4c5c-8c5c-c5c5c5c5c5c5", issued_at=ACTED_AT)],
+    )
+    emit(
+        "26-revocation-with-unreadable-date",
+        "The principal signed a revocation whose issued_at is 2026-06-31, which "
+        "names no instant. It MUST be treated as earlier than the action: a "
+        "timestamp the verifier cannot read is not a reason to assume the "
+        "withdrawal came too late.",
+        "spec.md §4; spec 0.1 §4.5 revocation rule item 4",
+        "authority_fail",
+        purchase("26262626-2626-4626-8626-262626262626"),
+        grants=[grant()],
+        revocations=[
+            revocation("c6c6c6c6-c6c6-4c6c-8c6c-c6c6c6c6c6c6", issued_at="2026-06-31T09:00:00Z")
+        ],
+    )
+    altered = revocation(
+        "c7c7c7c7-c7c7-4c7c-8c7c-c7c7c7c7c7c7",
+        issued_at="2026-06-05T09:00:00Z",
+        revokes="e7e7e7e7-e7e7-4e7e-8e7e-e7e7e7e7e7e7",
+    )
+    altered["action"]["machine_payload"]["revokes_receipt_id"] = GRANT_ID
+    emit(
+        "27-revocation-with-altered-content",
+        "The verifier holds a revocation in the principal's name, dated before "
+        "the purchase, that names this grant. The principal signed it for another "
+        "grant and the reference was changed afterwards, so its signature does "
+        "not verify. It withdraws nothing: otherwise anyone could withdraw "
+        "anyone's grant by writing the JSON.",
+        "spec.md §4; spec 0.1 §4.5 revocation rule item 3",
+        "verify_pass",
+        purchase("27272727-2727-4727-8727-272727272727"),
+        grants=[grant()],
+        revocations=[altered],
+    )
+    emit(
+        "28-revocation-by-another-principal",
+        "The verifier holds a validly signed revocation of this grant, dated "
+        "before the purchase, issued by a different principal in its own name. "
+        "Only the grant's principal revokes it.",
+        "spec.md §4; spec 0.1 §4.5 revocation rule item 2",
+        "verify_pass",
+        purchase("28282828-2828-4828-8828-282828282828"),
+        grants=[grant()],
+        revocations=[
+            sign_receipt(
+                OTHER_SK,
+                receipt(
+                    "c8c8c8c8-c8c8-4c8c-8c8c-c8c8c8c8c8c8",
+                    "authority_revoked",
+                    "Withdrew a grant that is not mine.",
+                    issuer_did=OTHER_DID,
+                    principal_did=OTHER_DID,
+                    issued_at="2026-06-05T09:00:00Z",
+                    machine_payload={"revokes_receipt_id": GRANT_ID},
+                ),
+            )
+        ],
+    )
+    emit(
+        "29-purchase-under-agent-signed-arp-0.1-grant",
+        "The grant is an arp/0.1 receipt that names the principal and is issued "
+        "and signed by the agent. As an arp/0.1 receipt it verifies. An arp/0.2 "
+        "action cannot rely on it: the grant an arp/0.2 action relies on is "
+        "issued by the principal, whatever the grant's own version.",
+        "spec.md §3, §4 item 2",
+        "authority_fail",
+        purchase("29292929-2929-4929-8929-292929292929"),
+        grants=[grant(sk=AGENT_SK, issuer_did=AGENT_DID, version="arp/0.1")],
+    )
+    emit(
+        "30-named-grant-not-among-held",
+        "The verifier holds a valid grant from the principal to this agent, but "
+        "not the one this purchase names.",
+        "spec.md §4 item 3",
+        "authority_fail",
+        purchase("30303030-3030-4030-8030-303030303030"),
+        grants=[grant(receipt_id="e0e0e0e0-e0e0-4e0e-8e0e-e0e0e0e0e0e0")],
+    )
+    emit(
+        "31-grant-of-unknown-version",
+        "The grant is signed by the principal and has every member a grant "
+        "needs, with version arp/0.3. A verifier judges a grant as a receipt, by "
+        "its own version, and does not implement this one: the grant authorizes "
+        "nothing. A later version may put limits in a grant that this verifier "
+        "would not see.",
+        "spec.md §2 item 2, §4 item 2",
+        "authority_fail",
+        purchase("31313131-3131-4131-8131-313131313131"),
+        grants=[grant(version="arp/0.3")],
+    )
+    emit(
+        "32-grant-did-not-complete",
+        "The grant receipt's outcome is failed: the principal's record says the "
+        "granting did not happen.",
+        "spec.md §4 item 2",
+        "authority_fail",
+        purchase("32323232-3232-4232-8232-323232323232"),
+        grants=[resigned(grant(), outcome="failed")],
+    )
+
+
+def emit_cosign(
+    name: str,
+    description: str,
+    expected: str,
+    request: dict,
+    *,
+    held_grants: list[dict] | None = None,
+    held_revocations: list[dict] | None = None,
+) -> None:
+    """A co-sign request that carries grants (§5), and what its receiver holds.
+
+    ``expected`` is what the receiver's check of the request concludes, before it
+    asks whether the interaction happened: ``accepted``, or the refusal reason
+    ``malformed_request`` or ``invalid_receipt``.
+    """
+    vector: dict[str, object] = {
+        "id": name,
+        "profile": "cosign-grants",
+        "description": description,
+        "spec_ref": "spec.md §5",
+        "expected": expected,
+    }
+    if held_grants is not None:
+        vector["held_grants"] = held_grants
+    if held_revocations is not None:
+        vector["held_revocations"] = held_revocations
+    keys = {**KEYS, "counterparty": COUNTERPARTY_SEED}
+    vector["private_keys"] = {k: base64.b64encode(v).decode("ascii") for k, v in keys.items()}
+    vector["request"] = request
+    path = OUTPUT_DIR.parent / COSIGN_DIR_NAME / f"{name}.json"
+    path.write_text(json.dumps(vector, indent=2, ensure_ascii=False) + "\n")
+    print(f"  wrote {path.relative_to(OUTPUT_DIR.parent.parent.parent)}")
+
+
+def cosign_requests() -> None:
+    def request(body: dict, grants: object) -> dict:
+        return {"type": REQUEST_TYPE, "receipt": body, "grants": grants}
+
+    emit_cosign(
+        "cg-01-request-carries-its-grant",
+        "A purchase and the grant it names, in one request. The receiver holds "
+        "nothing and can check the purchase.",
+        "accepted",
+        request(purchase("b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1"), [grant()]),
+    )
+    emit_cosign(
+        "cg-02-carried-grant-signed-by-the-agent",
+        "The carried grant names the principal and is issued and signed by the "
+        "agent. Arriving with the receipt proves nothing: it is checked like any "
+        "grant, and fails.",
+        "invalid_receipt",
+        request(
+            purchase("b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b2"),
+            [grant(sk=AGENT_SK, issuer_did=AGENT_DID)],
+        ),
+    )
+    emit_cosign(
+        "cg-03-held-grant-wins",
+        "The receiver holds the principal's grant for message_sent. The request "
+        "carries another receipt under the same receipt_id, also signed by the "
+        "principal, whose scope is purchase. The receiver uses its own copy.",
+        "invalid_receipt",
+        request(purchase("b3b3b3b3-b3b3-4b3b-8b3b-b3b3b3b3b3b3"), [grant(scope=("purchase",))]),
+        held_grants=[grant(scope=("message_sent",))],
+    )
+    emit_cosign(
+        "cg-04-two-grants-one-receipt-id",
+        "grants holds two entries with the same receipt_id.",
+        "malformed_request",
+        request(purchase("b4b4b4b4-b4b4-4b4b-8b4b-b4b4b4b4b4b4"), [grant(), grant()]),
+    )
+    emit_cosign(
+        "cg-05-nine-grants",
+        "grants holds nine entries. The limit is eight.",
+        "malformed_request",
+        request(
+            purchase("b5b5b5b5-b5b5-4b5b-8b5b-b5b5b5b5b5b5"),
+            [grant()]
+            + [
+                grant(receipt_id=f"d{i}d{i}d{i}d{i}-d{i}d{i}-4d{i}d-8d{i}d-" + f"d{i}" * 6)
+                for i in range(8)
+            ],
+        ),
+    )
+    emit_cosign(
+        "cg-06-revocation-is-the-receivers",
+        "The request carries a valid grant. The receiver holds the principal's "
+        "revocation of it, dated before the purchase. Revocation status is never "
+        "taken from the sender.",
+        "invalid_receipt",
+        request(purchase("b6b6b6b6-b6b6-4b6b-8b6b-b6b6b6b6b6b6"), [grant()]),
+        held_revocations=[
+            revocation("c1c1c1c1-c1c1-4c1c-8c1c-c1c1c1c1c1c1", issued_at="2026-06-05T09:00:00Z")
+        ],
+    )
+    emit_cosign(
+        "cg-07-empty-grants-member",
+        "An empty grants array is the same as no member. This message needs no "
+        "grant and names none.",
+        "accepted",
+        request(
+            sign_receipt(
+                AGENT_SK,
+                receipt(
+                    "b7b7b7b7-b7b7-4b7b-8b7b-b7b7b7b7b7b7",
+                    "message_sent",
+                    "Asked Harbor Books about delivery times.",
+                    counterparty_did=COUNTERPARTY_DID,
+                ),
+            ),
+            [],
+        ),
+    )
+    emit_cosign(
+        "cg-08-grants-is-not-an-array",
+        "grants is an object.",
+        "malformed_request",
+        request(purchase("b8b8b8b8-b8b8-4b8b-8b8b-b8b8b8b8b8b8"), {GRANT_ID: grant()}),
+    )
+
+
 def main() -> int:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    (OUTPUT_DIR.parent / COSIGN_DIR_NAME).mkdir(parents=True, exist_ok=True)
     print(f"Generating arp/0.2 conformance vectors in {OUTPUT_DIR}\n")
     positives()
     negatives()
+    boundaries()
     print(f"\nDone. {len(list(OUTPUT_DIR.glob('*.json')))} vectors generated.")
+    print(f"\nGenerating co-sign requests in {OUTPUT_DIR.parent / COSIGN_DIR_NAME}\n")
+    cosign_requests()
     return 0
 
 

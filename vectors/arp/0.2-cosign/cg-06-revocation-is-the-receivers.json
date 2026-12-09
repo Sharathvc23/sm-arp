@@ -1,0 +1,77 @@
+{
+  "id": "cg-06-revocation-is-the-receivers",
+  "profile": "cosign-grants",
+  "description": "The request carries a valid grant. The receiver holds the principal's revocation of it, dated before the purchase. Revocation status is never taken from the sender.",
+  "spec_ref": "spec.md §5",
+  "expected": "invalid_receipt",
+  "held_revocations": [
+    {
+      "version": "arp/0.2",
+      "receipt_id": "c1c1c1c1-c1c1-4c1c-8c1c-c1c1c1c1c1c1",
+      "issuer_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+      "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+      "issued_at": "2026-06-05T09:00:00Z",
+      "action": {
+        "category": "authority_revoked",
+        "human_summary": "Withdrew my shopping agent's authority to buy and pay on my behalf.",
+        "outcome": "completed",
+        "machine_payload": {
+          "revokes_receipt_id": "a0a0a0a0-a0a0-4a0a-8a0a-a0a0a0a0a0a0"
+        }
+      },
+      "signature": "m3DNz9WpZqUOXKShlk1joOVvVeAsa3/iqc4R8cCJULLnQ8wXfTqU/XMtaldS73MW6gdFx6EZ4stjdh+hO20qCQ=="
+    }
+  ],
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE=",
+    "other": "YXJwLXZlY3Rvci1vdGhlci1pc3N1ZXItc2VlZDMyYiE=",
+    "counterparty": "YXJwLXZlY3Rvci1jb3VudGVycGFydHktc2VlZDMyYiE="
+  },
+  "request": {
+    "type": "arp.cosign.request/0.1",
+    "receipt": {
+      "version": "arp/0.2",
+      "receipt_id": "b6b6b6b6-b6b6-4b6b-8b6b-b6b6b6b6b6b6",
+      "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+      "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+      "issued_at": "2026-06-10T12:00:00Z",
+      "action": {
+        "category": "purchase",
+        "human_summary": "Bought a paperback from Harbor Books ($23.99).",
+        "outcome": "completed",
+        "counterparty_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp",
+        "counterparty_label": "Harbor Books",
+        "amount": {
+          "currency": "USD",
+          "cents": -2399
+        },
+        "granted_by_receipt_id": "a0a0a0a0-a0a0-4a0a-8a0a-a0a0a0a0a0a0"
+      },
+      "signature": "/D8EzmsBbBS6ii+514DNTS6V+Zgor6D0N6A6Ux2dTm+9R3a44NAHbvyqO7x/OWuohQ8aMuW+G7k2GglTgLrIDQ=="
+    },
+    "grants": [
+      {
+        "version": "arp/0.2",
+        "receipt_id": "a0a0a0a0-a0a0-4a0a-8a0a-a0a0a0a0a0a0",
+        "issuer_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+        "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+        "issued_at": "2026-06-01T09:00:00Z",
+        "action": {
+          "category": "authority_granted",
+          "human_summary": "Authorized my shopping agent to buy and pay on my behalf until the end of 2026.",
+          "outcome": "completed",
+          "machine_payload": {
+            "granted_to_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+            "granted_scope": [
+              "purchase",
+              "payment_sent"
+            ],
+            "grant_expires_at": "2027-01-01T00:00:00Z"
+          }
+        },
+        "signature": "42WCNGdMtDXP0htP/VsMpmnFoXvgo8wYxZ4A0ieDh++LAlASvKxbzOC1aQAj2l42xWUHKiD06Nf1Pf+ZWvs1Bg=="
+      }
+    ]
+  }
+}

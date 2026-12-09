@@ -32,8 +32,12 @@
     "carriedGrants": {
       "type": "array",
       "maxItems": 8,
-      "items": { "type": "object", "required": ["receipt_id"] },
-      "description": "authority_granted receipts sent along with a receipt that relies on them (spec/arp/0.2/spec.md §5). Each is checked by the receiver like any grant; being carried proves nothing."
+      "items": {
+        "type": "object",
+        "required": ["receipt_id"],
+        "properties": { "receipt_id": { "type": "string", "minLength": 1 } }
+      },
+      "description": "authority_granted receipts sent along with a receipt that relies on them (spec/arp/0.2/spec.md §5). Each is checked by the receiver like any grant; being carried proves nothing. No two entries may have the same receipt_id, which this schema cannot express."
     },
     "request": {
       "type": "object",
