@@ -20,7 +20,6 @@ from typing import Any
 
 import pytest
 
-import conformance.arp as harness
 from sm_arp import (
     ARP_VERSION,
     ARP_VERSION_0_2,
@@ -164,6 +163,10 @@ def test_vector_gets_its_documented_verdict(path: Path) -> None:
 
 @pytest.mark.parametrize("path", VECTORS, ids=lambda p: p.stem)
 def test_library_and_harness_agree(path: Path) -> None:
+    # Imported here, like every harness import in this directory: `pytest`
+    # collects this file before the repository root is on sys.path.
+    import conformance.arp as harness
+
     v = json.loads(path.read_text())
     held = _held(v)
     assert (
@@ -176,6 +179,8 @@ def test_corpus_is_present() -> None:
 
 
 def test_library_and_harness_name_the_same_categories_and_versions() -> None:
+    import conformance.arp as harness
+
     assert HIGH_STAKES_CATEGORIES == harness.HIGH_STAKES_CATEGORIES
     assert AUTHORITY_CATEGORIES == harness.AUTHORITY_CATEGORIES
     assert SUPPORTED_VERSIONS == harness.SUPPORTED_VERSIONS == (ARP_VERSION, V02)
