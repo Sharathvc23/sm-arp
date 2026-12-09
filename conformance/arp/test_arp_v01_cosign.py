@@ -59,7 +59,7 @@ def _receipts(vector: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def test_corpus_is_complete() -> None:
-    assert [p.stem[:5] for p in ALL_VECTORS] == [f"cs-{n:02d}" for n in range(1, 11)]
+    assert [p.stem[:5] for p in ALL_VECTORS] == [f"cs-{n:02d}" for n in range(1, 12)]
     outcomes = {_load(p)["expected_outcome"] for p in ALL_VECTORS}
     assert outcomes == set(EXCHANGE_OUTCOMES) | set(PAIR_OUTCOMES)
 

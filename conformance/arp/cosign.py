@@ -52,7 +52,9 @@ def witness_verifies(receipt: dict[str, Any], entry: object) -> bool:
     over the receipt (``spec.md`` §5.1)?"""
     if not isinstance(entry, dict):
         return False
-    did, signature = entry.get("witness_did"), entry.get("signature")
+    # ``signer_did`` is the read alias of ``witness_did`` (``spec.md`` §5.1).
+    did = entry["witness_did"] if "witness_did" in entry else entry.get("signer_did")
+    signature = entry.get("signature")
     action = receipt.get("action")
     counterparty = action.get("counterparty_did") if isinstance(action, dict) else None
     if not isinstance(did, str) or not isinstance(signature, str):
@@ -75,6 +77,23 @@ def is_corroborated(receipt: dict[str, Any]) -> bool:
     return isinstance(witnesses, list) and any(witness_verifies(receipt, w) for w in witnesses)
 
 
+def evidence_problem(receipt: dict[str, Any]) -> str | None:
+    """Why ``receipt`` cannot take a co-signature in ``evidence.witness_signatures``,
+    or ``None``. An ``evidence`` the issuer signed as ``{}`` is one such case: with
+    an entry added, the canonical form drops an ``evidence`` that holds nothing
+    else (``spec.md`` §6.1), so the issuer's signature would stop verifying."""
+    if "evidence" not in receipt:
+        return None
+    evidence = receipt["evidence"]
+    if not isinstance(evidence, dict):
+        return "evidence is not an object"
+    if not evidence:
+        return "an empty evidence object cannot take a co-signature"
+    if "witness_signatures" in evidence and not isinstance(evidence["witness_signatures"], list):
+        return "evidence.witness_signatures is not an array"
+    return None
+
+
 def check_cosign_response(receipt: dict[str, Any], response: object) -> tuple[str, str]:
     """§3.3. Returns ``(status, detail)`` where ``status`` is ``"attach"`` (the
     co-signature may be added to the receipt), ``"pending"``, ``"refused"``, or
@@ -90,17 +109,45 @@ def check_cosign_response(receipt: dict[str, Any], response: object) -> tuple[st
             return "invalid_response", "receipt_hash is missing"
         if not witness_verifies(receipt, response.get("witness")):
             return "invalid_response", "the co-signature is not the counterparty's"
+        problem = evidence_problem(receipt)
+        if problem is not None:
+            return "invalid_response", f"the receipt cannot take a co-signature: {problem}"
         return "attach", "co-signature verifies"
     if status in ("pending", "refused"):
         return status, "the receipt is unchanged"
     return "invalid_response", "unknown status"
 
 
+def _amount(action: dict[str, Any]) -> tuple[str, int] | None | bool:
+    """``(currency, cents)``; ``None`` when the action has no amount; ``False`` when
+    it has one that is not an object with a string currency and an integer cents.
+    An integer is a JSON number with no fractional part: ``1250.0`` is ``1250``
+    (they are the same number, and canonicalize to the same bytes). ``true`` is
+    not a number."""
+    if "amount" not in action:
+        return None
+    amount = action["amount"]
+    if not isinstance(amount, dict):
+        return False
+    currency, cents = amount.get("currency"), amount.get("cents")
+    if not isinstance(currency, str) or isinstance(cents, bool):
+        return False
+    if isinstance(cents, float) and cents.is_integer():
+        cents = int(cents)
+    if not isinstance(cents, int):
+        return False
+    return currency, cents
+
+
 def verify_pair(counterpart: dict[str, Any], original: dict[str, Any]) -> tuple[bool, str]:
     """§4.2, items 1 to 7 in order. Returns ``(accepted, detail)``."""
     for name, receipt in (("counterpart", counterpart), ("original", original)):
         verdict = verify_receipt(receipt)
-        if not verdict.ok:
+        # Item 1 is the signature check (``spec.md`` §6.3). No predecessor is
+        # given here, so the only ``hash_chain`` verdict possible is "the prior
+        # was not provided", for a receipt whose schema and signatures passed.
+        # A receipt that is part of its issuer's chain can still be half a pair.
+        if not verdict.ok and verdict.stage != "hash_chain":
             return False, f"item 1: the {name} does not verify ({verdict.stage})"
 
     extensions = counterpart.get("extensions")
@@ -135,11 +182,9 @@ def verify_pair(counterpart: dict[str, Any], original: dict[str, Any]) -> tuple[
     if allowed is not None and mine["category"] not in allowed:
         return False, "item 6: the categories do not mirror"
 
-    a, b = mine.get("amount"), other.get("amount")
-    if (
-        a is not None
-        and b is not None
-        and (a.get("currency") != b.get("currency") or a.get("cents") != -b.get("cents"))
-    ):
+    a, b = _amount(mine), _amount(other)
+    if a is False or b is False:
+        return False, "item 7: an amount is not a currency and an integer number of cents"
+    if isinstance(a, tuple) and isinstance(b, tuple) and (a[0] != b[0] or a[1] != -b[1]):
         return False, "item 7: the amounts do not mirror"
     return True, "the two receipts are a pair"

@@ -46,7 +46,7 @@ def _identity(vector: dict[str, Any], name: str) -> Identity:
 
 
 def test_the_vectors_are_present() -> None:
-    assert len(ALL_VECTORS) == 10
+    assert len(ALL_VECTORS) == 11
 
 
 @pytest.mark.parametrize("path", ALL_VECTORS, ids=lambda p: p.stem)

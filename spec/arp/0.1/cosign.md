@@ -59,10 +59,29 @@ Before co-signing a receipt, B **MUST**, in this order:
    `previous_receipt_hash`, B **MUST NOT** co-sign. The issuer has shown B two versions
    of its record.
 
+B **MUST NOT** co-sign a receipt whose `evidence` member is present and is not an
+object, is an empty object, or has a `witness_signatures` that is not an array. The
+empty object is the case to know: an issuer that signed `"evidence": {}` signed those
+bytes, and once a co-signature is the only thing inside `evidence`, the canonical form
+drops the member (`spec.md` §6.1) and the issuer's signature no longer verifies. An
+issuer with no evidence **MUST** omit the member rather than write an empty object.
+
+An agent's key signs only what the agent built or checked. An agent **MUST NOT**
+co-sign an object for which steps 1 to 3 have not been done, and a library that
+exposes the bare signing step **MUST** say that it performs none of them.
+
 The co-signature itself is exactly as `spec.md` §5.1 defines it: an Ed25519 signature
 by B over the §6.1 canonical string `C` of the receipt, with `witness_did` set to B's
 `did:key`. It is deterministic. Asking B twice for the same receipt yields the same
-bytes, so B **MAY** answer a repeated request from its record without deciding again.
+bytes, so B **MAY** answer a repeated request from its record without deciding again,
+and without applying the freshness window again: the window guarded the decision B
+already made. When B answers from its record it **MUST NOT** issue anything new, in
+particular not a second counterpart receipt (§4): a request can be replayed by anyone
+who saw it, and a replay must not make B sign.
+
+B reports `conflict` (step 5) only for a receipt that passed steps 1 and 2. A receipt
+that does not verify, or does not name B, gets the answer for that, whatever B's record
+holds, so that a forged receipt cannot be used to ask B what it has seen.
 
 A co-signature is detached evidence. It is outside the issuer's signature and outside
 the receipt hash, so it can be added at any time after the receipt is issued, by the
@@ -144,7 +163,11 @@ way:
   asked about, that `witness.witness_did` is the receipt's `action.counterparty_did`,
   and that `witness.signature` verifies over the receipt (`spec.md` §5.1). Only then
   does A add the entry to `evidence.witness_signatures`. A co-signature by any other
-  key **MUST NOT** be attached as the counterparty's.
+  key **MUST NOT** be attached as the counterparty's. A receipt that cannot take a
+  co-signature (§2: an `evidence` that is not an object, or is an empty object, or a
+  `witness_signatures` that is not an array) is left unchanged.
+- A `reason` that is not one of the codes of §3.2 is treated as an unspecified refusal.
+  A **MUST NOT** show or log it as if B had written it: the response is unauthenticated.
 - `pending` and `refused` are advice. They change nothing in the receipt. A forged one
   can only leave the receipt without a co-signature, which is the safe direction.
 - A response that fails these checks, or that A cannot parse, **MUST** leave the
@@ -234,7 +257,12 @@ as a pair only if all of these hold:
    `cents` add up to zero. `spec.md` §4.2 signs an amount from each principal's own
    point of view, so what one side paid the other side received. An `amount` on either
    receipt that is not an object with a string `currency` and an integer `cents` fails
-   this item.
+   this item. An integer is a JSON number with no fractional part: `1250.0` is the
+   same number as `1250` and has the same canonical form. `true` is not a number.
+
+Item 1 is the signature check. A receipt that is part of its issuer's hash chain
+(`previous_receipt_hash`) can be half of a pair, and a verifier of the pair does not
+need its predecessor.
 
 | Original's category | Counterpart's category |
 |---|---|
@@ -299,8 +327,22 @@ that carry the link.
   (§3.6) sees the receipt too. An issuer that does not want a relay to read a receipt
   does not send it through one.
 - **Replay.** A request can be replayed to B by anyone. B returns the same
-  co-signature it already gave, and learns nothing new. A response can be replayed to
-  A, who attaches a co-signature it already has. Neither creates a new statement.
+  co-signature it already gave, issues nothing new (§2), and learns nothing new. A
+  response can be replayed to A, who attaches a co-signature it already has. Neither
+  creates a new statement.
+- **A re-signed copy keeps the co-signature.** The co-signature covers the receipt's
+  content, not the issuer's signature. Ed25519 signing is deterministic, so an honest
+  issuer has one signature per content; an issuer that produces a second valid
+  signature over the same content has a receipt with a different receipt hash (§3.4)
+  that B's co-signature still verifies over. The content B vouched for is the same.
+  A party that needs to pin one exact signed copy uses the receipt hash.
+- **Size.** A co-signer handles receipts from agents it does not trust. It bounds what
+  it will parse: the reference implementation refuses a receipt nested more than 64
+  levels deep and a `signature` longer than a base64 Ed25519 signature (88
+  characters) before doing any other work.
+- **B's record is what makes step 5 possible.** A counterparty that keeps no record
+  cannot notice a second version, and cannot answer a retry after its freshness window
+  has passed. Keeping the record is a **MUST** (§2 step 4).
 - **Unknown link versions.** A verifier **MUST** reject a link whose `v` it does not
   know as a pair (§4.2 item 2). The receipt that carries it is still valid.
 
@@ -323,6 +365,7 @@ corpus, and each is marked `"profile": "cosign"`. Every receipt in them is a val
 | `cs-08-counterpart-category-mismatch` | A payment answered by a message. |
 | `cs-09-counterpart-amount-mismatch` | The two amounts do not add up to zero. |
 | `cs-10-counterpart-of-counterpart` | The link points at a receipt that is itself a counterpart. |
+| `cs-11-empty-evidence-object` | A verifying co-signature for a receipt signed with `"evidence": {}`. It **MUST NOT** be attached; the receipt is unchanged. |
 
 ## 8. Reference implementation
 

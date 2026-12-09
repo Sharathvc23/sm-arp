@@ -46,8 +46,11 @@ verify_receipt(r, now=datetime.now(UTC))         # + freshness (§3.3): issued_a
 verify_receipt(r, originals=held)                # + reversal issuer (§4.2): held = {receipt_id:
                                                  #   receipt} of the receipts you hold
 grants = {grant["receipt_id"]: grant}            # the authority_granted receipts you trust
-verify_receipt(r, grants=grants)                 # + authority chain (§4.5): the grant's own
-                                                 #   signature, grantee, scope and expiry
+verify_receipt(r, grants=grants)                 # + authority chain (§4.5): the grant is signed
+                                                 #   by its own principal, names this agent as
+                                                 #   grantee, covers the category, has not expired
+verify_receipt(r, grants=grants,                 # + grants signed by someone else for a principal
+               trusted_grant_issuers=[op_did])   #   count only from issuers you list here
 verify_receipt(r, grants=grants, revocations=revs)  # + revocation (§4.5 step 8): revs = the
                                                  #   authority_revoked receipts you hold
 verify_receipt(r2, prior=r1, check_chain=True)   # + hash chain (§6.4); prior=None for genesis
@@ -108,9 +111,15 @@ outcome.counterpart   # Bob's receipt, if it was sent and verify_counterpart acc
 
 - **The co-signer checks first.** `witness_receipt` (which `answer_cosign_request`
   calls) verifies the receipt, refuses one that does not name the signer as
-  counterparty, asks `confirm`, stores the receipt in `log`, and only then signs. It
-  refuses a second version of a receipt it has already seen. `confirm` is required:
-  a signature that verifies shows who wrote a receipt, not that it is true.
+  counterparty, asks `confirm`, stores the receipt with the co-signature in `log`, and
+  only then returns it. It refuses a second version of a receipt it has already seen.
+  `confirm` is required: a signature that verifies shows who wrote a receipt, not that
+  it is true. Pass a `log`: without one the co-signer cannot notice a second version
+  or answer a retry from its record.
+- **Hostile input is refused, not raised on.** Requests come from agents you do not
+  trust. A receipt that is nested too deep, has the wrong types, or cannot take a
+  co-signature gets `invalid_receipt`. A replayed request gets the co-signature
+  already given and makes the counterparty sign nothing new.
 - **Not at the same time.** A co-signature is detached evidence, so it can be added
   whenever it arrives. `pending` means "ask again later", and asking again is safe:
   the answer for a receipt already co-signed comes from the log.
@@ -306,7 +315,7 @@ Things to know:
 - `schema/arp/0.1/` — JSON Schemas (Draft 2020-12) for the receipt envelope.
 - `vectors/arp/0.1/` — 30 language-agnostic receipt vectors.
 - `vectors/arp/0.1-pq-signatures/` — 10 vectors for the optional post-quantum signatures extension (not part of the corpus above).
-- `vectors/arp/0.1-cosign/` — 10 vectors for the optional co-signing companion (not part of the corpus above).
+- `vectors/arp/0.1-cosign/` — 11 vectors for the optional co-signing companion (not part of the corpus above).
 - `conformance/arp/` — framework-agnostic Python conformance harness for receipts.
 
 ## The conformance badge lives in sm-conformance

@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import contextlib
 import copy
+import logging
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -35,6 +36,8 @@ from .identity import Identity
 from .receipts import VerifyResult, issue_receipt, receipt_hash, verify_receipt
 from .store import AppendRefused, ReceiptLog
 from .vrp import cosign_receipt, is_corroborated
+
+_log = logging.getLogger(__name__)
 
 #: The capability identifier an agent lists, wherever it describes what it
 #: supports, to say that it answers the co-sign exchange.
@@ -60,7 +63,7 @@ COUNTERPART_CATEGORIES: dict[str, frozenset[str]] = {
     "attestation_received": frozenset({"attestation_issued"}),
 }
 
-#: Why a co-signature was not given. ``"cosigned"`` is the only success.
+#: Every ``reason`` of a :class:`CosignResult`. ``"cosigned"`` is the only success.
 COSIGN_REASONS = (
     "cosigned",
     "malformed_request",
@@ -70,6 +73,21 @@ COSIGN_REASONS = (
     "pending",
     "conflict",
 )
+#: The reasons a ``"refused"`` response may carry (``cosign.md`` §3.2). A response
+#: that says ``refused`` with any other reason is read as plain ``"refused"``.
+COSIGN_REFUSAL_REASONS = (
+    "malformed_request",
+    "invalid_receipt",
+    "not_counterparty",
+    "declined",
+    "conflict",
+)
+
+#: A receipt nested deeper than this is refused before anything walks it. No
+#: receipt this specification describes comes near it.
+MAX_RECEIPT_DEPTH = 64
+#: A base64 Ed25519 signature is 88 characters. Longer text is refused undecoded.
+_MAX_SIGNATURE_CHARS = 88
 
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
 _LINK_MEMBERS = frozenset({"v", "receipt_hash", "receipt_id", "issuer_did"})
@@ -88,6 +106,9 @@ class CosignResult:
     reason: str
     detail: str
     witness: dict[str, Any] | None = None
+    #: ``True`` when this call made the co-signature, ``False`` when it was
+    #: already in the log and is returned again (and for every refusal).
+    fresh: bool = False
 
 
 @dataclass(frozen=True)
@@ -121,13 +142,65 @@ def _action(receipt: object) -> dict[str, Any]:
     return action if isinstance(action, dict) else {}
 
 
+def _too_deep(value: object, limit: int = MAX_RECEIPT_DEPTH) -> bool:
+    """Is ``value`` nested more than ``limit`` containers deep? Iterative, so the
+    answer never depends on the interpreter's recursion limit."""
+    stack: list[tuple[object, int]] = [(value, 1)]
+    while stack:
+        item, depth = stack.pop()
+        if isinstance(item, dict):
+            children: Any = item.values()
+        elif isinstance(item, list | tuple):
+            children = item
+        else:
+            continue
+        if depth > limit:
+            return True
+        stack.extend((child, depth + 1) for child in children)
+    return False
+
+
+def _entry_did(entry: dict[str, Any]) -> object:
+    """The DID a witness entry names: ``witness_did``, or the ``signer_did`` alias
+    readers must accept (spec §5.1) when ``witness_did`` is absent."""
+    return entry["witness_did"] if "witness_did" in entry else entry.get("signer_did")
+
+
+def _cosign_problem(receipt: dict[str, Any]) -> str | None:
+    """Why a co-signature cannot be attached to ``receipt`` and recorded, or
+    ``None``. Receipt verification does not look at these members."""
+    for name in ("receipt_id", "issuer_did"):
+        if not isinstance(receipt.get(name), str) or not receipt[name]:
+            return f"{name} is not a non-empty string"
+    if "evidence" not in receipt:
+        return None
+    evidence = receipt["evidence"]
+    if not isinstance(evidence, dict):
+        return "evidence is not an object"
+    if not evidence:
+        # The issuer signed ``"evidence": {}``. With a co-signature attached the
+        # canonical form drops an evidence object that holds nothing else
+        # (spec §6.1), so the signed bytes would change and the receipt break.
+        return "an empty evidence object cannot take a co-signature"
+    if "witness_signatures" in evidence and not isinstance(evidence["witness_signatures"], list):
+        return "evidence.witness_signatures is not an array"
+    return None
+
+
 def _corroborates(receipt: dict[str, Any], entry: dict[str, Any]) -> bool:
-    """Is ``entry``, alone, a verifying co-signature by the receipt's counterparty?"""
+    """Is ``entry``, alone, a verifying co-signature by the receipt's counterparty?
+    Never raises: a receipt that cannot be canonicalized is corroborated by nothing."""
+    signature = entry.get("signature")
+    if not isinstance(signature, str) or len(signature) > _MAX_SIGNATURE_CHARS:
+        return False
     evidence = receipt.get("evidence")
     evidence = evidence if isinstance(evidence, dict) else {}
     probe = {k: v for k, v in receipt.items() if k != "evidence"}
     probe["evidence"] = {**evidence, "witness_signatures": [entry]}
-    return is_corroborated(probe)
+    try:
+        return is_corroborated(probe)
+    except (ValueError, TypeError, AttributeError, RecursionError, OverflowError):
+        return False
 
 
 def _own_entry(receipt: dict[str, Any], did: str) -> dict[str, Any] | None:
@@ -137,13 +210,13 @@ def _own_entry(receipt: dict[str, Any], did: str) -> dict[str, Any] | None:
     if not isinstance(witnesses, list):
         return None
     for entry in witnesses:
-        if (
-            isinstance(entry, dict)
-            and entry.get("witness_did") == did
-            and _corroborates(receipt, entry)
-        ):
+        if isinstance(entry, dict) and _entry_did(entry) == did and _corroborates(receipt, entry):
             return {"witness_did": did, "signature": entry["signature"]}
     return None
+
+
+def _refuse(reason: str, detail: str) -> CosignResult:
+    return CosignResult(False, reason, detail)
 
 
 def witness_receipt(
@@ -159,66 +232,101 @@ def witness_receipt(
     A co-signature says "I am the other party, and this happened as described".
     So, in order:
 
-    1. the receipt must verify (:func:`sm_arp.verify_receipt`, strict;
+    1. the receipt must be something a co-signature can be attached to and
+       recorded: an object nested no deeper than :data:`MAX_RECEIPT_DEPTH`, with
+       string ``receipt_id`` and ``issuer_did``, and an ``evidence`` member that
+       is absent or a non-empty object whose ``witness_signatures``, if any, is
+       an array. Otherwise ``invalid_receipt``;
+    2. if ``log`` already holds this exact receipt with this witness's
+       co-signature, that co-signature is returned (``fresh`` is ``False``).
+       ``confirm`` is not asked again and the freshness window is not applied
+       again: the question was answered when the receipt was first co-signed,
+       and signing is deterministic, so it is the same bytes;
+    3. the receipt must verify (:func:`sm_arp.verify_receipt`, strict;
        ``verify_options`` are passed to it, so ``now=`` adds the freshness window
        and ``grants=`` the authority chain). Otherwise ``invalid_receipt``;
-    2. ``action.counterparty_did`` must be ``witness.did``, and the witness must not
+    4. ``action.counterparty_did`` must be ``witness.did``, and the witness must not
        be the issuer. Otherwise ``not_counterparty``;
-    3. if ``log`` already holds this exact receipt with this witness's
-       co-signature, that co-signature is returned and ``confirm`` is not asked
-       again. Signing is deterministic, so it is the same bytes;
-    4. ``confirm(receipt)`` is the application's own knowledge of the interaction:
-       ``True`` co-signs, ``False`` is ``declined``, ``None`` is ``pending`` (for
-       example, a human has to look). The library cannot know whether the money
-       arrived or the message was received. ``confirm`` is required so that
-       signing without checking is something a caller has to write down;
-    5. the receipt is appended to ``log`` with the co-signature attached, and only
-       then is the co-signature returned. If the log already holds a different
-       receipt under this issuer and ``receipt_id``, or one that claims the same
-       predecessor, the answer is ``conflict`` and nothing is signed: the issuer
-       has shown this witness two versions of its record.
+    5. ``confirm(copy of the receipt)`` is the application's own knowledge of the
+       interaction: ``True`` co-signs, ``False`` is ``declined``, ``None`` is
+       ``pending`` (for example, a human has to look). The library cannot know
+       whether the money arrived or the message was received. ``confirm`` is
+       required so that signing without checking is something a caller has to
+       write down. It is handed a copy: nothing it does changes what is signed;
+    6. the co-signature is made and the receipt is appended to ``log`` with it
+       attached. Only if that succeeds is the co-signature returned. If the log
+       already holds a different receipt under this issuer and ``receipt_id``,
+       or one that claims the same predecessor, the answer is ``conflict`` and
+       nothing is returned: the issuer has shown this witness two versions of
+       its record. A receipt the log refuses for another reason is
+       ``invalid_receipt``.
 
-    Without ``log`` nothing is recorded, and step 3 and the conflict check do not
-    happen. A counterparty that co-signs should keep what it co-signed.
+    Without ``log`` nothing is recorded, step 2 and the conflict check do not
+    happen, and two versions of one ``receipt_id`` would both be co-signed. A
+    counterparty that co-signs should keep what it co-signed.
 
-    Never raises on a malformed receipt: that is ``invalid_receipt``.
+    With ``now=``, a receipt answered ``pending`` is checked against the window
+    again when the issuer asks again. Use a window at least as long as the time
+    the decision may take.
+
+    Never raises on a malformed receipt: that is ``invalid_receipt``. An error of
+    the log's own storage is not caught.
     """
-    verdict = verify_receipt(receipt, **verify_options)
-    if not verdict.ok:
-        return CosignResult(False, "invalid_receipt", f"{verdict.stage}: {verdict.detail}")
-
+    if not isinstance(receipt, dict):
+        return _refuse("invalid_receipt", "the receipt is not an object")
+    if _too_deep(receipt):
+        return _refuse("invalid_receipt", f"nested deeper than {MAX_RECEIPT_DEPTH} levels")
+    problem = _cosign_problem(receipt)
+    if problem is not None:
+        return _refuse("invalid_receipt", problem)
     did = witness.did
-    if _action(receipt).get("counterparty_did") != did:
-        return CosignResult(
-            False, "not_counterparty", "action.counterparty_did is not this signer's DID"
-        )
-    if receipt.get("issuer_did") == did:
-        return CosignResult(False, "not_counterparty", "a receipt's issuer cannot co-sign it")
 
+    held, same = None, False
     if log is not None:
         held = log.get(receipt["receipt_id"], receipt["issuer_did"])
-        if held is not None and receipt_hash(held) == receipt_hash(receipt):
-            entry = _own_entry(held, did)
+        if held is not None:
+            try:
+                same = receipt_hash(held) == receipt_hash(receipt)
+            except (ValueError, TypeError, RecursionError, OverflowError):
+                return _refuse("invalid_receipt", "the receipt cannot be canonicalized")
+            entry = _own_entry(held, did) if same else None
             if entry is not None:
                 return CosignResult(
                     True, "cosigned", "already co-signed; returned from the log", entry
                 )
 
-    answer = confirm(receipt)
+    verdict = verify_receipt(receipt, **verify_options)
+    if not verdict.ok:
+        return _refuse("invalid_receipt", f"{verdict.stage}: {verdict.detail}")
+
+    if _action(receipt).get("counterparty_did") != did:
+        return _refuse("not_counterparty", "action.counterparty_did is not this signer's DID")
+    if receipt["issuer_did"] == did:
+        return _refuse("not_counterparty", "a receipt's issuer cannot co-sign it")
+    if held is not None and not same:
+        # A second version that verifies. Said before ``confirm`` is asked: it is
+        # refused whatever the application would say about it.
+        return _refuse("conflict", "the log holds another receipt under this receipt_id")
+
+    answer = confirm(copy.deepcopy(receipt))
     if answer is None:
-        return CosignResult(False, "pending", "the counterparty has not decided yet")
+        return _refuse("pending", "the counterparty has not decided yet")
     if answer is not True:
-        return CosignResult(False, "declined", "the counterparty did not confirm the interaction")
+        return _refuse("declined", "the counterparty did not confirm the interaction")
 
     entry = cosign_receipt(receipt, signing_key_bytes=witness.sk_bytes, witness_did=did)
     if log is not None:
-        stored = copy.deepcopy(receipt)
-        attach_witness(stored, entry)
+        # Start from the copy the log already holds, if any, so that witness
+        # entries it has and this request lacks are kept.
+        stored = copy.deepcopy(held if held is not None else receipt)
+        if not attach_witness(stored, entry):
+            return _refuse("invalid_receipt", "the co-signature cannot be attached to this receipt")
         try:
             log.append(stored)
         except AppendRefused as e:
-            return CosignResult(False, "conflict", f"{e.reason}: {e.detail}")
-    return CosignResult(True, "cosigned", "co-signed", entry)
+            reason = "conflict" if e.reason in ("rewrite", "fork") else "invalid_receipt"
+            return _refuse(reason, f"{e.reason}: {e.detail}")
+    return CosignResult(True, "cosigned", "co-signed", entry, fresh=True)
 
 
 def attach_witness(receipt: dict[str, Any], entry: object) -> bool:
@@ -227,28 +335,27 @@ def attach_witness(receipt: dict[str, Any], entry: object) -> bool:
     ``entry`` usually arrived from another agent. It is attached only when it is
     signed by the receipt's ``action.counterparty_did`` and verifies over this
     receipt. Returns ``True`` if the receipt now carries it (including when it
-    already did), ``False`` if the entry was not usable; the receipt is then
-    untouched. Never raises on a malformed entry.
+    already did), ``False`` if the entry was not usable or the receipt cannot
+    take one (see :func:`witness_receipt`, step 1); the receipt is then
+    untouched. Never raises on a malformed entry or receipt.
 
     Co-signatures are detached (spec §5.1): attaching one changes neither the
     issuer's signature nor the receipt's hash.
     """
     if not isinstance(receipt, dict) or not isinstance(entry, dict):
         return False
-    witness_did, signature = entry.get("witness_did"), entry.get("signature")
+    witness_did, signature = _entry_did(entry), entry.get("signature")
     if not isinstance(witness_did, str) or not isinstance(signature, str):
         return False
+    if _too_deep(receipt) or _cosign_problem(receipt) is not None:
+        return False
     clean = {"witness_did": witness_did, "signature": signature}
-    evidence = receipt.get("evidence")
-    if evidence is not None and not isinstance(evidence, dict):
-        return False
-    existing = (evidence or {}).get("witness_signatures", [])
-    if not isinstance(existing, list):
-        return False
+    evidence = receipt.get("evidence") or {}
+    existing = evidence.get("witness_signatures", [])
     if not _corroborates(receipt, clean):
         return False
     if clean not in existing:
-        receipt["evidence"] = {**(evidence or {}), "witness_signatures": [*existing, clean]}
+        receipt["evidence"] = {**evidence, "witness_signatures": [*existing, clean]}
     return True
 
 
@@ -292,14 +399,28 @@ def answer_cosign_request(
     and ``verify_options``. The response has ``status``:
 
     * ``"cosigned"`` with ``witness``, the co-signature. When ``counterpart`` is
-      given it is called with the receipt and may return the counterparty's own
-      receipt (:func:`issue_counterpart`), which is sent along;
+      given and this call made the co-signature, it is called with a copy of the
+      receipt and may return the counterparty's own receipt
+      (:func:`issue_counterpart`), which is sent along. It is **not** called when
+      the answer comes from the log, so a request that is replayed, by the issuer
+      or by anyone who saw it, makes the counterparty sign nothing new. If it
+      raises, the co-signature (already recorded) is still returned, without a
+      counterpart, and the error is logged;
     * ``"pending"`` when ``confirm`` returned ``None``, with
       ``retry_after_seconds`` if given. The issuer asks again later with the same
       request. Asking twice is safe: the answer for a receipt already co-signed
       comes from the log;
-    * ``"refused"`` with a ``reason`` from :data:`COSIGN_REASONS`.
+    * ``"refused"`` with a ``reason`` from :data:`COSIGN_REFUSAL_REASONS`.
+
+    ``retry_after_seconds`` is a non-negative whole number (``ValueError``
+    otherwise).
     """
+    if retry_after_seconds is not None and (
+        isinstance(retry_after_seconds, bool)
+        or not isinstance(retry_after_seconds, int)
+        or retry_after_seconds < 0
+    ):
+        raise ValueError("retry_after_seconds must be a non-negative whole number")
     if not isinstance(request, dict) or request.get("type") != COSIGN_REQUEST_TYPE:
         return _response(None, "refused", reason="malformed_request")
     receipt = request.get("receipt")
@@ -309,9 +430,13 @@ def answer_cosign_request(
     result = witness_receipt(receipt, witness, confirm=confirm, log=log, **verify_options)
     if result.ok:
         response = _response(receipt, "cosigned", witness=result.witness)
-        if counterpart is not None:
-            own = counterpart(receipt)
-            if own is not None:
+        if counterpart is not None and result.fresh:
+            try:
+                own = counterpart(copy.deepcopy(receipt))
+            except Exception:  # the co-signature is recorded and must still be returned
+                _log.exception("the counterpart callback failed; answering without a counterpart")
+                own = None
+            if isinstance(own, dict):
                 response["counterpart"] = own
         return response
     if result.reason == "pending":
@@ -334,13 +459,24 @@ def apply_cosign_response(receipt: dict[str, Any], response: object) -> CosignOu
     :func:`verify_counterpart` and returned in the outcome if it holds up. A bad
     one does not undo the co-signature.
 
-    Never raises on a malformed response: that is ``invalid_response``.
+    ``reason`` in the outcome is, by ``status``: ``"cosigned"``; ``"pending"``;
+    for ``"refused"`` one of :data:`COSIGN_REFUSAL_REASONS` or plain
+    ``"refused"``; for ``"invalid_response"`` one of ``"malformed"`` (not a
+    response, or a member missing), ``"wrong_receipt"`` (about another receipt)
+    and ``"bad_witness"`` (the co-signature is not the counterparty's, does not
+    verify, or this receipt cannot take one).
+
+    Never raises on a malformed response or receipt: that is ``invalid_response``.
     """
     if not isinstance(response, dict) or response.get("type") != COSIGN_RESPONSE_TYPE:
         return CosignOutcome("invalid_response", "malformed", "not a co-sign response")
     status = response.get("status")
     declared = response.get("receipt_hash")
-    if declared is not None and declared != receipt_hash(receipt):
+    try:
+        own_hash = receipt_hash(receipt)
+    except (ValueError, TypeError, AttributeError, RecursionError, OverflowError):
+        return CosignOutcome("invalid_response", "malformed", "the receipt cannot be hashed")
+    if declared is not None and declared != own_hash:
         return CosignOutcome(
             "invalid_response", "wrong_receipt", "the response is about another receipt"
         )
@@ -385,7 +521,9 @@ def apply_cosign_response(receipt: dict[str, Any], response: object) -> CosignOu
         )
     if status == "refused":
         reason = response.get("reason")
-        reason = reason if isinstance(reason, str) and reason in COSIGN_REASONS else "refused"
+        reason = (
+            reason if isinstance(reason, str) and reason in COSIGN_REFUSAL_REASONS else "refused"
+        )
         return CosignOutcome("refused", reason, "the counterparty did not co-sign")
     return CosignOutcome("invalid_response", "malformed", "unknown status")
 
@@ -445,6 +583,8 @@ def issue_counterpart(
     """
     if extensions is not None and COUNTERPART_KEY in extensions:
         raise ValueError(f"extensions already has {COUNTERPART_KEY!r}")
+    if not verify_receipt(original).ok:
+        raise ValueError("not a counterpart of the original: the original does not verify")
     receipt = issue_receipt(
         issuer,
         principal_did=principal_did,
@@ -468,14 +608,23 @@ _MALFORMED = object()
 def _amount(action: dict[str, Any]) -> tuple[str, int] | object | None:
     """``(currency, cents)``, ``None`` when the action carries no amount, or
     ``_MALFORMED``. Receipt verification does not check the shape of
-    ``action.amount``, and both receipts are sender data."""
+    ``action.amount``, and both receipts are sender data.
+
+    An integer is a JSON number with no fractional part, so ``1250.0`` is
+    ``1250``: they are one number in JSON, they canonicalize to the same bytes,
+    and a verifier in a language with a single number type cannot tell them
+    apart. ``True`` is not a number."""
     if "amount" not in action:
         return None
     amount = action["amount"]
     if not isinstance(amount, dict):
         return _MALFORMED
     currency, cents = amount.get("currency"), amount.get("cents")
-    if not isinstance(currency, str) or isinstance(cents, bool) or not isinstance(cents, int):
+    if not isinstance(currency, str) or isinstance(cents, bool):
+        return _MALFORMED
+    if isinstance(cents, float) and cents.is_integer():
+        cents = int(cents)
+    if not isinstance(cents, int):
         return _MALFORMED
     return currency, cents
 
@@ -504,6 +653,11 @@ def verify_counterpart(
     ``receipt_hash`` leaves out detached co-signatures, so the link keeps
     matching after the original is co-signed. A receipt without the link fails:
     this function answers "is it the counterpart", not "is it valid".
+
+    ``verify_options`` apply to both receipts alike. An option that can only be
+    right for one of them (``prior=``, or ``now=`` when the two were issued
+    further apart than the window) belongs in a :func:`sm_arp.verify_receipt`
+    call of the caller's own, before this one.
     """
     for name, r in (("receipt", receipt), ("original", original)):
         verdict = verify_receipt(r, **verify_options)
@@ -519,11 +673,13 @@ def verify_counterpart(
     if not isinstance(link, dict) or set(link) != _LINK_MEMBERS:
         return _fail("the link must have exactly v, receipt_hash, receipt_id and issuer_did")
     version = link["v"]
-    if isinstance(version, bool) or version != COUNTERPART_VERSION:
+    if type(version) is not int or version != COUNTERPART_VERSION:  # not True, not 1.0
         return _fail(f"unsupported link version {version!r}")
     digest = link["receipt_hash"]
     if not isinstance(digest, str) or not _HEX64.fullmatch(digest):
         return _fail("receipt_hash is not 64 lowercase hex characters")
+    if not isinstance(link["receipt_id"], str) or not isinstance(link["issuer_did"], str):
+        return _fail("the link's receipt_id and issuer_did are strings")
 
     if link["receipt_id"] != original["receipt_id"] or link["issuer_did"] != original["issuer_did"]:
         return _fail("the link names another receipt")

@@ -1,6 +1,38 @@
 # Changelog — sm-arp
 
-## 0.6.1 — two agents: co-signing, the counterparty's own receipt, `sm-rep/0.3`
+## 0.6.1 — who may grant, two agents co-signing, `sm-rep/0.3`
+
+### Behaviour change: a grant counts only when its principal issued it (spec §4.5 step 3a)
+
+`verify_authority_chain`, and `verify_receipt(..., grants=...)`, now reject an action
+whose grant was not issued by the principal the grant names. Until now the check
+verified the grant's signature under the grant's own `issuer_did` and compared the two
+`principal_did` values, and nothing tied the two together. An agent could sign an
+`authority_granted` receipt that named any principal, name itself as the grantee, and
+have its actions pass the chain check. A verifier that took grants from the party
+presenting the action was open to this. `verify_direct_grant` already required the
+grant's issuer to be its principal and is unchanged.
+
+- **What is rejected now:** a grant whose `issuer_did` differs from its
+  `principal_did`. Stage `authority_chain`, detail `grant … was not issued by its
+  principal`.
+- **If your grants are issued by a delegate** (an operator or a service that signs
+  grants on a principal's behalf), pass the DIDs you trust to do that:
+  `verify_authority_chain(r, grants, trusted_grant_issuers=[operator_did])`, and the
+  same argument on `verify_receipt`. A grant issued by one of them is accepted for any
+  principal it names, so list only issuers you trust that far. The list is the
+  verifier's own configuration; nothing in a receipt can add to it.
+- **Unchanged:** an action with no `granted_by_receipt_id` still passes the chain check
+  (authority chains are optional in ARP 0.1). A verifier that requires a grant for
+  some category has to refuse such an action itself.
+
+### `revocations` cannot silently lose what it was given
+
+The `revocations` argument (new in this release, below) is read once per call into a
+tuple. A single revocation receipt passed on its own counts as one revocation; read as
+"a mapping of receipts" it would have been dropped. Text, and a one-shot iterator such
+as a generator, raise `TypeError`: an iterator is empty the second time it is read, so
+one reused for a second verification would have revoked nothing there.
 
 ### `sm-rep/0.3`: the subject's own receipts, and a pair counted once
 
@@ -52,29 +84,46 @@ for a verifier that has never heard of the companion.
   the signer as `action.counterparty_did`, asks the application's `confirm` whether the
   interaction happened (`True` co-signs, `False` declines, `None` is "not yet"), stores
   the receipt with the co-signature in `log`, and only then returns the co-signature.
-  It refuses a second version of a receipt the log already holds (`conflict`). The
+  It refuses a second version of a receipt the log already holds (`conflict`), and says
+  so only for a receipt that verified and names the signer, so a forged receipt cannot
+  be used to ask what the log holds. A receipt already co-signed is answered from the
+  log (`CosignResult.fresh` is `False`): `confirm` is not asked again and the freshness
+  window is not applied again, so a retry after the window still gets its answer. The
   existing `sm_arp.vrp.cosign_receipt` is unchanged and still signs whatever it is
   handed; use `witness_receipt` when the receipt came from another agent.
+- **Receipts from agents you do not trust.** Before any other work the co-signer
+  refuses a receipt nested more than `MAX_RECEIPT_DEPTH` (64) levels deep, one whose
+  `receipt_id` or `issuer_did` is not a string, and one whose `evidence` cannot take a
+  co-signature. That includes `"evidence": {}`: with a co-signature as its only
+  content, `evidence` is dropped from the signed form and the issuer's signature would
+  stop verifying. None of these raise. A `signature` longer than a base64 Ed25519
+  signature is not decoded.
 - **The exchange.** `cosign_request(receipt)`, `answer_cosign_request(request, witness,
   confirm=...)` and `apply_cosign_response(receipt, response)` are the request and
   response one agent sends another. They are plain JSON objects and name no transport;
   `COSIGN_METHOD` (`arp/cosign`) and `COSIGN_CAPABILITY` are the names for transports
   that need one. A response is `cosigned`, `pending` or `refused`. Only a co-signature
   that verifies under the counterparty's key changes the receipt, so a forged response
-  cannot add one. `attach_witness(receipt, entry)` is that check on its own.
+  cannot add one. `attach_witness(receipt, entry)` is that check on its own. The
+  `counterpart` callback of `answer_cosign_request` runs only when the call made the
+  co-signature, never for an answer from the log, so a replayed request makes the
+  counterparty sign nothing new; if the callback raises, the co-signature (already
+  recorded) is still returned. A refusal `reason` outside `COSIGN_REFUSAL_REASONS` is
+  reported as plain `refused`.
 - **The counterparty's own receipt.** `issue_counterpart(issuer, original,
   principal_did=..., action=...)` issues the counterparty's receipt for its own
   principal, with `extensions["stellarminds.ai.counterpart"]` pointing at the original
   by `receipt_hash`. `verify_counterpart(receipt, original)` (stage `counterpart`)
   checks the link and that the two mirror each other: parties, categories
-  (`COUNTERPART_CATEGORIES`), and amounts that add up to zero. `counterpart_link`,
+  (`COUNTERPART_CATEGORIES`), and amounts that add up to zero. `issue_counterpart`
+  refuses an original that does not verify. `counterpart_link`,
   `counterpart_of` and `is_counterpart` are the small pieces.
 - **Reputation.** `cosign.md` §5 says a scoring profile counts a linked pair once and
   gives the counterpart no weight. `sm-rep/0.3` (above) applies it. The 0.1 and 0.2
   methods predate the extension and do not, so a ledger scored with them should not
   include counterpart receipts.
 - **Spec, schema, vectors.** `spec/arp/0.1/cosign.md`; §12.4 of `spec.md` lists the
-  extension; `schema/arp/0.1/cosign.schema.json`; `vectors/arp/0.1-cosign/` (10
+  extension; `schema/arp/0.1/cosign.schema.json`; `vectors/arp/0.1-cosign/` (11
   vectors, generated by `conformance/arp/_cosign_vector_gen.py`), run through
   `conformance/arp/cosign.py`, which does not import this library, by
   `conformance/arp/test_arp_v01_cosign.py`, and through the library by
@@ -123,8 +172,8 @@ it expired. The wire format does not change.
 
 - **`verify_receipt(..., grants=, revocations=)`** and
   **`verify_authority_chain(r, grants, revocations=)`**. `revocations` is the
-  `authority_revoked` receipts the verifier holds: an iterable of receipts, or a
-  mapping whose values are receipts. An action whose grant was revoked before the
+  `authority_revoked` receipts the verifier holds: a list or tuple of receipts, a
+  mapping whose values are receipts, or one receipt. An action whose grant was revoked before the
   action's `issued_at` is rejected at stage `authority_chain`.
 - **Which revocations count** (new "Revocation rule" in spec §4.5). The receipt names
   the grant in `machine_payload.revokes_receipt_id`; its `principal_did` and
@@ -139,7 +188,7 @@ it expired. The wire format does not change.
 - **Post-quantum policy.** A revocation needs only its Ed25519 signature under every
   `pq_policy`, because honouring it only removes authority. Its signature report is in
   `pq_dependencies` with the new role `"revocation"`.
-- **Not covered.** `verify_direct_grant` takes no `revocations` yet. The conformance
+- **Not covered.** The conformance
   harness and CLI do not check the authority chain at all, so no vector exercises this;
   the coverage is `sm_arp/tests/test_revocation.py`. Both timestamps are self-asserted,
   so a revoked agent can backdate an action; pass `now` when accepting live events.

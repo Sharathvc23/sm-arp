@@ -16,8 +16,24 @@ fluid working draft until v0.1 RC: changes accumulate here against the latest `m
   `extensions["stellarminds.ai.counterpart"]` (listed in §12.4). The wire version stays
   `arp/0.1`, and every receipt involved is a valid `arp/0.1` receipt for a verifier
   that does not implement the companion. Schema: `schema/arp/0.1/cosign.schema.json`.
-  Vectors: `vectors/arp/0.1-cosign/` (10), marked `"profile": "cosign"`, run by
+  Vectors: `vectors/arp/0.1-cosign/` (11), marked `"profile": "cosign"`, run by
   `conformance/arp/test_arp_v01_cosign.py`.
+- **§4.5 step 3a (new): who may grant.** A grant's `issuer_did` **MUST** equal its
+  `principal_did`, unless the verifier has itself established that the issuer may grant
+  for that principal. Before this step the chain check authenticated the grant's
+  signature and compared the two `principal_did` values, and nothing tied the grant's
+  signer to the principal it named: an agent could sign a grant to itself in anyone's
+  name. A verifier that accepts grants issued by delegates now has to say which.
+- `cosign.md` §2, §3.3: a receipt whose `evidence` is an empty object (or not an
+  object, or has a `witness_signatures` that is not an array) **MUST NOT** be co-signed
+  and takes no co-signature; an issuer with no evidence omits the member. New vector
+  `cs-11-empty-evidence-object`; the companion corpus is 11 vectors.
+- `cosign.md` §2: an answer from the counterparty's record applies no freshness window
+  and issues nothing new (no second counterpart receipt on a replayed request);
+  `conflict` is reported only for a receipt that verified and names the counterparty.
+- `cosign.md` §3.3: an unregistered `reason` is an unspecified refusal.
+- `cosign.md` §4.2: item 1 is the signature check (a chained receipt can be half of a
+  pair); item 7 states what an integer `cents` is.
 - `cosign.md` §5: the scoring method `sm-rep/0.3` applies the pair rule. A receipt that
   carries the counterpart key earns no weight and adds no edge to the collusion graph.
 - §4.5: a **revocation rule** states which `authority_revoked` receipts satisfy step 8.
