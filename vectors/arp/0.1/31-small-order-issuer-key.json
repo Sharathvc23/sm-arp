@@ -1,0 +1,25 @@
+{
+  "id": "31-small-order-issuer-key",
+  "description": "issuer_did encodes the identity point of the curve, a key of order 1 that nobody holds. The signature (R = identity, S = 0) satisfies the Ed25519 equation for every message under such a key, so a verifier that only runs the equation accepts it. A conforming verifier MUST refuse the key.",
+  "spec_ref": "spec.md §6.3 step 2",
+  "expected_outcome": "signature_fail",
+  "verifier_mode": "strict",
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE="
+  },
+  "receipt": {
+    "version": "arp/0.1",
+    "receipt_id": "31313131-3131-4131-8131-313131313131",
+    "issuer_did": "did:key:z6MkeXATEjyXENzBXBxgC5EHk2JE5aqd7qMGGtDpLUH1e2Sj",
+    "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+    "issued_at": "2026-05-21T21:45:00Z",
+    "action": {
+      "category": "message_sent",
+      "human_summary": "Agreed to the terms on behalf of the principal.",
+      "outcome": "completed",
+      "counterparty_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp"
+    },
+    "signature": "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+  }
+}

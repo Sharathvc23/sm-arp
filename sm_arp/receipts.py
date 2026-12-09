@@ -54,6 +54,9 @@ _RFC3339_UTC_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-
 _RFC3339_RE = re.compile(
     r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$"
 )
+# ``didKey`` and ``sha256Hash`` as schema/arp/0.1/common.schema.json spells them.
+_DID_KEY_RE = re.compile(r"^did:key:z[1-9A-HJ-NP-Za-km-z]{32,}$")
+_SHA256_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 
 KNOWN_CATEGORIES = {
     "purchase", "payment_sent", "payment_received", "message_sent",
@@ -544,6 +547,46 @@ def _check_structure(r: dict[str, Any], *, strict: bool) -> VerifyResult | None:
         return VerifyResult(False, "structure", f"bad outcome {action['outcome']!r}")
     if strict and action["category"] not in KNOWN_CATEGORIES:
         return VerifyResult(False, "structure", f"unknown category {action['category']!r}")
+    return _check_identifiers(r, action)
+
+
+# The members that name something: this receipt, an agent, another receipt, the
+# previous link, the moment. Each is (holder, member, pattern, what it must be).
+# Required top-level members are always present by the time this is read; the
+# rest are checked when present.
+_IDENTIFIERS: tuple[tuple[str, str, re.Pattern[str], str], ...] = (
+    ("receipt", "receipt_id", _UUID_V4_RE, "a canonical UUIDv4"),
+    ("receipt", "issuer_did", _DID_KEY_RE, "a did:key"),
+    ("receipt", "principal_did", _DID_KEY_RE, "a did:key"),
+    ("receipt", "issued_at", _RFC3339_UTC_RE, "RFC 3339, UTC, second precision"),
+    ("receipt", "previous_receipt_hash", _SHA256_RE, "sha256:<64 lowercase hex>"),
+    ("action", "counterparty_did", _DID_KEY_RE, "a did:key"),
+    ("action", "reversal_of_receipt_id", _UUID_V4_RE, "a canonical UUIDv4"),
+    ("action", "granted_by_receipt_id", _UUID_V4_RE, "a canonical UUIDv4"),
+)
+
+
+def _check_identifiers(r: dict[str, Any], action: dict[str, Any]) -> VerifyResult | None:
+    """§3.1, §3.3: every identifier matches its pattern as a whole.
+
+    ``fullmatch``, never ``match`` with a ``$``: in Python ``$`` also matches
+    before a final line feed, so ``"<uuid>\n"`` would pass as a ``receipt_id``
+    and be a second receipt under what reads as the same id. The same holds for a
+    DID, a chain link and a timestamp. Checked in strict and tolerant mode alike:
+    tolerance is about unknown categories and members, not about what an id is.
+    """
+    for holder, member, pattern, expected in _IDENTIFIERS:
+        owner = r if holder == "receipt" else action
+        if member not in owner:
+            continue
+        value = owner[member]
+        if not isinstance(value, str) or not pattern.fullmatch(value):
+            where = member if holder == "receipt" else f"action.{member}"
+            shown = value if not isinstance(value, str) else value[:80]
+            return VerifyResult(False, "structure", f"{where} {shown!r} is not {expected}")
+    if _parse_rfc3339(r["issued_at"]) is None:
+        # The right shape, but no such instant: month 13, hour 99.
+        return VerifyResult(False, "structure", f"issued_at {r['issued_at']!r} names no instant")
     return None
 
 
@@ -1371,6 +1414,14 @@ def verify_receipt(
     receipt's issuer, and for the issuer of a grant or original it depends on)
     only after every stage below has accepted the receipt. A receipt that is
     rejected at any stage, a stale replay included, leaves the store untouched.
+
+    **What structure covers.** The required members, the action's category and
+    outcome, and the format of every identifier (§3.3): ``receipt_id``, the DIDs,
+    ``issued_at`` (which must also name a real instant), ``previous_receipt_hash``
+    and the action's two receipt references. It does not check the shape of the
+    other ``evidence``, ``jurisdiction``, ``accessibility`` and ``extensions``
+    members. The JSON Schemas in ``schema/arp/0.1/`` do, and
+    ``conformance.arp.verify_receipt`` validates against them.
 
     Each other stage needs context the receipt does not carry, so each runs only
     when the caller supplies that context, in this order:

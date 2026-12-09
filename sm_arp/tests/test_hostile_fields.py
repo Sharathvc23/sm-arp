@@ -31,6 +31,7 @@ from sm_arp import (
     verify_authority_chain,
     verify_hash_chain,
     verify_receipt,
+    verify_signature,
 )
 from sm_arp.identity import MAX_DID_KEY_CHARS, pubkey_from_did
 from sm_arp.vrp import pubkey_from_did_key
@@ -94,7 +95,8 @@ def test_issuer_did_has_one_spelling(issuer: Identity, receipt: dict[str, Any]) 
     for suffix in (" ", "\t", "\n", "   "):
         alias = _sign(dict(receipt, issuer_did=issuer.did + suffix), issuer)
         res = verify_receipt(alias)
-        assert (res.ok, res.stage) == (False, "signature"), repr(suffix)
+        assert (res.ok, res.stage) == (False, "structure"), repr(suffix)
+        assert verify_signature(alias).ok is False, repr(suffix)
         with pytest.raises(ValueError):
             pubkey_from_did(issuer.did + suffix)
     for wrong in (None, 5, ["did:key:z"], b"did:key:z"):
@@ -135,7 +137,7 @@ def test_a_wrong_typed_grant_reference_is_a_rejection(
     body = copy.deepcopy(receipt)
     body["action"]["granted_by_receipt_id"] = ["a", "b"]
     signed = _sign(body, issuer)
-    assert verify_receipt(signed, grants={}).stage == "authority_chain"
+    assert verify_receipt(signed, grants={}).stage == "structure"
     assert verify_authority_chain(signed, {}).stage == "authority_chain"
     for junk in ("not-a-receipt", None, 5, {"action": "x"}):
         assert verify_authority_chain(junk, {}).ok is False  # type: ignore[arg-type]

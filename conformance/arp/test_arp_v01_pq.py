@@ -253,7 +253,7 @@ def test_plain_corpus_is_untouched_by_the_profile() -> None:
     profile vector and no receipt with a container, so every plain vector gets
     the same verdict whether or not the verifier implements the profile."""
     plain = sorted(PLAIN_VECTORS_DIR.glob("*.json"))
-    assert len(plain) == 30
+    assert len(plain) == 34
     for path in plain:
         v = _load(path)
         assert "profile" not in v and "expected_pq" not in v

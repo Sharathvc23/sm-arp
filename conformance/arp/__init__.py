@@ -90,6 +90,54 @@ class VerificationResult:
 # ── schema loading + ref resolution ────────────────────────────────
 
 
+# Keywords whose value is data, not schema: a "pattern" member inside them is not
+# a pattern.
+_DATA_KEYWORDS = frozenset({"const", "default", "enum", "examples"})
+
+
+def _whole_value_pattern(pattern: str) -> str:
+    r"""Rewrite a schema pattern so that a final ``$`` means the end of the value.
+
+    JSON Schema patterns are ECMA 262, where ``$`` matches only at the very end.
+    Python's ``$`` also matches just before a final line feed, so ``^[0-9a-f]+$``
+    would accept ``"abc\n"``: a second spelling of an id, a hash or a ``did:key``.
+    ``\Z`` is Python's "very end".
+    """
+    if pattern.endswith("$") and not pattern.endswith("\\$"):
+        return pattern[:-1] + "\\Z"
+    return pattern
+
+
+def _anchor_patterns(node: Any) -> Any:
+    """A copy of a schema with every ``pattern`` value and every
+    ``patternProperties`` key passed through :func:`_whole_value_pattern`.
+
+    Done once, to the schema, so the stock validator applies the rule wherever a
+    pattern is used: ``pattern``, ``patternProperties``, and the
+    ``additionalProperties`` check that reads the same keys.
+    """
+    if isinstance(node, list):
+        return [_anchor_patterns(item) for item in node]
+    if not isinstance(node, dict):
+        return node
+    out: dict[str, Any] = {}
+    for key, value in node.items():
+        if key in _DATA_KEYWORDS:
+            out[key] = value
+        elif key == "pattern" and isinstance(value, str):
+            out[key] = _whole_value_pattern(value)
+        elif key == "patternProperties" and isinstance(value, dict):
+            out[key] = {_whole_value_pattern(p): _anchor_patterns(s) for p, s in value.items()}
+        else:
+            out[key] = _anchor_patterns(value)
+    return out
+
+
+def _load_schema(path: Path) -> dict[str, Any]:
+    schema: dict[str, Any] = _anchor_patterns(json.loads(path.read_text()))
+    return schema
+
+
 def _load_registry() -> Registry:
     """Build a referencing.Registry that resolves the ARP schema $refs.
 
@@ -99,7 +147,7 @@ def _load_registry() -> Registry:
     """
     registry: Registry = Registry()
     for path in sorted(SCHEMA_DIR.glob("*.schema.json")):
-        schema = json.loads(path.read_text())
+        schema = _load_schema(path)
         # The $id is the canonical IRI; we also alias the bare filename so
         # in-file $refs like {"$ref": "action.schema.json"} resolve.
         resource = Resource.from_contents(schema, default_specification=DRAFT202012)
@@ -109,7 +157,7 @@ def _load_registry() -> Registry:
 
 
 _REGISTRY = _load_registry()
-_RECEIPT_SCHEMA = json.loads((SCHEMA_DIR / "receipt.schema.json").read_text())
+_RECEIPT_SCHEMA = _load_schema(SCHEMA_DIR / "receipt.schema.json")
 _VALIDATOR = Draft202012Validator(_RECEIPT_SCHEMA, registry=_REGISTRY)
 
 
@@ -648,7 +696,22 @@ def validate_schema(receipt: dict[str, Any]) -> VerificationResult:
         first = errors[0]
         detail = f"{first.message} at {list(first.absolute_path)}"
         return VerificationResult(False, "schema", detail)
+    if not _names_an_instant(receipt["issued_at"]):
+        # The pattern checks the shape only: month 13 and hour 99 match it.
+        return VerificationResult(
+            False, "schema", f"issued_at {receipt['issued_at']!r} names no instant"
+        )
     return VerificationResult.accepted()
+
+
+def _names_an_instant(issued_at: str) -> bool:
+    """True iff a pattern-valid ``issued_at`` is a real date and time (§3.3)."""
+    try:
+        datetime.strptime(issued_at, "%Y-%m-%dT%H:%M:%SZ")
+    except ValueError:
+        return False
+    # strptime takes ":60". A leap second cannot be compared as an instant.
+    return issued_at[17:19] != "60"
 
 
 def _check_window_args(now: datetime, max_skew_seconds: int) -> None:

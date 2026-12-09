@@ -994,6 +994,99 @@ def vector_30_noncanonical_signature_encoding() -> None:
     )
 
 
+def vector_31_small_order_issuer_key() -> None:
+    """An issuer key nobody holds, and a signature that verifies anyway.
+
+    The key is the identity point of edwards25519 (y = 1), a point of order 1. No
+    private key exists for it. The signature is R = the identity point, S = 0:
+    under a small-order key that pair satisfies the Ed25519 equation for every
+    message, so nothing was signed and anyone can write this receipt."""
+    identity_point = bytes([1]) + bytes(31)
+    r = _message_receipt(
+        receipt_id="31313131-3131-4131-8131-313131313131",
+        issued_at="2026-05-21T21:45:00Z",
+        human_summary="Agreed to the terms on behalf of the principal.",
+    )
+    r["issuer_did"] = did_key_from_pubkey(identity_point)
+    r["signature"] = base64.b64encode(identity_point + bytes(32)).decode("ascii")
+    emit(
+        "31-small-order-issuer-key",
+        "issuer_did encodes the identity point of the curve, a key of order 1 that "
+        "nobody holds. The signature (R = identity, S = 0) satisfies the Ed25519 "
+        "equation for every message under such a key, so a verifier that only runs "
+        "the equation accepts it. A conforming verifier MUST refuse the key.",
+        "spec.md §6.3 step 2",
+        "signature_fail",
+        r,
+    )
+
+
+def vector_32_issuer_did_trailing_newline() -> None:
+    """The issuer's did:key with a line feed after it, signed by the issuer.
+
+    A base58 decoder that ignores surrounding whitespace resolves it to the
+    issuer's key, and the signature is genuinely over these bytes. Accepting it
+    would give one key two names."""
+    r = _message_receipt(
+        receipt_id="32323232-3232-4232-8232-323232323232",
+        issued_at="2026-05-21T22:00:00Z",
+        human_summary="Sent a reminder to the counterparty.",
+    )
+    r["issuer_did"] = ISSUER_DID + "\n"
+    sign_receipt(ISSUER_SK, r)
+    emit(
+        "32-issuer-did-trailing-newline",
+        "issuer_did is the issuer's did:key followed by a line feed, and the "
+        "signature is valid over the receipt as written. A pattern check whose `$` "
+        "also matches before a final line feed, plus a base58 decoder that ignores "
+        "whitespace, accepts it as a second name for the same key. A conforming "
+        "verifier MUST reject it: a pattern matches the whole value.",
+        "spec.md §3.3",
+        "schema_fail",
+        r,
+    )
+
+
+def vector_33_receipt_id_trailing_newline() -> None:
+    """A receipt_id with a line feed after it, validly signed."""
+    r = _message_receipt(
+        receipt_id="33333333-3333-4333-8333-333333333333\n",
+        issued_at="2026-05-21T22:15:00Z",
+        human_summary="Sent a second reminder to the counterparty.",
+    )
+    sign_receipt(ISSUER_SK, r)
+    emit(
+        "33-receipt-id-trailing-newline",
+        "receipt_id is a UUID followed by a line feed, and the signature is valid "
+        "over the receipt as written. Accepted, it would be a second receipt under "
+        "what reads as the same id. A conforming verifier MUST reject it: a pattern "
+        "matches the whole value.",
+        "spec.md §3.1",
+        "schema_fail",
+        r,
+    )
+
+
+def vector_34_issued_at_names_no_instant() -> None:
+    """The right shape, but no such moment: month 13, hour 99."""
+    r = _message_receipt(
+        receipt_id="34343434-3434-4434-8434-343434343434",
+        issued_at="2026-13-45T99:99:99Z",
+        human_summary="Sent a message at a time that does not exist.",
+    )
+    sign_receipt(ISSUER_SK, r)
+    emit(
+        "34-issued-at-names-no-instant",
+        "issued_at matches the timestamp pattern digit for digit and names no "
+        "instant (month 13, day 45, 99:99:99). The signature is valid. A verifier "
+        "that checks only the pattern accepts a receipt that can never be placed "
+        "in time. A conforming verifier MUST reject it.",
+        "spec.md §3.3",
+        "schema_fail",
+        r,
+    )
+
+
 def main() -> int:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     print(f"Generating ARP v0.1 conformance vectors in {OUTPUT_DIR}\n")
@@ -1030,8 +1123,12 @@ def main() -> int:
     vector_28_fresh_at_window_edge()
     vector_29_reversal_issuer_mismatch()
     vector_30_noncanonical_signature_encoding()
+    vector_31_small_order_issuer_key()
+    vector_32_issuer_did_trailing_newline()
+    vector_33_receipt_id_trailing_newline()
+    vector_34_issued_at_names_no_instant()
 
-    print("\nDone. 30 vectors generated.")
+    print("\nDone. 34 vectors generated.")
     return 0
 
 

@@ -92,9 +92,10 @@ def test_reference_instant_in_another_offset_is_compared_as_an_instant() -> None
 
 
 def test_issued_at_with_an_offset_is_compared_as_an_instant() -> None:
-    """A hostile issuer can sign a non-``Z`` issued_at (the library's structural stage
-    does not pin the §3.1 format). Freshness still compares the instant it names,
-    not the string: 19:53:01+05:30 is 14:23:01Z."""
+    """A hostile issuer can sign a non-``Z`` issued_at. ``verify_receipt`` rejects it
+    at the structural stage (§3.1 pins the format). ``verify_freshness``, called on
+    its own, still compares the instant the value names, not the string:
+    19:53:01+05:30 is 14:23:01Z."""
     issuer = Identity.generate()
     body = {
         "version": "arp/0.1",
@@ -105,17 +106,19 @@ def test_issued_at_with_an_offset_is_compared_as_an_instant() -> None:
         "action": build_action(category="message_sent", human_summary="Sent it."),
     }
     r = _signed_raw(issuer, body)
-    assert verify_receipt(r, now=T0).ok
-    assert not verify_receipt(r, now=T0 + timedelta(hours=5, minutes=30)).ok
+    assert verify_receipt(r, now=T0).stage == "structure"
+    assert verify_freshness(r, now=T0).ok
+    assert not verify_freshness(r, now=T0 + timedelta(hours=5, minutes=30)).ok
 
 
 @pytest.mark.parametrize(
     "issued_at",
     ["2026-05-21T14:23:01", "yesterday", "", "2026-13-45T99:99:99Z", 1716301381, None, ["x"]],
 )
-def test_signed_receipt_with_unparseable_issued_at_fails_freshness(issued_at: object) -> None:
-    """The issuer signed the garbage, so the signature stage passes; freshness must
-    fail rather than raise or accept."""
+def test_signed_receipt_with_unparseable_issued_at_is_rejected(issued_at: object) -> None:
+    """The issuer signed the garbage, so the signature would pass. The structural
+    stage rejects it whether or not a reference instant is given (§3.1), and
+    ``verify_freshness`` on its own fails rather than raising or accepting."""
     issuer = Identity.generate()
     body = {
         "version": "arp/0.1",
@@ -126,8 +129,9 @@ def test_signed_receipt_with_unparseable_issued_at_fails_freshness(issued_at: ob
         "action": build_action(category="message_sent", human_summary="Sent it."),
     }
     r = _signed_raw(issuer, body)
-    assert verify_receipt(r).ok  # no reference instant: freshness not evaluated
-    res = verify_receipt(r, now=T0)
+    assert verify_receipt(r).stage == "structure"
+    assert verify_receipt(r, now=T0).stage == "structure"
+    res = verify_freshness(r, now=T0)
     assert (res.ok, res.stage) == (False, "freshness")
 
 
@@ -297,14 +301,18 @@ def test_receipt_cannot_reverse_itself() -> None:
 
 @pytest.mark.parametrize("ref", [["x"], {"id": "x"}, "", 7, None, True])
 def test_non_string_reversal_reference_fails_without_raising(ref: object) -> None:
-    """A signed receipt with an unhashable/empty reference must fail at the reversal
-    stage, not raise TypeError from the index lookup."""
+    """A signed receipt with an unhashable/empty reference is rejected at the
+    structural stage (it is not a receipt id), and ``verify_reversal`` on its own
+    fails rather than raising TypeError from the index lookup."""
     issuer = Identity.generate()
     action = build_action(category="purchase", human_summary="Refunded it.", outcome="reversed")
     action["reversal_of_receipt_id"] = ref
     r = issue_receipt(issuer, principal_did=issuer.did, action=action)
-    res = verify_receipt(r, originals={"x": _receipt(issuer)})
-    assert (res.ok, res.stage) == (False, "reversal")
+    originals = {"x": _receipt(issuer)}
+    res = verify_receipt(r, originals=originals)
+    assert (res.ok, res.stage) == (False, "structure")
+    alone = verify_reversal(r, originals)
+    assert (alone.ok, alone.stage) == (False, "reversal")
 
 
 @pytest.mark.parametrize("held", [["not", "a", "receipt"], "receipt", None, 7])
