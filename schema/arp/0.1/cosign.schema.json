@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://stellarminds.ai/schemas/sm-arp/0.1/cosign.schema.json",
+  "title": "ARP co-signing companion (v0.1)",
+  "description": "The objects of cosign.md: the counterpart link (the value of the 'stellarminds.ai.counterpart' member of a receipt's 'extensions' object) and the co-sign request and response. This schema is deliberately NOT referenced from receipt.schema.json: a verifier that does not implement the companion MUST NOT fail on the extension member (spec.md §12.1). Validate a value against one of the $defs.",
+  "$defs": {
+    "receiptHash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 of the receipt's JCS bytes including its signature and excluding evidence.witness_signatures (cosign.md §3.4)."
+    },
+    "counterpartLink": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "receipt_hash", "receipt_id", "issuer_did"],
+      "properties": {
+        "v": { "const": 1 },
+        "receipt_hash": { "$ref": "#/$defs/receiptHash" },
+        "receipt_id": { "type": "string", "minLength": 1 },
+        "issuer_did": { "type": "string", "pattern": "^did:key:z[1-9A-HJ-NP-Za-km-z]+$" }
+      }
+    },
+    "witness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["witness_did", "signature"],
+      "properties": {
+        "witness_did": { "type": "string", "pattern": "^did:key:z[1-9A-HJ-NP-Za-km-z]+$" },
+        "signature": { "type": "string", "pattern": "^[A-Za-z0-9+/]{86}==$" }
+      }
+    },
+    "request": {
+      "type": "object",
+      "required": ["type", "receipt"],
+      "properties": {
+        "type": { "const": "arp.cosign.request/0.1" },
+        "receipt": { "type": "object" }
+      }
+    },
+    "response": {
+      "type": "object",
+      "required": ["type", "status"],
+      "properties": {
+        "type": { "const": "arp.cosign.response/0.1" },
+        "receipt_hash": { "$ref": "#/$defs/receiptHash" },
+        "status": { "enum": ["cosigned", "pending", "refused"] },
+        "witness": { "$ref": "#/$defs/witness" },
+        "counterpart": { "type": "object" },
+        "retry_after_seconds": { "type": "integer", "minimum": 0 },
+        "reason": {
+          "enum": ["malformed_request", "invalid_receipt", "not_counterparty", "declined", "conflict"]
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "const": "cosigned" } } },
+          "then": { "required": ["receipt_hash", "witness"] }
+        },
+        {
+          "if": { "properties": { "status": { "const": "refused" } } },
+          "then": { "required": ["reason"] }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,145 @@
+"""Reference checks for the co-signing companion (``spec/arp/0.1/cosign.md``).
+
+Self-contained on purpose, like the harness next to it: nothing here imports the
+``sm_arp`` library, so the library can be tested against these checks rather
+than against itself. Two checks:
+
+* :func:`check_cosign_response` — may the issuer attach the co-signature this
+  response carries? (``cosign.md`` §3.3)
+* :func:`verify_pair` — are these two receipts an original and its counterpart?
+  (``cosign.md`` §4.2)
+"""
+
+from __future__ import annotations
+
+import base64
+import re
+from typing import Any
+
+from cryptography.exceptions import InvalidSignature
+
+from conformance.arp import (
+    _canonical_bytes_for_signing,
+    _pubkey_from_did,
+    compute_chain_link,
+    verify_receipt,
+)
+
+REQUEST_TYPE = "arp.cosign.request/0.1"
+RESPONSE_TYPE = "arp.cosign.response/0.1"
+COUNTERPART_KEY = "stellarminds.ai.counterpart"
+
+COUNTERPART_CATEGORIES: dict[str, frozenset[str]] = {
+    "purchase": frozenset({"payment_received"}),
+    "payment_sent": frozenset({"payment_received"}),
+    "payment_received": frozenset({"payment_sent", "purchase"}),
+    "message_sent": frozenset({"message_received"}),
+    "message_received": frozenset({"message_sent"}),
+    "attestation_issued": frozenset({"attestation_received"}),
+    "attestation_received": frozenset({"attestation_issued"}),
+}
+
+_HEX64 = re.compile(r"^[0-9a-f]{64}$")
+
+
+def receipt_hash(receipt: dict[str, Any]) -> str:
+    """§3.4: the chain-link digest without its ``sha256:`` prefix."""
+    return compute_chain_link(receipt).removeprefix("sha256:")
+
+
+def witness_verifies(receipt: dict[str, Any], entry: object) -> bool:
+    """Is ``entry`` a co-signature by the receipt's counterparty that verifies
+    over the receipt (``spec.md`` §5.1)?"""
+    if not isinstance(entry, dict):
+        return False
+    did, signature = entry.get("witness_did"), entry.get("signature")
+    action = receipt.get("action")
+    counterparty = action.get("counterparty_did") if isinstance(action, dict) else None
+    if not isinstance(did, str) or not isinstance(signature, str):
+        return False
+    if did != counterparty or did == receipt.get("issuer_did"):
+        return False
+    try:
+        raw = base64.b64decode(signature, validate=True)
+        if base64.b64encode(raw).decode("ascii") != signature:
+            return False
+        _pubkey_from_did(did).verify(raw, _canonical_bytes_for_signing(receipt))
+    except (InvalidSignature, ValueError, TypeError):
+        return False
+    return True
+
+
+def is_corroborated(receipt: dict[str, Any]) -> bool:
+    evidence = receipt.get("evidence")
+    witnesses = evidence.get("witness_signatures") if isinstance(evidence, dict) else None
+    return isinstance(witnesses, list) and any(witness_verifies(receipt, w) for w in witnesses)
+
+
+def check_cosign_response(receipt: dict[str, Any], response: object) -> tuple[str, str]:
+    """§3.3. Returns ``(status, detail)`` where ``status`` is ``"attach"`` (the
+    co-signature may be added to the receipt), ``"pending"``, ``"refused"``, or
+    ``"invalid_response"`` (leave the receipt unchanged)."""
+    if not isinstance(response, dict) or response.get("type") != RESPONSE_TYPE:
+        return "invalid_response", "not a co-sign response"
+    declared = response.get("receipt_hash")
+    if declared is not None and declared != receipt_hash(receipt):
+        return "invalid_response", "the response is about another receipt"
+    status = response.get("status")
+    if status == "cosigned":
+        if declared is None:
+            return "invalid_response", "receipt_hash is missing"
+        if not witness_verifies(receipt, response.get("witness")):
+            return "invalid_response", "the co-signature is not the counterparty's"
+        return "attach", "co-signature verifies"
+    if status in ("pending", "refused"):
+        return status, "the receipt is unchanged"
+    return "invalid_response", "unknown status"
+
+
+def verify_pair(counterpart: dict[str, Any], original: dict[str, Any]) -> tuple[bool, str]:
+    """§4.2, items 1 to 7 in order. Returns ``(accepted, detail)``."""
+    for name, receipt in (("counterpart", counterpart), ("original", original)):
+        verdict = verify_receipt(receipt)
+        if not verdict.ok:
+            return False, f"item 1: the {name} does not verify ({verdict.stage})"
+
+    extensions = counterpart.get("extensions")
+    link = extensions.get(COUNTERPART_KEY) if isinstance(extensions, dict) else None
+    if not isinstance(link, dict) or set(link) != {"v", "receipt_hash", "receipt_id", "issuer_did"}:
+        return False, "item 2: the link does not have exactly the four members"
+    if isinstance(link["v"], bool) or link["v"] != 1:
+        return False, "item 2: unknown link version"
+    if not isinstance(link["receipt_hash"], str) or not _HEX64.fullmatch(link["receipt_hash"]):
+        return False, "item 2: receipt_hash is not 64 lowercase hex characters"
+
+    if (
+        link["receipt_id"] != original["receipt_id"]
+        or link["issuer_did"] != original["issuer_did"]
+        or link["receipt_hash"] != receipt_hash(original)
+    ):
+        return False, "item 3: the link does not name the original"
+
+    theirs = original.get("extensions")
+    if isinstance(theirs, dict) and COUNTERPART_KEY in theirs:
+        return False, "item 4: the original is itself a counterpart"
+
+    mine, other = counterpart["action"], original["action"]
+    if (
+        counterpart["issuer_did"] == original["issuer_did"]
+        or other.get("counterparty_did") != counterpart["issuer_did"]
+        or mine.get("counterparty_did") != original["issuer_did"]
+    ):
+        return False, "item 5: the parties do not mirror"
+
+    allowed = COUNTERPART_CATEGORIES.get(other["category"])
+    if allowed is not None and mine["category"] not in allowed:
+        return False, "item 6: the categories do not mirror"
+
+    a, b = mine.get("amount"), other.get("amount")
+    if (
+        a is not None
+        and b is not None
+        and (a.get("currency") != b.get("currency") or a.get("cents") != -b.get("cents"))
+    ):
+        return False, "item 7: the amounts do not mirror"
+    return True, "the two receipts are a pair"

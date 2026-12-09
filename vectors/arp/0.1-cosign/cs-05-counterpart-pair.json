@@ -1,0 +1,59 @@
+{
+  "id": "cs-05-counterpart-pair",
+  "description": "A payment recorded by both sides. The issuer's receipt says it paid $12.50; the counterparty's own receipt, for its own principal, says it received $12.50 and points at the first receipt by hash. The pair verifies.",
+  "spec_ref": "cosign.md §4",
+  "profile": "cosign",
+  "expected_outcome": "pair_accept",
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE=",
+    "counterparty": "YXJwLXZlY3Rvci1jb3VudGVycGFydHktc2VlZDMyYiE=",
+    "counterparty_principal": "YXJwLXZlY3Rvci1jcC1wcmluY2lwYWwtc2VlZDMyYiE=",
+    "witness": "YXJwLXZlY3Rvci13aXRuZXNzLXNlZWQtMzJieXRlcyE="
+  },
+  "original": {
+    "version": "arp/0.1",
+    "receipt_id": "c0510005-0000-4000-8000-000000000005",
+    "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+    "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+    "issued_at": "2026-05-21T22:00:00Z",
+    "action": {
+      "category": "payment_sent",
+      "human_summary": "Paid the bike shop $12.50 for a tube replacement.",
+      "outcome": "completed",
+      "counterparty_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp",
+      "counterparty_label": "Broadway Bicycle School",
+      "amount": {
+        "currency": "USD",
+        "cents": -1250
+      }
+    },
+    "signature": "Lxl8UxMifIi7MhoCdTlFUa0KDWNSXBRNoxRcN92Ed2CTbmEQFL7h37feXgK53J0e9nPxBO4+QILfTO479hRRAQ=="
+  },
+  "counterpart": {
+    "version": "arp/0.1",
+    "receipt_id": "c0510005-0000-4000-8000-0000000000c5",
+    "issuer_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp",
+    "principal_did": "did:key:z6MkksbbJtmsjZRs9DY6Bko2hXs9TCT8q8MbMxh9oLQE9XTV",
+    "issued_at": "2026-05-21T22:00:05Z",
+    "action": {
+      "category": "payment_received",
+      "human_summary": "Received $12.50 from a customer's agent for a tube replacement.",
+      "outcome": "completed",
+      "counterparty_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+      "amount": {
+        "currency": "USD",
+        "cents": 1250
+      }
+    },
+    "extensions": {
+      "stellarminds.ai.counterpart": {
+        "v": 1,
+        "receipt_hash": "97ebb690c0dca227178c9fe2030f49ca00483d506e3df8199a6a650fcaef6f0d",
+        "receipt_id": "c0510005-0000-4000-8000-000000000005",
+        "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3"
+      }
+    },
+    "signature": "4lSrPx1hmvQ+3I5xyGl/iUU72LqWXpD++9PeiUVi9UMyxV6XPhKQYmxAfHuNj/1oxiaTWqUmepvRWnJbLbtLAw=="
+  }
+}

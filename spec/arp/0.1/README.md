@@ -23,6 +23,7 @@ As agents move from chat-only assistants to systems that purchase, file, decide,
 |---|---|
 | `spec.md` | The full normative specification — RFC-style. **Source of truth.** |
 | `pq-signatures.md` | Optional extension: a post-quantum (ML-DSA, FIPS 204) signature next to the Ed25519 one, carried in `extensions`. The wire version stays `arp/0.1`. |
+| `cosign.md` | Optional companion: what a counterparty checks before it co-signs, the request and response two agents exchange for a co-signature, and the counterparty's own linked receipt. The wire version stays `arp/0.1`. |
 | `conformance.md` | ARP conformance criteria; points at [`sm-conformance`](https://github.com/Sharathvc23/sm-conformance) for the signed badge. |
 | `dat-companion.md` | One-page sketch of the companion Delegated Authority Token spec referenced by ARP's `authority_chain`. **DRAFT, not normative.** |
 | `governance.md` | Stewardship, change process, and the path to public publication. |
@@ -30,6 +31,7 @@ As agents move from chat-only assistants to systems that purchase, file, decide,
 | `../../schema/arp/0.1/` | JSON Schemas (Draft 2020-12) for the receipt envelope. |
 | `../../vectors/arp/0.1/` | 30 language-agnostic golden receipt vectors. |
 | `../../vectors/arp/0.1-pq-signatures/` | 10 vectors for the optional post-quantum signatures extension, kept apart from the corpus above. |
+| `../../vectors/arp/0.1-cosign/` | 10 vectors for the optional co-signing companion, kept apart from the corpus above. |
 | `../../conformance/arp/` | Reference Python conformance harness that executes the vectors. |
 
 ## Status of v0.1

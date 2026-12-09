@@ -77,6 +77,56 @@ read and write them.
 reach the conformance harness's verdict on every vector, so the library and the harness
 cannot disagree on any vector.
 
+### Two agents: co-signing and the counterparty's own receipt (optional)
+
+When an action involves another agent, that agent (the counterparty) can co-sign the
+receipt. `sm_arp.cosign` is the counterparty's half, specified in
+`spec/arp/0.1/cosign.md`.
+
+```python
+from sm_arp import (ReceiptLog, answer_cosign_request, apply_cosign_response,
+                    cosign_request, issue_counterpart, verify_counterpart)
+
+# Alice's agent issued `receipt`, naming Bob's agent as counterparty_did.
+request = cosign_request(receipt)                      # send this to Bob's agent
+
+# Bob's agent. confirm() is Bob's own knowledge of what happened: True co-signs,
+# False declines, None means "not yet" (the answer is then "pending").
+response = answer_cosign_request(
+    request, bob,
+    confirm=lambda r: payment_arrived(r),
+    log=ReceiptLog("bob-cosigned.sqlite"),            # what Bob co-signed, kept
+    counterpart=lambda r: issue_counterpart(           # optional: Bob's own receipt
+        bob, r, principal_did=bobs_human, action=bobs_side_of_it),
+)
+
+# Alice's agent. Only a co-signature that verifies under Bob's key is attached.
+outcome = apply_cosign_response(receipt, response)
+outcome.status        # "cosigned" | "pending" | "refused" | "invalid_response"
+outcome.counterpart   # Bob's receipt, if it was sent and verify_counterpart accepts it
+```
+
+- **The co-signer checks first.** `witness_receipt` (which `answer_cosign_request`
+  calls) verifies the receipt, refuses one that does not name the signer as
+  counterparty, asks `confirm`, stores the receipt in `log`, and only then signs. It
+  refuses a second version of a receipt it has already seen. `confirm` is required:
+  a signature that verifies shows who wrote a receipt, not that it is true.
+- **Not at the same time.** A co-signature is detached evidence, so it can be added
+  whenever it arrives. `pending` means "ask again later", and asking again is safe:
+  the answer for a receipt already co-signed comes from the log.
+- **Nothing is trusted from the transport.** The request and response are plain JSON
+  objects. A forged response cannot add a co-signature; it can only leave the receipt
+  without one, and a receipt without one is still valid.
+- **The counterparty's own receipt.** `issue_counterpart` issues Bob's receipt for
+  Bob's human, with `extensions["stellarminds.ai.counterpart"]` pointing at Alice's
+  receipt by `receipt_hash`. `verify_counterpart(counterpart, original)` checks that the
+  two mirror each other: parties, categories, and amounts that add up to zero. A
+  verifier that ignores the extension accepts the receipt as before.
+- **Reputation.** The scoring methods in `sm_arp.vrp` are unchanged. A pair records one
+  interaction, and `cosign.md` §5 says a scoring profile counts it once;
+  `is_counterpart(receipt)` is the test. Do not put counterpart receipts in a ledger
+  scored with `sm-rep/0.1` or `sm-rep/0.2`.
+
 ### Post-quantum signatures (optional)
 
 Receipts are long-lived, and an Ed25519 signature would not survive a large quantum
@@ -242,17 +292,19 @@ Things to know:
 
 ## Layout
 
-- `sm_arp/` — the consumable library: `identity` (Ed25519 + did:key), `receipts` (build/sign/verify/canonical/chain), `pq` (optional post-quantum signatures), `store` (SQLite Issuer/Agency Log).
+- `sm_arp/` — the consumable library: `identity` (Ed25519 + did:key), `receipts` (build/sign/verify/canonical/chain), `pq` (optional post-quantum signatures), `cosign` (co-signing between two agents), `store` (SQLite Issuer/Agency Log).
 - `arp_cli/` — the `arp` command-line tool (`pip install 'sm-arp[cli]'`).
 - `WHITEPAPER.md` — design rationale and portfolio positioning.
 - `spec/arp/0.1/spec.md` — the canonical normative receipt spec (RFC-style).
 - `spec/arp/0.1/pq-signatures.md` — optional extension: post-quantum (ML-DSA) signatures carried in `extensions`.
+- `spec/arp/0.1/cosign.md` — optional companion: co-signing between two agents and the counterparty's own linked receipt.
 - `spec/arp/0.1/conformance.md` — ARP conformance criteria; points at `sm-conformance` for the badge.
 - `spec/arp/0.1/governance.md` — stewardship and the path to public publication.
 - `spec/arp/0.1/dat-companion.md` — the Delegated Authority Token sketch the authority chain references.
 - `schema/arp/0.1/` — JSON Schemas (Draft 2020-12) for the receipt envelope.
 - `vectors/arp/0.1/` — 30 language-agnostic receipt vectors.
 - `vectors/arp/0.1-pq-signatures/` — 10 vectors for the optional post-quantum signatures extension (not part of the corpus above).
+- `vectors/arp/0.1-cosign/` — 10 vectors for the optional co-signing companion (not part of the corpus above).
 - `conformance/arp/` — framework-agnostic Python conformance harness for receipts.
 
 ## The conformance badge lives in sm-conformance
