@@ -611,28 +611,51 @@ def _witness_did(entry: dict[str, Any]) -> object:
     return entry["witness_did"] if "witness_did" in entry else entry.get("signer_did")
 
 
-def _counterparty(receipt: dict[str, Any]) -> str | None:
-    """The receipt's counterparty did, iff present and distinct from the issuer
-    (no self-corroboration, VRP 0.3 §A.1)."""
-    cp = (receipt.get("action") or {}).get("counterparty_did")
-    return cp if cp and cp != receipt.get("issuer_did") else None
+def _counterparty(receipt: object) -> str | None:
+    """The receipt's counterparty did, iff it is a non-empty string distinct from
+    the issuer (no self-corroboration, VRP 0.3 §A.1). ``None`` for anything that
+    is not a receipt object with an action object."""
+    if not isinstance(receipt, dict):
+        return None
+    action = receipt.get("action")
+    cp = action.get("counterparty_did") if isinstance(action, dict) else None
+    if not isinstance(cp, str) or not cp or cp == receipt.get("issuer_did"):
+        return None
+    return cp
+
+
+#: A base64 Ed25519 signature is 88 characters; longer text is refused undecoded.
+_MAX_SIGNATURE_CHARS = 88
 
 
 def is_corroborated(receipt: dict[str, Any]) -> bool:
     """True iff a DISTINCT counterparty co-signed this receipt (VRP 0.3 §A): a
     ``witness_signatures`` entry by ``counterparty_did`` whose signature verifies
     over the corroboration payload. Fully recomputable from the receipt + the
-    counterparty's ``did:key`` — the same check any verifier or resolver runs."""
+    counterparty's ``did:key`` — the same check any verifier or resolver runs.
+
+    Never raises: a value that is not a receipt, a receipt that cannot be
+    canonicalized, and entries of any shape are all "not corroborated"."""
     cp = _counterparty(receipt)
     if cp is None:
         return False
-    witnesses = (receipt.get("evidence") or {}).get("witness_signatures") or []
-    payload = _corroboration_payload(receipt)
+    evidence = receipt.get("evidence")
+    witnesses = evidence.get("witness_signatures") if isinstance(evidence, dict) else None
+    if not isinstance(witnesses, list) or not witnesses:
+        return False
+    try:
+        payload = _corroboration_payload(receipt)
+        key = pubkey_from_did(cp)
+    except (ValueError, TypeError, RecursionError, OverflowError):
+        return False
     for entry in witnesses:
         if not isinstance(entry, dict) or _witness_did(entry) != cp:
             continue
+        signature = entry.get("signature")
+        if not isinstance(signature, str) or len(signature) > _MAX_SIGNATURE_CHARS:
+            continue
         try:
-            pubkey_from_did(cp).verify(_b64decode_canonical(entry.get("signature")), payload)
+            key.verify(_b64decode_canonical(signature), payload)
             return True
         except (InvalidSignature, ValueError, TypeError, binascii.Error):
             continue
@@ -647,7 +670,14 @@ def cosign_receipt(
     The signer SHOULD be the receipt's ``counterparty_did``; ``witness_did`` defaults
     to the signer's ``did:key``. Deterministic, so the bytes the counterparty signs
     are byte-identical to what :func:`is_corroborated` verifies — and independent of
-    how the receipt reached the counterparty."""
+    how the receipt reached the counterparty.
+
+    **This is the bare signing step and checks nothing.** It signs whatever object
+    it is given: it does not verify the receipt, does not check that the signer is
+    the named counterparty, and records nothing. A co-signature says "I am the
+    other party and this happened as described", so an agent answering another
+    agent uses :func:`sm_arp.witness_receipt`, which does those checks first
+    (``cosign.md`` §2). Call this directly only on a receipt already checked."""
     sk = Ed25519PrivateKey.from_private_bytes(signing_key_bytes)
     did = witness_did or did_from_sk(signing_key_bytes)
     signature = sk.sign(_corroboration_payload(receipt))
@@ -1022,9 +1052,12 @@ def verify_attestation(
     # §B.2 — signature over the claim (sans signature) under attested_by.
     claim = {k: v for k, v in att.items() if k != "signature"}
     try:
+        signature = att.get("signature")
+        if not isinstance(signature, str) or len(signature) > _MAX_SIGNATURE_CHARS:
+            raise ValueError("signature is not a base64 Ed25519 signature")
         pubkey = pubkey_from_did_key(str(att.get("attested_by", "")))
         Ed25519PublicKey.from_public_bytes(pubkey).verify(
-            _b64decode_canonical(att.get("signature")),
+            _b64decode_canonical(signature),
             jcs.canonicalize(claim),
         )
     except (InvalidSignature, ValueError, TypeError, binascii.Error, RecursionError, OverflowError):

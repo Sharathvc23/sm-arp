@@ -1,0 +1,87 @@
+{
+  "id": "cs-11-empty-evidence-object",
+  "description": "The issuer signed its receipt with an empty evidence object. The response's co-signature is the counterparty's and verifies over the receipt, but it cannot be attached: with only witness_signatures inside it, evidence is dropped from the signed form, which is then no longer what the issuer signed (spec.md §6.1). The receipt is left unchanged. A writer that has no evidence omits the member.",
+  "spec_ref": "cosign.md §3.3",
+  "profile": "cosign",
+  "expected_outcome": "cosign_invalid_response",
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE=",
+    "counterparty": "YXJwLXZlY3Rvci1jb3VudGVycGFydHktc2VlZDMyYiE=",
+    "counterparty_principal": "YXJwLXZlY3Rvci1jcC1wcmluY2lwYWwtc2VlZDMyYiE=",
+    "witness": "YXJwLXZlY3Rvci13aXRuZXNzLXNlZWQtMzJieXRlcyE="
+  },
+  "receipt": {
+    "version": "arp/0.1",
+    "receipt_id": "c0510011-0000-4000-8000-000000000011",
+    "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+    "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+    "issued_at": "2026-05-21T22:00:00Z",
+    "action": {
+      "category": "payment_sent",
+      "human_summary": "Paid the bike shop $12.50 for a tube replacement.",
+      "outcome": "completed",
+      "counterparty_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp",
+      "counterparty_label": "Broadway Bicycle School",
+      "amount": {
+        "currency": "USD",
+        "cents": -1250
+      }
+    },
+    "signature": "JrfBr3haiww+TU1w/god7pBm3Y2pmMaPjZtg1Yltjb5a4y5JnlyEZ5fs7lOTOGsAhciYcFwAX3EiDEamdbRIAA==",
+    "evidence": {}
+  },
+  "request": {
+    "type": "arp.cosign.request/0.1",
+    "receipt": {
+      "version": "arp/0.1",
+      "receipt_id": "c0510011-0000-4000-8000-000000000011",
+      "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+      "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+      "issued_at": "2026-05-21T22:00:00Z",
+      "action": {
+        "category": "payment_sent",
+        "human_summary": "Paid the bike shop $12.50 for a tube replacement.",
+        "outcome": "completed",
+        "counterparty_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp",
+        "counterparty_label": "Broadway Bicycle School",
+        "amount": {
+          "currency": "USD",
+          "cents": -1250
+        }
+      },
+      "signature": "JrfBr3haiww+TU1w/god7pBm3Y2pmMaPjZtg1Yltjb5a4y5JnlyEZ5fs7lOTOGsAhciYcFwAX3EiDEamdbRIAA==",
+      "evidence": {}
+    }
+  },
+  "response": {
+    "type": "arp.cosign.response/0.1",
+    "receipt_hash": "df2b0d9409a2f1056f964eed37f9b6e32728a1c4a92e1566d4d7c88b5613b8e5",
+    "status": "cosigned",
+    "witness": {
+      "witness_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp",
+      "signature": "Nwy6ChYrri3zwZW4FQfBcOKXltrZIYRFzWBWvpp+VNSxb3QrdAiiSL189HytK2Z2ms8JoU1rDOHgM79D7CHBAg=="
+    }
+  },
+  "receipt_after": {
+    "version": "arp/0.1",
+    "receipt_id": "c0510011-0000-4000-8000-000000000011",
+    "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+    "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+    "issued_at": "2026-05-21T22:00:00Z",
+    "action": {
+      "category": "payment_sent",
+      "human_summary": "Paid the bike shop $12.50 for a tube replacement.",
+      "outcome": "completed",
+      "counterparty_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp",
+      "counterparty_label": "Broadway Bicycle School",
+      "amount": {
+        "currency": "USD",
+        "cents": -1250
+      }
+    },
+    "signature": "JrfBr3haiww+TU1w/god7pBm3Y2pmMaPjZtg1Yltjb5a4y5JnlyEZ5fs7lOTOGsAhciYcFwAX3EiDEamdbRIAA==",
+    "evidence": {}
+  },
+  "corroborated_after": false
+}

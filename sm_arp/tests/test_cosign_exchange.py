@@ -196,7 +196,7 @@ def test_a_second_version_of_a_receipt_already_cosigned_is_refused(log: ReceiptL
     assert verify_receipt(second).ok, "each version verifies on its own"
     result = witness_receipt(second, BOB, confirm=_yes, log=log)
     assert (result.ok, result.reason, result.witness) == (False, "conflict", None)
-    assert result.detail.startswith("rewrite:")
+    assert result.detail == "the log holds another receipt under this receipt_id"
     held = log.get(rid, ALICE.did)
     assert held is not None and receipt_hash(held) == receipt_hash(first)
 

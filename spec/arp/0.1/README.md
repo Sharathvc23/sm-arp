@@ -31,7 +31,7 @@ As agents move from chat-only assistants to systems that purchase, file, decide,
 | `../../schema/arp/0.1/` | JSON Schemas (Draft 2020-12) for the receipt envelope. |
 | `../../vectors/arp/0.1/` | 30 language-agnostic golden receipt vectors. |
 | `../../vectors/arp/0.1-pq-signatures/` | 10 vectors for the optional post-quantum signatures extension, kept apart from the corpus above. |
-| `../../vectors/arp/0.1-cosign/` | 10 vectors for the optional co-signing companion, kept apart from the corpus above. |
+| `../../vectors/arp/0.1-cosign/` | 11 vectors for the optional co-signing companion, kept apart from the corpus above. |
 | `../../conformance/arp/` | Reference Python conformance harness that executes the vectors. |
 
 ## Status of v0.1

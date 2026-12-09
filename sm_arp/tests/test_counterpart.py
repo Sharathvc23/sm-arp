@@ -19,6 +19,7 @@ from sm_arp import (
     answer_cosign_request,
     apply_cosign_response,
     build_action,
+    chain_link,
     cosign_request,
     counterpart_link,
     counterpart_of,
@@ -296,7 +297,7 @@ def test_a_malformed_amount_on_either_side_is_a_verdict() -> None:
         {"currency": "USD", "cents": "500"},
         {"currency": "USD", "cents": None},
         {"currency": "USD", "cents": True},
-        {"currency": "USD", "cents": 500.0},
+        {"currency": "USD", "cents": 500.5},
         {"currency": 840, "cents": 500},
     ]
     for bad in bad_amounts:
@@ -311,6 +312,49 @@ def test_a_malformed_amount_on_either_side_is_a_verdict() -> None:
         theirs["amount"] = bad
         odd_original = issue_receipt(ALICE, principal_did=ALICE_HUMAN.did, action=theirs)
         _fails(_linked(odd_original), odd_original, "an amount is not")
+
+
+def test_cents_written_with_a_decimal_point_are_the_same_number() -> None:
+    """``500.0`` and ``500`` are one JSON number and one canonical form. A verifier
+    in a language with a single number type cannot tell them apart, so this one
+    does not either; the reference checks in ``conformance/`` agree."""
+    from conformance.arp.cosign import verify_pair
+
+    original = _original()
+    mine = _mirror(cents=None)
+    mine["amount"] = {"currency": "USD", "cents": 500.0}
+    receipt = _linked(original, mine)
+    assert verify_counterpart(receipt, original).ok
+    assert verify_pair(receipt, original)[0]
+    mine["amount"] = {"currency": "USD", "cents": 499.0}
+    off_by_one = _linked(original, mine)
+    _fails(off_by_one, original, "do not add up to zero")
+    assert not verify_pair(off_by_one, original)[0]
+
+
+def test_a_receipt_in_its_issuers_chain_can_be_half_of_a_pair() -> None:
+    """The pair rule asks that both receipts verify (their signatures). Neither
+    verifier is handed the predecessor, and neither needs it."""
+    from conformance.arp.cosign import verify_pair
+
+    first = _original()
+    chained = issue_receipt(
+        ALICE,
+        principal_did=ALICE_HUMAN.did,
+        issued_at="2026-03-03T00:00:01Z",
+        previous_receipt_hash=chain_link(first),
+        action=build_action(
+            category="payment_sent",
+            human_summary="Paid Bob five dollars, again.",
+            counterparty_did=BOB.did,
+            amount_cents=-500,
+        ),
+    )
+    assert chained.get("previous_receipt_hash")
+    receipt = _linked(chained, _mirror())
+    assert verify_counterpart(receipt, chained).ok
+    accepted, detail = verify_pair(receipt, chained)
+    assert accepted, detail
 
 
 def test_issue_counterpart_refuses_to_issue_what_would_not_verify() -> None:
@@ -380,8 +424,9 @@ def test_a_malformed_link_is_a_verdict_not_an_error() -> None:
         ({**good, "receipt_hash": good["receipt_hash"].upper()}, "64 lowercase hex"),
         ({**good, "receipt_hash": "sha256:" + good["receipt_hash"]}, "64 lowercase hex"),
         ({**good, "receipt_hash": 7}, "64 lowercase hex"),
-        ({**good, "receipt_id": [original["receipt_id"]]}, "names another receipt"),
-        ({**good, "issuer_did": None}, "names another receipt"),
+        ({**good, "v": 1.0}, "unsupported link version 1.0"),
+        ({**good, "receipt_id": [original["receipt_id"]]}, "receipt_id and issuer_did are strings"),
+        ({**good, "issuer_did": None}, "receipt_id and issuer_did are strings"),
     ]:
         receipt = _linked(original, link=link)
         _fails(receipt, original, fragment)

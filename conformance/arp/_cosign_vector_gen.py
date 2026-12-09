@@ -342,7 +342,32 @@ def main() -> int:
         counterpart=third,
     )
 
-    print("\nDone. 10 vectors generated.")
+    r = payment("c0510011-0000-4000-8000-000000000011")
+    r["evidence"] = {}
+    sign_receipt(ISSUER_SK, r)
+    emit(
+        "cs-11-empty-evidence-object",
+        "The issuer signed its receipt with an empty evidence object. The response's "
+        "co-signature is the counterparty's and verifies over the receipt, but it "
+        "cannot be attached: with only witness_signatures inside it, evidence is "
+        "dropped from the signed form, which is then no longer what the issuer signed "
+        "(spec.md §6.1). The receipt is left unchanged. A writer that has no evidence "
+        "omits the member.",
+        "cosign.md §3.3",
+        "cosign_invalid_response",
+        **exchange(
+            r,
+            {
+                "type": "arp.cosign.response/0.1",
+                "receipt_hash": receipt_hash(r),
+                "status": "cosigned",
+                "witness": witness_entry(COUNTERPARTY_SK, COUNTERPARTY_DID, r),
+            },
+            attached=False,
+        ),
+    )
+
+    print("\nDone. 11 vectors generated.")
     return 0
 
 

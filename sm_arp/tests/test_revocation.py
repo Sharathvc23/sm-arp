@@ -295,7 +295,7 @@ def test_junk_in_the_revocation_index_never_raises_and_never_revokes() -> None:
         unhashable_target,
     ]
     assert _both(_action(grant), grant, junk).ok
-    assert _both(_action(grant), grant, iter(junk)).ok
+    assert _both(_action(grant), grant, tuple(junk)).ok
 
 
 # ── OPT-IN ────────────────────────────────────────────────────────────
