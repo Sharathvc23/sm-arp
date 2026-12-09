@@ -929,7 +929,8 @@ def verify_authority(
       ``action.granted_by_receipt_id``, the verifier must hold that grant in
       ``grants`` (keyed by ``receipt_id``), and the grant must pass every step
       of spec 0.1 §4.5 with no delegate exception: it is the receipt the key
-      names, its signature verifies, it is an ``authority_granted`` receipt
+      names, it is a valid receipt of a version this harness implements, its
+      signature verifies, it is a completed ``authority_granted`` receipt
       issued by this action's principal, it has not expired at this action's
       ``issued_at`` (compared as instants), its scope covers the category, and
       it names this action's issuer as the grantee. With ``revocations`` (the
@@ -997,6 +998,12 @@ def _authority(
         return _refused(f"grant {grant_id} is not a receipt object")
     if grant.get("receipt_id") != grant_id:
         return _refused(f"grant index key {grant_id} does not match the grant's receipt_id")
+    # The grant is a receipt and is judged as one, by its own version
+    # (spec 0.2 §4 item 2): its schema first, which also rejects a version this
+    # harness does not implement.
+    well_formed = validate_schema(grant)
+    if not well_formed.ok:
+        return _refused(f"grant {grant_id} is not a valid receipt: {well_formed.detail}")
     authentic = _authenticate(grant, **pq)
     if not authentic.ok:
         return _refused(f"grant {grant_id} signature: {authentic.detail}")
@@ -1006,6 +1013,8 @@ def _authority(
         return _refused(f"grant {grant_id} was not issued by its principal")
     if grant["action"].get("category") != "authority_granted":
         return _refused(f"{grant_id} is not an authority_granted receipt")
+    if grant["action"].get("outcome") != "completed":
+        return _refused(f"grant {grant_id} did not complete")
     payload = grant["action"].get("machine_payload")
     if not isinstance(payload, dict):
         return _refused(f"grant {grant_id} has no machine_payload")

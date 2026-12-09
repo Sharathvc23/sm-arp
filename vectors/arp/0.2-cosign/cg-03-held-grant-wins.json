@@ -1,0 +1,80 @@
+{
+  "id": "cg-03-held-grant-wins",
+  "profile": "cosign-grants",
+  "description": "The receiver holds the principal's grant for message_sent. The request carries another receipt under the same receipt_id, also signed by the principal, whose scope is purchase. The receiver uses its own copy.",
+  "spec_ref": "spec.md §5",
+  "expected": "invalid_receipt",
+  "held_grants": [
+    {
+      "version": "arp/0.2",
+      "receipt_id": "a0a0a0a0-a0a0-4a0a-8a0a-a0a0a0a0a0a0",
+      "issuer_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+      "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+      "issued_at": "2026-06-01T09:00:00Z",
+      "action": {
+        "category": "authority_granted",
+        "human_summary": "Authorized my shopping agent to buy and pay on my behalf until the end of 2026.",
+        "outcome": "completed",
+        "machine_payload": {
+          "granted_to_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+          "granted_scope": [
+            "message_sent"
+          ],
+          "grant_expires_at": "2027-01-01T00:00:00Z"
+        }
+      },
+      "signature": "mzyIhGKZD5WHqZ5/4KlfBePIWINI7z2OlBgvtMAc2kFw3GotNOyOvJXJ6sRFa0+RAGaIp7ld8xb7hggm24TQCA=="
+    }
+  ],
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE=",
+    "other": "YXJwLXZlY3Rvci1vdGhlci1pc3N1ZXItc2VlZDMyYiE=",
+    "counterparty": "YXJwLXZlY3Rvci1jb3VudGVycGFydHktc2VlZDMyYiE="
+  },
+  "request": {
+    "type": "arp.cosign.request/0.1",
+    "receipt": {
+      "version": "arp/0.2",
+      "receipt_id": "b3b3b3b3-b3b3-4b3b-8b3b-b3b3b3b3b3b3",
+      "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+      "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+      "issued_at": "2026-06-10T12:00:00Z",
+      "action": {
+        "category": "purchase",
+        "human_summary": "Bought a paperback from Harbor Books ($23.99).",
+        "outcome": "completed",
+        "counterparty_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp",
+        "counterparty_label": "Harbor Books",
+        "amount": {
+          "currency": "USD",
+          "cents": -2399
+        },
+        "granted_by_receipt_id": "a0a0a0a0-a0a0-4a0a-8a0a-a0a0a0a0a0a0"
+      },
+      "signature": "BTnciY7+R47bUTuWR8KBpnXgfU47NNgc+KxjNbN5opWcfYiWunMs2zoRRs8mh33LFIZnxbkri4CB4rnxQ7lxDQ=="
+    },
+    "grants": [
+      {
+        "version": "arp/0.2",
+        "receipt_id": "a0a0a0a0-a0a0-4a0a-8a0a-a0a0a0a0a0a0",
+        "issuer_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+        "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+        "issued_at": "2026-06-01T09:00:00Z",
+        "action": {
+          "category": "authority_granted",
+          "human_summary": "Authorized my shopping agent to buy and pay on my behalf until the end of 2026.",
+          "outcome": "completed",
+          "machine_payload": {
+            "granted_to_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+            "granted_scope": [
+              "purchase"
+            ],
+            "grant_expires_at": "2027-01-01T00:00:00Z"
+          }
+        },
+        "signature": "MMNWrz506hEyYM++6UL3WmResRPk7yp0rJJmSxlibeKWmqqhmfpedY1+3h32HC+KnDevDhq+StloE8JilY0BAQ=="
+      }
+    ]
+  }
+}

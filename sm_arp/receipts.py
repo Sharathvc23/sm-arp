@@ -1188,7 +1188,10 @@ def verify_authority_chain(
       to ``dat_verifier(dat, receipt)`` — sm-arp never imports sm-dat; the
       verifier is injected.
 
-    The grant itself is authenticated, not merely looked up: its Ed25519
+    The grant itself is authenticated, not merely looked up: it must be a valid
+    receipt of a version this library implements (the structure check of
+    :func:`verify_receipt`, strict), an ``arp/0.2`` grant must be issued by its
+    principal whatever ``trusted_grant_issuers`` says, its Ed25519
     signature must verify under its own ``issuer_did``, the index key must equal
     its ``receipt_id``, ``granted_to_did`` must be present and equal the action's
     ``issuer_did``, and ``grant_expires_at`` must be a well-formed RFC 3339
@@ -1214,7 +1217,13 @@ def verify_authority_chain(
 
     Passing neither ``dats`` nor ``dat_verifier`` preserves the exact pre-bridge
     DAT behaviour.
+
+    ``grants`` must be a mapping (``TypeError`` otherwise). An empty one is a
+    verifier that holds no grants. ``None`` is not accepted: it would read as "I
+    hold none" and is usually a lookup that failed.
     """
+    if not isinstance(grants, Mapping):
+        raise TypeError("grants is a mapping of receipt_id to grant receipt")
     held = _held_revocations(revocations)
     grantors = _held_grant_issuers(trusted_grant_issuers)
     pq = _PQ.of(pq_policy, pq_key_resolver, pq_binding_store, pq_trust_inline_pub, pq_pin_new)
@@ -1314,6 +1323,8 @@ def _authority_chain(
         return VerifyResult(False, "authority_chain", "receipt has no action object")
     v02 = r.get("version") == ARP_VERSION_0_2
     if v02:
+        if not isinstance(action.get("category"), str):
+            return VerifyResult(False, "authority_chain", "action.category is not a string")
         unmet = _unmet_v02_rule(r, action)
         if unmet is not None:
             return VerifyResult(False, "authority_chain", f"arp/0.2: {unmet}")
@@ -1343,6 +1354,18 @@ def _authority_chain(
         return VerifyResult(
             False, "authority_chain", f"grant index key {gid} does not match grant receipt_id"
         )
+    # The grant is a receipt, and is judged as one, by its own version. A signed
+    # object of a version this library does not implement may carry rules or
+    # limits that would be skipped here, so it authorizes nothing.
+    malformed = _check_structure(grant, strict=True)
+    if malformed is not None:
+        return VerifyResult(
+            False, "authority_chain", f"grant {gid} is not a valid receipt: {malformed.detail}"
+        )
+    if grant["version"] == ARP_VERSION_0_2:
+        unmet = _unmet_v02_rule(grant, grant["action"])
+        if unmet is not None:
+            return VerifyResult(False, "authority_chain", f"grant {gid}: arp/0.2: {unmet}")
     grant_sig = _signatures(grant, pq)
     pq.dependencies.append(_dependency("grant", gid, grant, grant_sig))
     if not grant_sig.ok:
@@ -1359,6 +1382,9 @@ def _authority_chain(
         )
     if grant["action"].get("category") != "authority_granted":
         return VerifyResult(False, "authority_chain", f"{gid} is not an authority_granted receipt")
+    if v02 and grant["action"].get("outcome") != "completed":
+        # A receipt that says the granting failed, or is pending, grants nothing.
+        return VerifyResult(False, "authority_chain", f"grant {gid} did not complete")
     mp = grant["action"].get("machine_payload")
     if not isinstance(mp, dict):
         return VerifyResult(False, "authority_chain", f"grant {gid} has no machine_payload")
@@ -1629,6 +1655,7 @@ def _receipt(
     window: int = DEFAULT_MAX_SKEW_SECONDS,
     originals: Mapping[str, dict[str, Any]] | None = None,
     versions: frozenset[str] = frozenset(SUPPORTED_VERSIONS),
+    authority: bool = True,
 ) -> VerifyResult:
     """Every stage of :func:`verify_receipt`, with arguments already validated.
     Nothing is pinned here: the caller passes the result to ``pq.finish``."""
@@ -1652,7 +1679,7 @@ def _receipt(
         reversal = _reversal(r, originals, pq)
         if not reversal.ok:
             return _carry_signatures(reversal, sig)
-    if grants is not None or r["version"] == ARP_VERSION_0_2:
+    if authority and (grants is not None or r["version"] == ARP_VERSION_0_2):
         # arp/0.2 makes this stage mandatory (spec/arp/0.2/spec.md §3, §4).
         chain = _authority_chain(
             r, grants, pq, revocations=revocations, grant_issuers=grant_issuers
@@ -1735,7 +1762,17 @@ def _direct_grant(
         if action["receipt_id"] == grant["receipt_id"]:
             return failure
         for role, item in (("grant", grant), ("action", action)):
-            verified = _receipt(item, pq, strict=True)
+            # The action's grant is judged below, more strictly than the
+            # authority stage would, so that stage is not run for the action.
+            # What an arp/0.2 action must satisfy on its own is checked here.
+            verified = _receipt(item, pq, strict=True, authority=role == "grant")
+            if (
+                role == "action"
+                and verified.ok
+                and item["version"] == ARP_VERSION_0_2
+                and _unmet_v02_rule(item, item["action"]) is not None
+            ):
+                return failure
             if role == "grant" and verified.classical_ok is not None:
                 pq.dependencies.append(
                     _dependency("grant", str(item["receipt_id"]), item, verified)

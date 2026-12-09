@@ -158,6 +158,11 @@ def carried_grants(message: object) -> dict[str, dict[str, Any]]:
     Empty when the message carries none, or its ``grants`` member is malformed.
     They are the sender's data and prove nothing by being there: hand them to
     :func:`sm_arp.verify_receipt` as ``grants=``, which checks each one it uses.
+
+    Do not add them to an index you keep without verifying each one first. An
+    index is keyed by ``receipt_id``, which anyone can choose, and a grant you
+    hold wins over a carried one: an unverified entry stored under someone
+    else's ``receipt_id`` would make the real grant be refused later.
     """
     carried = _grant_list(message.get("grants")) if isinstance(message, dict) else None
     return {g["receipt_id"]: g for g in carried or []}
@@ -177,7 +182,7 @@ def _own_grants(grants: Sequence[dict[str, Any]] | None, name: str) -> list[dict
 
 
 def _with_carried_grants(
-    verify_options: dict[str, Any], message: dict[str, Any]
+    verify_options: dict[str, Any], message: dict[str, Any], accept: bool = True
 ) -> dict[str, Any] | None:
     """``verify_options`` with the grants ``message`` carries added to its
     ``grants`` index, or ``None`` if the ``grants`` member is malformed.
@@ -192,8 +197,11 @@ def _with_carried_grants(
     ``grants`` gets an empty index. :func:`sm_arp.verify_receipt` raises for
     those options without ``grants``, and here that would let the sender decide
     whether this call raises, by sending a grant or not.
+
+    With ``accept`` false the member is ignored, whatever it holds, as by an
+    implementation that does not know it.
     """
-    carried = _grant_list(message["grants"]) if "grants" in message else []
+    carried = _grant_list(message["grants"]) if accept and "grants" in message else []
     if carried is None:
         return None
     held = verify_options.get("grants")
@@ -312,9 +320,12 @@ def witness_receipt(
        an array. Otherwise ``invalid_receipt``;
     2. if ``log`` already holds this exact receipt with this witness's
        co-signature, that co-signature is returned (``fresh`` is ``False``).
-       ``confirm`` is not asked again and the freshness window is not applied
-       again: the question was answered when the receipt was first co-signed,
-       and signing is deterministic, so it is the same bytes;
+       ``confirm`` is not asked again and the receipt is not verified again:
+       no freshness window, no grant, no revocation and no ``accept_versions``
+       are applied. The question was answered when the receipt was first
+       co-signed, signing is deterministic, so it is the same bytes, and the
+       co-signature already left this witness then. A grant revoked since does
+       not take it back;
     3. the receipt must verify (:func:`sm_arp.verify_receipt`, strict;
        ``verify_options`` are passed to it, so ``now=`` adds the freshness window
        and ``grants=`` the authority chain). Otherwise ``invalid_receipt``;
@@ -342,6 +353,11 @@ def witness_receipt(
     again when the issuer asks again. Use a window at least as long as the time
     the decision may take.
 
+    With ``pq_pin_new=True`` a post-quantum key is pinned only when this call
+    co-signs: for the receipt's issuer, and for the issuer of a grant it relies
+    on. A request that is refused, declined or pending pins nothing, so nobody
+    can fill the pin store by sending receipts this witness will not sign.
+
     Never raises on a malformed receipt: that is ``invalid_receipt``. An error of
     the log's own storage is not caught.
     """
@@ -368,7 +384,11 @@ def witness_receipt(
                     True, "cosigned", "already co-signed; returned from the log", entry
                 )
 
-    verdict = verify_receipt(receipt, **verify_options)
+    # Verified without pinning. Pins are written at the end, for a receipt
+    # this call co-signs and nothing else.
+    pin_new = verify_options.get("pq_pin_new", False)
+    unpinned = {**verify_options, "pq_pin_new": False} if pin_new is True else verify_options
+    verdict = verify_receipt(receipt, **unpinned)
     if not verdict.ok:
         return _refuse("invalid_receipt", f"{verdict.stage}: {verdict.detail}")
 
@@ -399,6 +419,9 @@ def witness_receipt(
         except AppendRefused as e:
             reason = "conflict" if e.reason in ("rewrite", "fork") else "invalid_receipt"
             return _refuse(reason, f"{e.reason}: {e.detail}")
+    if pin_new is True:
+        # The same check again, now allowed to pin. Its verdict is the one above.
+        verify_receipt(receipt, **verify_options)
     return CosignResult(True, "cosigned", "co-signed", entry, fresh=True)
 
 
@@ -476,6 +499,7 @@ def answer_cosign_request(
     log: ReceiptLog | None = None,
     counterpart: Callable[[dict[str, Any]], dict[str, Any] | None] | None = None,
     counterpart_grants: Sequence[dict[str, Any]] | None = None,
+    accept_carried_grants: bool = True,
     retry_after_seconds: int | None = None,
     **verify_options: Any,
 ) -> dict[str, Any]:
@@ -491,6 +515,17 @@ def answer_cosign_request(
     from the request; pass the revocations you hold as ``revocations=``. With
     ``revocations`` and no ``grants`` of your own, a receipt that names a grant
     the request does not carry is refused.
+
+    Because carried grants are used, your ``grants=`` index is not a list of the
+    only grants you will accept: a receipt may arrive with a valid grant you
+    have never seen, and you hold no revocation for a grant you never heard of.
+    ``accept_carried_grants=False`` ignores the request's ``grants`` member, so
+    only grants you hold count. An ``arp/0.2`` purchase whose grant you do not
+    hold is then refused.
+
+    ``counterpart`` is called with the receipt only. If your counterpart is
+    issued with :func:`issue_counterpart` and the original needs its grant, the
+    callback takes it from the request: ``carried_grants(request)``.
 
     ``counterpart_grants`` are the grants your own counterpart receipt relies
     on. They are sent with it, and only with it.
@@ -517,6 +552,8 @@ def answer_cosign_request(
     ``counterpart_grants`` a list like the one a request may carry (``ValueError``
     otherwise).
     """
+    if not isinstance(accept_carried_grants, bool):
+        raise ValueError("accept_carried_grants must be True or False")
     own_grants = _own_grants(counterpart_grants, "counterpart_grants")
     if retry_after_seconds is not None and (
         isinstance(retry_after_seconds, bool)
@@ -529,7 +566,7 @@ def answer_cosign_request(
     receipt = request.get("receipt")
     if not isinstance(receipt, dict):
         return _response(None, "refused", reason="malformed_request")
-    options = _with_carried_grants(verify_options, request)
+    options = _with_carried_grants(verify_options, request, accept_carried_grants)
     if options is None:
         return _response(receipt, "refused", reason="malformed_request")
 
@@ -554,7 +591,11 @@ def answer_cosign_request(
 
 
 def apply_cosign_response(
-    receipt: dict[str, Any], response: object, **verify_options: Any
+    receipt: dict[str, Any],
+    response: object,
+    *,
+    accept_carried_grants: bool = True,
+    **verify_options: Any,
 ) -> CosignOutcome:
     """Apply the counterparty's response to ``receipt``, in place.
 
@@ -571,7 +612,8 @@ def apply_cosign_response(
     the grants the response carries added to ``grants`` as in
     :func:`answer_cosign_request`. An ``arp/0.2`` receipt for a purchase, a
     payment or a commitment needs its grant there: pass yours as ``grants=``, or
-    its counterpart is not accepted.
+    its counterpart is not accepted. ``accept_carried_grants=False`` ignores the
+    grants the response carries.
 
     ``reason`` in the outcome is, by ``status``: ``"cosigned"``; ``"pending"``;
     for ``"refused"`` one of :data:`COSIGN_REFUSAL_REASONS` or plain
@@ -582,6 +624,8 @@ def apply_cosign_response(
 
     Never raises on a malformed response or receipt: that is ``invalid_response``.
     """
+    if not isinstance(accept_carried_grants, bool):
+        raise ValueError("accept_carried_grants must be True or False")
     if not isinstance(response, dict) or response.get("type") != COSIGN_RESPONSE_TYPE:
         return CosignOutcome("invalid_response", "malformed", "not a co-sign response")
     status = response.get("status")
@@ -615,7 +659,7 @@ def apply_cosign_response(
                 None,
                 "counterpart is not an object",
             )
-        options = _with_carried_grants(verify_options, response)
+        options = _with_carried_grants(verify_options, response, accept_carried_grants)
         if options is None:
             return CosignOutcome(
                 "cosigned",

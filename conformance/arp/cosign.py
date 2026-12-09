@@ -8,6 +8,11 @@ than against itself. Two checks:
   response carries? (``cosign.md`` §3.3)
 * :func:`verify_pair` — are these two receipts an original and its counterpart?
   (``cosign.md`` §4.2)
+
+And for grants sent along with a receipt (``spec/arp/0.2/spec.md`` §5):
+
+* :func:`check_cosign_request` — does the receipt in this request verify, with
+  the grants the request carries and what the receiver holds?
 """
 
 from __future__ import annotations
@@ -41,6 +46,69 @@ COUNTERPART_CATEGORIES: dict[str, frozenset[str]] = {
 }
 
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
+
+#: The most grants a request or a response may carry (spec 0.2 §5 rule 1).
+MAX_CARRIED_GRANTS = 8
+
+
+def carried_grants_problem(message: dict[str, Any]) -> str | None:
+    """Why the ``grants`` member of ``message`` is not what spec 0.2 §5 rule 1
+    allows, or ``None``. An absent member is allowed."""
+    if "grants" not in message:
+        return None
+    grants = message["grants"]
+    if not isinstance(grants, list):
+        return "grants is not an array"
+    if len(grants) > MAX_CARRIED_GRANTS:
+        return f"grants has more than {MAX_CARRIED_GRANTS} entries"
+    ids = []
+    for entry in grants:
+        if not isinstance(entry, dict):
+            return "a grants entry is not an object"
+        if not isinstance(entry.get("receipt_id"), str) or not entry["receipt_id"]:
+            return "a grants entry has no receipt_id"
+        ids.append(entry["receipt_id"])
+    if len(set(ids)) != len(ids):
+        return "two grants entries have the same receipt_id"
+    return None
+
+
+def check_cosign_request(
+    request: object,
+    *,
+    grants: Mapping[str, dict[str, Any]] | None = None,
+    revocations: Sequence[Any] | None = None,
+) -> tuple[str, str]:
+    """What the receiver's check of a co-sign request concludes (``cosign.md``
+    §2 step 1, with spec 0.2 §5). Returns ``(outcome, detail)``; ``outcome`` is
+    ``accepted``, ``malformed_request`` or ``invalid_receipt``.
+
+    ``grants`` (by ``receipt_id``) and ``revocations`` are what the receiver
+    holds. The grants the request carries are added to the held ones, a held
+    grant wins over a carried one with the same ``receipt_id`` (rule 3), and
+    revocations are the receiver's only (rule 4). Being carried proves nothing
+    about a grant: :func:`conformance.arp.verify_receipt` checks each one it
+    uses (rule 2).
+
+    ``accepted`` is not "co-sign it". The receiver still has to be the named
+    counterparty and confirm the interaction from its own knowledge.
+    """
+    if not isinstance(request, dict) or request.get("type") != REQUEST_TYPE:
+        return "malformed_request", "not a co-sign request"
+    receipt = request.get("receipt")
+    if not isinstance(receipt, dict):
+        return "malformed_request", "the request carries no receipt"
+    problem = carried_grants_problem(request)
+    if problem is not None:
+        return "malformed_request", problem
+    index: dict[str, dict[str, Any]] | None = None if grants is None else dict(grants)
+    for carried in request.get("grants", []):
+        index = {} if index is None else index
+        index.setdefault(carried["receipt_id"], carried)
+    verdict = verify_receipt(receipt, grants=index, revocations=revocations)
+    if not verdict.ok and verdict.stage != "hash_chain":
+        return "invalid_receipt", f"{verdict.stage}: {verdict.detail}"
+    return "accepted", "the receipt verifies"
 
 
 def receipt_hash(receipt: dict[str, Any]) -> str:

@@ -40,11 +40,17 @@ from conformance.arp import (
 )
 from conformance.arp import _v02_vector_gen as gen
 from conformance.arp._vector_gen import sign_receipt
+from conformance.arp.cosign import (
+    MAX_CARRIED_GRANTS,
+    carried_grants_problem,
+    check_cosign_request,
+)
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 VECTORS_DIR = ROOT / "vectors" / "arp" / "0.2"
 V01_VECTORS_DIR = ROOT / "vectors" / "arp" / "0.1"
 ALL_VECTORS = sorted(VECTORS_DIR.glob("*.json"))
+COSIGN_VECTORS = sorted((ROOT / "vectors" / "arp" / "0.2-cosign").glob("*.json"))
 V01_VECTORS = sorted(V01_VECTORS_DIR.glob("*.json"))
 
 EXPECTED_STAGE = {
@@ -105,9 +111,9 @@ def test_vector_matches_expected_outcome(path: Path) -> None:
 
 def test_corpus_is_complete() -> None:
     outcomes = [_load(p)["expected_outcome"] for p in ALL_VECTORS]
-    assert len(ALL_VECTORS) == 23
-    assert outcomes.count("verify_pass") == 9
-    assert outcomes.count("authority_fail") == 13
+    assert len(ALL_VECTORS) == 32
+    assert outcomes.count("verify_pass") == 12
+    assert outcomes.count("authority_fail") == 19
     assert outcomes.count("schema_fail") == 1
     for path in ALL_VECTORS:
         v = _load(path)
@@ -125,6 +131,10 @@ def test_generator_reproduces_the_committed_corpus(
     assert sorted(p.name for p in out.glob("*.json")) == [p.name for p in ALL_VECTORS]
     for path in ALL_VECTORS:
         assert (out / path.name).read_bytes() == path.read_bytes(), path.name
+    requests = out.parent / gen.COSIGN_DIR_NAME
+    assert sorted(p.name for p in requests.glob("*.json")) == [p.name for p in COSIGN_VECTORS]
+    for path in COSIGN_VECTORS:
+        assert (requests / path.name).read_bytes() == path.read_bytes(), path.name
 
 
 def test_every_authority_failure_has_a_valid_signature() -> None:
@@ -517,3 +527,117 @@ def test_standalone_verify_authority_matches_the_pipeline_stage() -> None:
 def test_verify_authority_gives_a_verdict_for_any_input(receipt: object) -> None:
     result = verify_authority(receipt)  # type: ignore[arg-type]
     assert result.stage in ("accepted", "authority")
+
+
+# ---------------------------------------------------------------------------
+# §4 item 2: the grant is a receipt, judged by its own version
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("version", ["arp/0.3", "arp/0.0", "nonsense", "arp/0.2 ", 2])
+def test_grant_of_a_version_the_verifier_does_not_implement_authorizes_nothing(
+    version: object,
+) -> None:
+    body = {k: v for k, v in gen.grant().items() if k != "signature"}
+    body["version"] = version
+    result = _purchase_under(sign_receipt(gen.PRINCIPAL_SK, body))
+    assert (result.stage, "not a valid receipt" in result.detail) == ("authority", True)
+
+
+@pytest.mark.parametrize("member", ["version", "issued_at", "principal_did", "signature"])
+def test_grant_that_is_not_a_complete_receipt_authorizes_nothing(member: str) -> None:
+    body = {k: v for k, v in gen.grant().items() if k not in ("signature", member)}
+    grant = body if member == "signature" else sign_receipt(gen.PRINCIPAL_SK, body)
+    result = _purchase_under(grant)
+    assert (result.stage, "not a valid receipt" in result.detail) == ("authority", True)
+
+
+@pytest.mark.parametrize("outcome", ["failed", "pending", "partial", "reversed"])
+def test_grant_that_did_not_complete_authorizes_nothing(outcome: str) -> None:
+    result = _purchase_under(gen.resigned(gen.grant(), outcome=outcome))
+    assert (result.stage, "did not complete" in result.detail) == ("authority", True)
+
+
+def test_a_purchase_dated_before_its_grant_is_not_rejected_for_that() -> None:
+    """Spec §6: both dates are the issuers' own claims, and the two clocks
+    differ, so the grant's issued_at is not compared with the action's."""
+    early = gen.purchase(PURCHASE_ID, issued_at="2026-01-01T00:00:00Z")
+    assert verify_receipt(early, grants={gen.GRANT_ID: gen.grant()}).ok
+
+
+# ---------------------------------------------------------------------------
+# §5: a co-sign request that carries grants
+# ---------------------------------------------------------------------------
+
+
+def _held_by_receiver(v: dict[str, Any]) -> dict[str, Any]:
+    held: dict[str, Any] = {}
+    if "held_grants" in v:
+        held["grants"] = {g["receipt_id"]: g for g in v["held_grants"]}
+    if "held_revocations" in v:
+        held["revocations"] = v["held_revocations"]
+    return held
+
+
+@pytest.mark.parametrize("path", COSIGN_VECTORS, ids=lambda p: p.stem)
+def test_cosign_request_vector(path: Path) -> None:
+    v = _load(path)
+    outcome, detail = check_cosign_request(v["request"], **_held_by_receiver(v))
+    assert outcome == v["expected"], detail
+
+
+def test_cosign_request_corpus_is_complete() -> None:
+    expected = [_load(p)["expected"] for p in COSIGN_VECTORS]
+    assert len(COSIGN_VECTORS) == 8
+    assert set(expected) == {"accepted", "malformed_request", "invalid_receipt"}
+    for path in COSIGN_VECTORS:
+        v = _load(path)
+        assert (v["id"], v["profile"], v["spec_ref"]) == (path.stem, "cosign-grants", "spec.md §5")
+
+
+def test_cosign_schema_accepts_every_request_it_should() -> None:
+    from jsonschema import Draft202012Validator
+
+    schema = json.loads((SCHEMA_ROOT / "0.1" / "cosign.schema.json").read_text())
+    request = Draft202012Validator(
+        {"$schema": schema["$schema"], "$defs": schema["$defs"], "$ref": "#/$defs/request"}
+    )
+    for path in COSIGN_VECTORS:
+        v = _load(path)
+        # The schema cannot express "no two alike"; everything else it can.
+        beyond_schema = path.stem == "cg-04-two-grants-one-receipt-id"
+        assert request.is_valid(v["request"]) is (
+            v["expected"] != "malformed_request" or beyond_schema
+        ), path.stem
+    bare = {"type": "arp.cosign.request/0.1", "receipt": {}}
+    assert not request.is_valid({**bare, "grants": [{"receipt_id": 5}]})
+    assert not request.is_valid({**bare, "grants": [{"receipt_id": ""}]})
+    assert not request.is_valid({**bare, "grants": [{}]})
+
+
+@pytest.mark.parametrize(
+    "grants",
+    [None, "x", 7, {"a": {}}, [None], ["x"], [{}], [{"receipt_id": 7}], [{"receipt_id": ""}]],
+    ids=repr,
+)
+def test_carried_grants_problem(grants: object) -> None:
+    assert carried_grants_problem({"grants": grants}) is not None
+    purchase = gen.purchase(PURCHASE_ID)
+    request = {"type": "arp.cosign.request/0.1", "receipt": purchase, "grants": grants}
+    assert check_cosign_request(request, grants={gen.GRANT_ID: gen.grant()})[0] == (
+        "malformed_request"
+    )
+
+
+def test_carried_grants_limits() -> None:
+    assert carried_grants_problem({}) is None
+    assert carried_grants_problem({"grants": []}) is None
+    full = [{"receipt_id": str(i)} for i in range(MAX_CARRIED_GRANTS)]
+    assert carried_grants_problem({"grants": full}) is None
+    assert carried_grants_problem({"grants": [*full, {"receipt_id": "x"}]}) is not None
+    assert carried_grants_problem({"grants": [full[0], dict(full[0])]}) is not None
+
+
+@pytest.mark.parametrize("request_", [None, "x", [], {}, {"type": "arp.cosign.request/0.1"}])
+def test_check_cosign_request_on_junk(request_: object) -> None:
+    assert check_cosign_request(request_)[0] == "malformed_request"

@@ -1,0 +1,227 @@
+{
+  "id": "cg-05-nine-grants",
+  "profile": "cosign-grants",
+  "description": "grants holds nine entries. The limit is eight.",
+  "spec_ref": "spec.md §5",
+  "expected": "malformed_request",
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE=",
+    "other": "YXJwLXZlY3Rvci1vdGhlci1pc3N1ZXItc2VlZDMyYiE=",
+    "counterparty": "YXJwLXZlY3Rvci1jb3VudGVycGFydHktc2VlZDMyYiE="
+  },
+  "request": {
+    "type": "arp.cosign.request/0.1",
+    "receipt": {
+      "version": "arp/0.2",
+      "receipt_id": "b5b5b5b5-b5b5-4b5b-8b5b-b5b5b5b5b5b5",
+      "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+      "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+      "issued_at": "2026-06-10T12:00:00Z",
+      "action": {
+        "category": "purchase",
+        "human_summary": "Bought a paperback from Harbor Books ($23.99).",
+        "outcome": "completed",
+        "counterparty_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp",
+        "counterparty_label": "Harbor Books",
+        "amount": {
+          "currency": "USD",
+          "cents": -2399
+        },
+        "granted_by_receipt_id": "a0a0a0a0-a0a0-4a0a-8a0a-a0a0a0a0a0a0"
+      },
+      "signature": "pXrVXWQ6ZQSUv0KlLg8ERTWUgZiLu33KN2sKTd8no0PQJd+4SZb1t32BaykXoG5+8RsRvS+rDHre5gWCGCcvBg=="
+    },
+    "grants": [
+      {
+        "version": "arp/0.2",
+        "receipt_id": "a0a0a0a0-a0a0-4a0a-8a0a-a0a0a0a0a0a0",
+        "issuer_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+        "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+        "issued_at": "2026-06-01T09:00:00Z",
+        "action": {
+          "category": "authority_granted",
+          "human_summary": "Authorized my shopping agent to buy and pay on my behalf until the end of 2026.",
+          "outcome": "completed",
+          "machine_payload": {
+            "granted_to_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+            "granted_scope": [
+              "purchase",
+              "payment_sent"
+            ],
+            "grant_expires_at": "2027-01-01T00:00:00Z"
+          }
+        },
+        "signature": "42WCNGdMtDXP0htP/VsMpmnFoXvgo8wYxZ4A0ieDh++LAlASvKxbzOC1aQAj2l42xWUHKiD06Nf1Pf+ZWvs1Bg=="
+      },
+      {
+        "version": "arp/0.2",
+        "receipt_id": "d0d0d0d0-d0d0-4d0d-8d0d-d0d0d0d0d0d0",
+        "issuer_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+        "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+        "issued_at": "2026-06-01T09:00:00Z",
+        "action": {
+          "category": "authority_granted",
+          "human_summary": "Authorized my shopping agent to buy and pay on my behalf until the end of 2026.",
+          "outcome": "completed",
+          "machine_payload": {
+            "granted_to_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+            "granted_scope": [
+              "purchase",
+              "payment_sent"
+            ],
+            "grant_expires_at": "2027-01-01T00:00:00Z"
+          }
+        },
+        "signature": "dn+PQHYQ5mhOKVuuSgZrLqY8qwcfwZp4g1VtJ5deu8uj0MrcORAVwVB/stcwi5cUxJYjK25T4wITFktepyjUBA=="
+      },
+      {
+        "version": "arp/0.2",
+        "receipt_id": "d1d1d1d1-d1d1-4d1d-8d1d-d1d1d1d1d1d1",
+        "issuer_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+        "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+        "issued_at": "2026-06-01T09:00:00Z",
+        "action": {
+          "category": "authority_granted",
+          "human_summary": "Authorized my shopping agent to buy and pay on my behalf until the end of 2026.",
+          "outcome": "completed",
+          "machine_payload": {
+            "granted_to_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+            "granted_scope": [
+              "purchase",
+              "payment_sent"
+            ],
+            "grant_expires_at": "2027-01-01T00:00:00Z"
+          }
+        },
+        "signature": "vxbalwoJh4oTClOJFidfvT+xfUwxxmWYCwJoIZHwDCQe/RJnQw0vaerPBmztZwgyLi8GqiUtnyTHI5Zxa4mPCQ=="
+      },
+      {
+        "version": "arp/0.2",
+        "receipt_id": "d2d2d2d2-d2d2-4d2d-8d2d-d2d2d2d2d2d2",
+        "issuer_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+        "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+        "issued_at": "2026-06-01T09:00:00Z",
+        "action": {
+          "category": "authority_granted",
+          "human_summary": "Authorized my shopping agent to buy and pay on my behalf until the end of 2026.",
+          "outcome": "completed",
+          "machine_payload": {
+            "granted_to_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+            "granted_scope": [
+              "purchase",
+              "payment_sent"
+            ],
+            "grant_expires_at": "2027-01-01T00:00:00Z"
+          }
+        },
+        "signature": "mE3Rn/T4B0owuOqepAEcfIUunehbynom3EXsWmf8VFVcLT62Mz0s5xSlTr1P1iPHfip6cdy2ZqJtd1zPZIHVAw=="
+      },
+      {
+        "version": "arp/0.2",
+        "receipt_id": "d3d3d3d3-d3d3-4d3d-8d3d-d3d3d3d3d3d3",
+        "issuer_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+        "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+        "issued_at": "2026-06-01T09:00:00Z",
+        "action": {
+          "category": "authority_granted",
+          "human_summary": "Authorized my shopping agent to buy and pay on my behalf until the end of 2026.",
+          "outcome": "completed",
+          "machine_payload": {
+            "granted_to_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+            "granted_scope": [
+              "purchase",
+              "payment_sent"
+            ],
+            "grant_expires_at": "2027-01-01T00:00:00Z"
+          }
+        },
+        "signature": "8Y+MMworILSc6tUSG7XoOTzjjGMeOl71UpxwpqNbuPEhaDz5UDrF8Sh5R5ffRVPe4FfXwF+NLZwvty3TwnhyBA=="
+      },
+      {
+        "version": "arp/0.2",
+        "receipt_id": "d4d4d4d4-d4d4-4d4d-8d4d-d4d4d4d4d4d4",
+        "issuer_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+        "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+        "issued_at": "2026-06-01T09:00:00Z",
+        "action": {
+          "category": "authority_granted",
+          "human_summary": "Authorized my shopping agent to buy and pay on my behalf until the end of 2026.",
+          "outcome": "completed",
+          "machine_payload": {
+            "granted_to_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+            "granted_scope": [
+              "purchase",
+              "payment_sent"
+            ],
+            "grant_expires_at": "2027-01-01T00:00:00Z"
+          }
+        },
+        "signature": "xyB+ky6QTmz6e6S8S9gRt4WtizhGeaw2y08tKEPxvqQ/LJGV6omMVyOR5ORvMKP7HFsDVBd7wi70qz9VakqUBA=="
+      },
+      {
+        "version": "arp/0.2",
+        "receipt_id": "d5d5d5d5-d5d5-4d5d-8d5d-d5d5d5d5d5d5",
+        "issuer_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+        "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+        "issued_at": "2026-06-01T09:00:00Z",
+        "action": {
+          "category": "authority_granted",
+          "human_summary": "Authorized my shopping agent to buy and pay on my behalf until the end of 2026.",
+          "outcome": "completed",
+          "machine_payload": {
+            "granted_to_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+            "granted_scope": [
+              "purchase",
+              "payment_sent"
+            ],
+            "grant_expires_at": "2027-01-01T00:00:00Z"
+          }
+        },
+        "signature": "Qyl2qJW0xPhPjhLoe7W72EZcCSd9nJHjvg6Qv9lchkE5bcyy7Y4qJb7iRhuNB8fnxiLh01Ale/57ljY5DA7qAw=="
+      },
+      {
+        "version": "arp/0.2",
+        "receipt_id": "d6d6d6d6-d6d6-4d6d-8d6d-d6d6d6d6d6d6",
+        "issuer_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+        "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+        "issued_at": "2026-06-01T09:00:00Z",
+        "action": {
+          "category": "authority_granted",
+          "human_summary": "Authorized my shopping agent to buy and pay on my behalf until the end of 2026.",
+          "outcome": "completed",
+          "machine_payload": {
+            "granted_to_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+            "granted_scope": [
+              "purchase",
+              "payment_sent"
+            ],
+            "grant_expires_at": "2027-01-01T00:00:00Z"
+          }
+        },
+        "signature": "2cHqehahpDArI+pK8VgoYwJUI9UsYNR4ZMrl5Hm5EA9yEcb2YNo3ev+OBZVAir3iF22/EwOM0z33rxqY5MmEDg=="
+      },
+      {
+        "version": "arp/0.2",
+        "receipt_id": "d7d7d7d7-d7d7-4d7d-8d7d-d7d7d7d7d7d7",
+        "issuer_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+        "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+        "issued_at": "2026-06-01T09:00:00Z",
+        "action": {
+          "category": "authority_granted",
+          "human_summary": "Authorized my shopping agent to buy and pay on my behalf until the end of 2026.",
+          "outcome": "completed",
+          "machine_payload": {
+            "granted_to_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+            "granted_scope": [
+              "purchase",
+              "payment_sent"
+            ],
+            "grant_expires_at": "2027-01-01T00:00:00Z"
+          }
+        },
+        "signature": "ck6tdv0uHXwlSQ5D3xIy22/ZKLR4FZmFUNyGXKT9OuJEIEz+ZaWSkuug5Vg2gmja9GBL//Pld2D6QyRdNqnZAw=="
+      }
+    ]
+  }
+}

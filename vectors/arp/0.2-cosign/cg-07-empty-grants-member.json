@@ -1,0 +1,31 @@
+{
+  "id": "cg-07-empty-grants-member",
+  "profile": "cosign-grants",
+  "description": "An empty grants array is the same as no member. This message needs no grant and names none.",
+  "spec_ref": "spec.md §5",
+  "expected": "accepted",
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE=",
+    "other": "YXJwLXZlY3Rvci1vdGhlci1pc3N1ZXItc2VlZDMyYiE=",
+    "counterparty": "YXJwLXZlY3Rvci1jb3VudGVycGFydHktc2VlZDMyYiE="
+  },
+  "request": {
+    "type": "arp.cosign.request/0.1",
+    "receipt": {
+      "version": "arp/0.2",
+      "receipt_id": "b7b7b7b7-b7b7-4b7b-8b7b-b7b7b7b7b7b7",
+      "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+      "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+      "issued_at": "2026-06-10T12:00:00Z",
+      "action": {
+        "category": "message_sent",
+        "human_summary": "Asked Harbor Books about delivery times.",
+        "outcome": "completed",
+        "counterparty_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp"
+      },
+      "signature": "vRPV2+dZ2ZM43EHlnSLSMW+fnCA2bZz6EumAnG+SacLmFIatof5K2hTJv7OOVdXXjrtxBREqjhxyPOC212TWCg=="
+    },
+    "grants": []
+  }
+}
