@@ -422,6 +422,7 @@ Extensions that use the carrier of §12.1 and are specified alongside this docum
 | Extension key | Purpose | Specification |
 |---|---|---|
 | `stellarminds.ai.hybrid_signatures` | Post-quantum signatures (ML-DSA, FIPS 204) next to the Ed25519 signature, with a verifier policy (`classical` / `auto` / `pq-required`). The wire version stays `arp/0.1`, and a receipt that carries it stays valid for every `arp/0.1` verifier. | [`pq-signatures.md`](./pq-signatures.md) |
+| `stellarminds.ai.counterpart` | Links a counterparty's own receipt for an interaction to the issuer's receipt for it, by receipt hash, so each side's principal holds a record. The companion also specifies what a counterparty checks before it co-signs and the request and response two agents exchange for a co-signature. | [`cosign.md`](./cosign.md) |
 
 ## 13. Worked example
 

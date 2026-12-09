@@ -1,0 +1,81 @@
+{
+  "id": "cs-02-declined",
+  "description": "The counterparty declines. The receipt is unchanged: valid, and not corroborated. That is not an error.",
+  "spec_ref": "cosign.md §2.1, §3.3",
+  "profile": "cosign",
+  "expected_outcome": "cosign_refused",
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE=",
+    "counterparty": "YXJwLXZlY3Rvci1jb3VudGVycGFydHktc2VlZDMyYiE=",
+    "counterparty_principal": "YXJwLXZlY3Rvci1jcC1wcmluY2lwYWwtc2VlZDMyYiE=",
+    "witness": "YXJwLXZlY3Rvci13aXRuZXNzLXNlZWQtMzJieXRlcyE="
+  },
+  "receipt": {
+    "version": "arp/0.1",
+    "receipt_id": "c0510002-0000-4000-8000-000000000002",
+    "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+    "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+    "issued_at": "2026-05-21T22:00:00Z",
+    "action": {
+      "category": "payment_sent",
+      "human_summary": "Paid the bike shop $12.50 for a tube replacement.",
+      "outcome": "completed",
+      "counterparty_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp",
+      "counterparty_label": "Broadway Bicycle School",
+      "amount": {
+        "currency": "USD",
+        "cents": -1250
+      }
+    },
+    "signature": "agx+nq/EjgC9/PUS7tmMEst4HJFuGBH7hwl818QoTRAtu1u8Q2hCLU69CPBQNRB6uwtSHFpz0RoR+MMCM2DNCg=="
+  },
+  "request": {
+    "type": "arp.cosign.request/0.1",
+    "receipt": {
+      "version": "arp/0.1",
+      "receipt_id": "c0510002-0000-4000-8000-000000000002",
+      "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+      "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+      "issued_at": "2026-05-21T22:00:00Z",
+      "action": {
+        "category": "payment_sent",
+        "human_summary": "Paid the bike shop $12.50 for a tube replacement.",
+        "outcome": "completed",
+        "counterparty_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp",
+        "counterparty_label": "Broadway Bicycle School",
+        "amount": {
+          "currency": "USD",
+          "cents": -1250
+        }
+      },
+      "signature": "agx+nq/EjgC9/PUS7tmMEst4HJFuGBH7hwl818QoTRAtu1u8Q2hCLU69CPBQNRB6uwtSHFpz0RoR+MMCM2DNCg=="
+    }
+  },
+  "response": {
+    "type": "arp.cosign.response/0.1",
+    "receipt_hash": "e7561851ed4f352f6cfb050a065ebc1ee053a0462f34f02e6e8a3501f397cb51",
+    "status": "refused",
+    "reason": "declined"
+  },
+  "receipt_after": {
+    "version": "arp/0.1",
+    "receipt_id": "c0510002-0000-4000-8000-000000000002",
+    "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+    "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+    "issued_at": "2026-05-21T22:00:00Z",
+    "action": {
+      "category": "payment_sent",
+      "human_summary": "Paid the bike shop $12.50 for a tube replacement.",
+      "outcome": "completed",
+      "counterparty_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp",
+      "counterparty_label": "Broadway Bicycle School",
+      "amount": {
+        "currency": "USD",
+        "cents": -1250
+      }
+    },
+    "signature": "agx+nq/EjgC9/PUS7tmMEst4HJFuGBH7hwl818QoTRAtu1u8Q2hCLU69CPBQNRB6uwtSHFpz0RoR+MMCM2DNCg=="
+  },
+  "corroborated_after": false
+}

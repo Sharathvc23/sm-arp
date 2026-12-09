@@ -5,6 +5,22 @@ fluid working draft until v0.1 RC: changes accumulate here against the latest `m
 
 ## Unreleased — key rule for verifiers; neutral badge path
 
+- **New optional companion, `cosign.md`: co-signing between two agents.** `spec.md` §5.1
+  defines a counterparty's co-signature and nothing around it. The companion adds, for
+  implementations that choose it: what a counterparty **MUST** check before co-signing
+  (the receipt verifies, it is the named counterparty, it confirms the interaction from
+  its own knowledge, it records what it co-signs, it refuses a second version); a
+  request and a response for asking another agent for a co-signature, with `pending`
+  for a counterparty that answers later; and a counterparty's own receipt for the same
+  interaction, linked to the issuer's by receipt hash in
+  `extensions["stellarminds.ai.counterpart"]` (listed in §12.4). The wire version stays
+  `arp/0.1`, and every receipt involved is a valid `arp/0.1` receipt for a verifier
+  that does not implement the companion. Schema: `schema/arp/0.1/cosign.schema.json`.
+  Vectors: `vectors/arp/0.1-cosign/` (10), marked `"profile": "cosign"`, run by
+  `conformance/arp/test_arp_v01_cosign.py`.
+- §4.5: a **revocation rule** states which `authority_revoked` receipts satisfy step 8.
+- §6.3 step 4: a `signature` **MUST** be the canonical base64 encoding of its bytes.
+  New vector `30-noncanonical-signature-encoding`; the corpus is 30 vectors.
 - §6.3 step 2: a verifier **MUST** reject an Ed25519 key that is a small-order point or
   not canonically encoded (y >= p). Before this rule a receipt whose `issuer_did` was the
   neutral-point key verified with one constant signature over any content.
