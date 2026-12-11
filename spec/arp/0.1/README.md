@@ -45,7 +45,7 @@ As agents move from chat-only assistants to systems that purchase, file, decide,
 - **Conformance harness:** `conformance/arp/test_arp_v01.py` — framework-agnostic; any runtime in any language passes the same vectors.
 - **Post-quantum signatures:** optional extension, specified in `pq-signatures.md`, with its own schema (`schema/arp/0.1/pq-signatures.schema.json`), vectors and harness tests (`conformance/arp/test_arp_v01_pq.py`). It is not required for conformance.
 
-This protocol is **published-spec-first** via [labs.stellarminds.ai/arp](https://labs.stellarminds.ai/arp), not submitted to an external standards body. The signed conformance badge is produced by [`sm-conformance`](https://github.com/Sharathvc23/sm-conformance); see `governance.md` for the path to publication.
+This repository is the canonical working draft; the public overview is at [agencyreceipts.ai](https://agencyreceipts.ai). No external standards-body submission has been made. The signed conformance badge is produced by [`sm-conformance`](https://github.com/Sharathvc23/sm-conformance); see `governance.md` for the planned conformance program.
 
 ## Renamed wire values (sm-arp 0.6.0)
 

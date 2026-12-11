@@ -530,7 +530,7 @@ An ARP receipt and an AAE envelope therefore record different moments. The envel
 
 ## 17. Governance and stewardship
 
-See [`governance.md`](./governance.md) for the change process, the contributor agreement, and the planned path to public publication via labs.stellarminds.ai/arp.
+See [`governance.md`](./governance.md) for the change process, the contributor agreement, the public overview at agencyreceipts.ai, and the planned conformance program.
 
 ## 18. Open questions for v0.1 → v0.2
 

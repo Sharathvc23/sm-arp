@@ -202,8 +202,9 @@ of the trust-ladder rungs defined in `sm-conformance/SPEC.md` §11 — independe
 re-run, counter-signature, or attested CI.
 
 Publishing an admission under the ARP Conformance Mark on the basis of a bare
-self-signed badge is **prohibited**. The Mark is operated at
-`labs.stellarminds.ai/conformance`.
+self-signed badge is **prohibited**. A registry for the Mark is planned at
+`labs.stellarminds.ai/conformance`; this draft does not establish an operating
+registry.
 
 ## 5. References
 
