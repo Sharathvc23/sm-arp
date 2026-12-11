@@ -75,7 +75,7 @@ export function parseJson(raw: string | Uint8Array, allowFloats = false): any {
   const s =
     typeof raw === "string"
       ? raw
-      : new TextDecoder("utf-8", { fatal: true }).decode(raw);
+      : new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(raw);
   let i = 0,
     nodes = 0;
   const ws = () => {

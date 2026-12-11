@@ -76,7 +76,7 @@ export function issueReceipt(signer: Signer, options: IssueOptions): Receipt {
     version: "arp/0.2",
     receipt_id: randomUUID(),
     issued_at: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
-    ...snapshot(options),
+    ...snapshot(options, true),
     issuer_did: signer.did,
     signature: "",
   };
@@ -128,7 +128,7 @@ export function checkAuthority(
       continue;
     let before = true;
     try {
-      before = instant(rev.issued_at) < instant(r.issued_at);
+      before = arpTime(rev.issued_at) < arpTime(r.issued_at);
     } catch {
       /* unknown time withdraws authority */
     }

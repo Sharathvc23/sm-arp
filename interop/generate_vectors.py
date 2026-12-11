@@ -238,6 +238,46 @@ def main() -> None:
         {"ok": True, "signature": "verified", "authority": "not_checked", "chain": "not_checked"},
     )
     for mutation in [
+        "fractional-revocation-payload",
+        "lowercase-future-revocation",
+        "honor-revocation",
+        "future-revocation",
+        "forged-revocation",
+        "fractional-grant-payload",
+    ]:
+        b, c = copy.deepcopy(base["bundle"]), copy.deepcopy(base["context"])
+        if mutation == "fractional-grant-payload":
+            b["grants"][0]["action"]["machine_payload"]["note_weight"] = 0.5
+            resign(b["grants"][0], REQUESTER)
+        else:
+            rev = {
+                "version": "arp/0.2",
+                "receipt_id": "00000000-0000-4000-8000-000000000001",
+                "issuer_did": REQUESTER.did,
+                "principal_did": REQUESTER.did,
+                "issued_at": "2026-12-10T00:00:00Z",
+                "action": {
+                    "category": "authority_revoked",
+                    "human_summary": "Revoke task grant.",
+                    "outcome": "completed",
+                    "machine_payload": {"revokes_receipt_id": b["grants"][0]["receipt_id"]},
+                },
+            }
+            if mutation == "fractional-revocation-payload":
+                rev["action"]["machine_payload"]["note_weight"] = 0.5
+            elif mutation == "lowercase-future-revocation":
+                rev["issued_at"] = "2026-12-12t00:00:00z"
+            elif mutation == "future-revocation":
+                rev["issued_at"] = "2026-12-12T00:00:00Z"
+            resign(rev, PROVIDER if mutation == "forged-revocation" else REQUESTER)
+            c["revocations"] = [rev]
+        accepted = mutation in (
+            "future-revocation",
+            "forged-revocation",
+            "fractional-grant-payload",
+        )
+        add("second-pass/" + mutation, "task.verify", b, c, {"ok": accepted, "accepted": accepted})
+    for mutation in [
         "grant-in-future",
         "decision-in-past",
         "delivery-in-past",

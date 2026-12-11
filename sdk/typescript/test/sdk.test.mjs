@@ -146,3 +146,10 @@ test("Python issues, TypeScript verifies; TypeScript issues, Python verifies", (
   );
   assert.equal(verify.status, 0, verify.stderr);
 });
+
+test("UTF-8 BOM and malformed byte sequences do not change the parser contract", () => {
+  assert.throws(() => parseJson(Buffer.from([239, 187, 191, 123, 125])));
+  assert.throws(() =>
+    parseJson(Buffer.from([123, 34, 120, 34, 58, 34, 192, 175, 34, 125])),
+  );
+});

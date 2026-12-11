@@ -33,7 +33,12 @@ export function instant(s: unknown): number {
       "invalid_time",
     );
   const n = Date.parse(s);
-  need(Number.isFinite(n), "invalid_time");
+  need(
+    Number.isFinite(n) &&
+      new Date(n).getUTCFullYear() >= 1 &&
+      new Date(n).getUTCFullYear() <= 9999,
+    "invalid_time",
+  );
   return n;
 }
 const ajv = new Ajv2020({
