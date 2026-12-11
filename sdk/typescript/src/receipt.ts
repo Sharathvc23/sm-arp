@@ -7,7 +7,7 @@ import {
   verifyBytes,
 } from "./crypto.js";
 import { need, snapshot } from "./json.js";
-import { receiptSchema, instant } from "./schema.js";
+import { receiptSchema, instant, arpTime } from "./schema.js";
 export type Receipt = {
   version: string;
   receipt_id: string;
@@ -115,7 +115,7 @@ export function checkAuthority(
     "receipt_authority_chain",
   );
   need(
-    instant(mp.grant_expires_at) > instant(r.issued_at),
+    arpTime(mp.grant_expires_at) > arpTime(r.issued_at),
     "receipt_authority_chain",
   );
   for (const rev of revocations) {

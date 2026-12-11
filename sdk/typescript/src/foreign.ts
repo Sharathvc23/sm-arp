@@ -109,8 +109,11 @@ export function verifyExternal(
     custody: "not_checked",
   };
   const fail = (reason: string) => ({ ...result, reason });
-  const skew = options.clock_skew_ms ?? 0,
-    required = options.require_authority ?? false;
+  const skew = options.clock_skew_ms === undefined ? 0 : options.clock_skew_ms,
+    required =
+      options.require_authority === undefined
+        ? false
+        : options.require_authority;
   if (!Number.isSafeInteger(skew) || skew < 0 || skew > 86400000)
     return fail("invalid_clock_skew");
   if (typeof required !== "boolean") return fail("invalid_authority_policy");

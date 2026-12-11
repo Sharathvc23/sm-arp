@@ -17,6 +17,7 @@ from .bounded_json import loads, snapshot
 from .identity import Signer
 from .interop.agent_receipts import GrantResolver, KeyBindings, reference, verify_external
 from .receipts import build_action, chain_link, issue_receipt, verify_freshness, verify_receipt
+from .timestamps import rfc3339
 from .vrp import is_corroborated
 
 PROFILE = "task-acceptance/0.1"
@@ -391,6 +392,15 @@ def verify_exchange(
                 or bool(r["action"].get("granted_by_receipt_id")),
                 "missing_grant",
             )
+            gid = r["action"].get("granted_by_receipt_id")
+            if gid:
+                grant = held[gid]
+                _need(
+                    rfc3339(grant["issued_at"])
+                    <= rfc3339(r["issued_at"])
+                    < rfc3339(grant["action"]["machine_payload"]["grant_expires_at"]),
+                    "grant_time_order",
+                )
             record_key = (r["issuer_did"], r["receipt_id"])
             h = chain_link(r)
             _need(record_key not in ids or ids[record_key] == h, "receipt_conflict")
@@ -432,6 +442,7 @@ def verify_exchange(
                 and r["action"].get("counterparty_did") == a["requester_did"],
                 "delivery_parties",
             )
+            _need(rfc3339(r["issued_at"]) >= rfc3339(a_receipt["issued_at"]), "delivery_time_order")
             if deadline is not None:
                 _need(
                     datetime.fromisoformat(r["issued_at"].replace("Z", "+00:00")) <= deadline,
@@ -488,6 +499,10 @@ def verify_exchange(
                 and r["action"].get("counterparty_did") == a["provider_did"],
                 "decision_parties",
             )
+            _need(
+                rfc3339(r["issued_at"]) >= rfc3339(by_hash[d["delivery"]][0]["issued_at"]),
+                "decision_time_order",
+            )
             linked = by_hash[d["delivery"]][1]
             art_ids = {f["id"] for f in linked["artifacts"]}
             art_hashes = {f["digest"] for f in linked["artifacts"]}
@@ -527,6 +542,7 @@ def verify_exchange(
             )
             decisions[key] = (r, d)
         targets = {ah, *by_hash, *(chain_link(r) for r, _ in decisions.values())}
+        target_times = {chain_link(r): rfc3339(r["issued_at"]) for r in records}
         for r in b["disputes"]:
             d = payload(r)
             _need(
@@ -536,6 +552,7 @@ def verify_exchange(
                 and d["target"] in targets,
                 "dispute_binding",
             )
+            _need(rfc3339(r["issued_at"]) >= target_times[d["target"]], "dispute_time_order")
             parties = {
                 a["requester_did"]: (a["requester_principal_did"], a["provider_did"]),
                 a["provider_did"]: (a["provider_principal_did"], a["requester_did"]),

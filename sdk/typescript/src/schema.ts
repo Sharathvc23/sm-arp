@@ -70,3 +70,11 @@ export const profileSchema = ajv.compile<any>(
 export const foreignSchema = ajv.compile<any>(
   read("profile/agent-receipts-upstream.json"),
 );
+
+export function arpTime(value: unknown): bigint {
+  const ms = instant(value);
+  need(typeof value === "string" && !/[tz]/.test(value), "invalid_time");
+  const fraction = /\.([0-9]+)/.exec(value)?.[1] ?? "";
+  const micros = Number(fraction.padEnd(6, "0").slice(0, 6));
+  return BigInt(ms) * 1000n + BigInt(micros % 1000);
+}

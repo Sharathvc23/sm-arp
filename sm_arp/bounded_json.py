@@ -29,6 +29,7 @@ def snapshot(value: Any, *, allow_floats: bool = False) -> Any:
     """Copy a JSON value after bounding its size, depth, and numeric domain."""
     stack = [(value, 0)]
     nodes = 0
+    size = 0
     while stack:
         item, depth = stack.pop()
         nodes += 1
@@ -37,26 +38,39 @@ def snapshot(value: Any, *, allow_floats: bool = False) -> Any:
         if isinstance(item, dict):
             if len(item) > MAX_NODES or not all(isinstance(k, str) for k in item):
                 raise ValueError("invalid_json_object")
+            size += 2 + max(0, len(item) - 1)
+            for key in item:
+                if len(key) > MAX_BYTES:
+                    raise ValueError("json_limit")
+                size += 3 + len(key.encode("utf-8"))
+                if size > MAX_BYTES:
+                    raise ValueError("json_limit")
             stack.extend((v, depth + 1) for v in item.values())
         elif isinstance(item, list):
             if len(item) > MAX_NODES:
                 raise ValueError("json_limit")
+            size += 2 + max(0, len(item) - 1)
             stack.extend((v, depth + 1) for v in item)
         elif isinstance(item, bool) or item is None:
-            pass
+            size += 4 if item is None or item is True else 5
         elif isinstance(item, int):
             if abs(item) > MAX_SAFE_INTEGER:
                 raise ValueError("unsafe_integer")
+            size += 1
         elif isinstance(item, float):
             if not math.isfinite(item) or (not allow_floats and not item.is_integer()):
                 raise ValueError("unsupported_number")
             if item.is_integer() and abs(item) > MAX_SAFE_INTEGER:
                 raise ValueError("unsafe_integer")
+            size += 1
         elif isinstance(item, str):
             if len(item) > MAX_BYTES:
                 raise ValueError("json_limit")
+            size += 2 + len(item.encode("utf-8"))
         else:
             raise ValueError("not_json")
+        if size > MAX_BYTES:
+            raise ValueError("json_limit")
     try:
         raw = json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
         if len(raw.encode("utf-8")) > MAX_BYTES:
