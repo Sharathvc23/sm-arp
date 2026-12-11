@@ -202,3 +202,33 @@ __all__ = [
     "verify_signature",
     "witness_receipt",
 ]
+
+from .identity import Signer
+from .task_acceptance import (
+    ExchangeResult,
+    artifact,
+    create_agreement,
+    criteria_digest,
+    digest,
+    export_bundle,
+    issue_decision,
+    issue_dispute,
+    record_delivery,
+    verify_exchange,
+)
+from .task_store import TaskLog
+
+__all__ += [
+    "ExchangeResult",
+    "Signer",
+    "TaskLog",
+    "artifact",
+    "create_agreement",
+    "criteria_digest",
+    "digest",
+    "export_bundle",
+    "issue_decision",
+    "issue_dispute",
+    "record_delivery",
+    "verify_exchange",
+]

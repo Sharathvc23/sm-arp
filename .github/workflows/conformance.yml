@@ -33,3 +33,26 @@ jobs:
           # The post-quantum tests skip when the `pq` extra is missing. In CI that
           # must be a failure, never a skip.
           SM_ARP_REQUIRE_PQ: "1"
+
+  sdk:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: ["22", "24"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: sdk/typescript/package-lock.json
+      - run: pip install .
+      - run: npm ci --ignore-scripts
+        working-directory: sdk/typescript
+      - run: npm test
+        working-directory: sdk/typescript
+      - run: node scripts/package-smoke.mjs
+        working-directory: sdk/typescript

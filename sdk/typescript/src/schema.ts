@@ -1,0 +1,72 @@
+import { readFileSync } from "node:fs";
+import { Ajv2020 } from "ajv/dist/2020.js";
+import { need } from "./json.js";
+export function instant(s: unknown): number {
+  need(
+    typeof s === "string" &&
+      /^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?(?:[Zz]|[+-][0-9]{2}:[0-9]{2})$/.test(
+        s,
+      ) &&
+      !/[\r\n]/.test(s),
+    "invalid_time",
+  );
+  const [year, month, day, hour, minute, second] = s
+    .slice(0, 19)
+    .split(/[-Tt:]/)
+    .map(Number);
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  need(
+    year >= 1 &&
+      month >= 1 &&
+      month <= 12 &&
+      day >= 1 &&
+      day <= days[month - 1] &&
+      hour < 24 &&
+      minute < 60 &&
+      second < 60,
+    "invalid_time",
+  );
+  if (!/[Zz]$/.test(s))
+    need(
+      Number(s.slice(-5, -3)) < 24 && Number(s.slice(-2)) < 60,
+      "invalid_time",
+    );
+  const n = Date.parse(s);
+  need(Number.isFinite(n), "invalid_time");
+  return n;
+}
+const ajv = new Ajv2020({
+  strict: false,
+  allErrors: false,
+  ownProperties: true,
+});
+ajv.addFormat("date-time", (s: string) => {
+  try {
+    instant(s);
+    return true;
+  } catch {
+    return false;
+  }
+});
+const read = (name: string) =>
+  JSON.parse(
+    readFileSync(new URL(`../schemas/${name}`, import.meta.url), "utf8"),
+  );
+for (const name of [
+  "common",
+  "action",
+  "evidence",
+  "jurisdiction",
+  "accessibility",
+])
+  ajv.addSchema(read(`arp/0.1/${name}.schema.json`));
+export const receiptSchema = ajv.compile<any>(
+  read("arp/0.2/receipt.schema.json"),
+);
+export const profileSchema = ajv.compile<any>(
+  read("profile/task-acceptance-0.1.json"),
+);
+export const foreignSchema = ajv.compile<any>(
+  read("profile/agent-receipts-upstream.json"),
+);

@@ -1,0 +1,39 @@
+{
+  "name": "@stellarminds/sm-arp",
+  "version": "0.9.0-rc.1",
+  "description": "Offline task acceptance receipts for Node.js",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Sharathvc23/sm-arp.git",
+    "directory": "sdk/typescript"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "schemas",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node scripts/copy-schemas.mjs && tsc",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "ajv": "8.20.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "prettier": "3.10.2",
+    "typescript": "7.0.2"
+  }
+}

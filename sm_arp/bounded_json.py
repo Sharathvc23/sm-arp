@@ -48,8 +48,10 @@ def snapshot(value: Any, *, allow_floats: bool = False) -> Any:
             if abs(item) > MAX_SAFE_INTEGER:
                 raise ValueError("unsafe_integer")
         elif isinstance(item, float):
-            if not allow_floats or not math.isfinite(item):
+            if not math.isfinite(item) or (not allow_floats and not item.is_integer()):
                 raise ValueError("unsupported_number")
+            if item.is_integer() and abs(item) > MAX_SAFE_INTEGER:
+                raise ValueError("unsafe_integer")
         elif isinstance(item, str):
             if len(item) > MAX_BYTES:
                 raise ValueError("json_limit")
@@ -59,7 +61,9 @@ def snapshot(value: Any, *, allow_floats: bool = False) -> Any:
         raw = json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
         if len(raw.encode("utf-8")) > MAX_BYTES:
             raise ValueError("json_limit")
-        return json.loads(raw)
+        return json.loads(
+            raw, parse_float=lambda x: int(float(x)) if float(x).is_integer() else float(x)
+        )
     except (UnicodeError, OverflowError, RecursionError) as exc:
         raise ValueError("invalid_json") from exc
 

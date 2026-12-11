@@ -37,7 +37,8 @@ from cryptography.exceptions import InvalidSignature
 
 from . import pq as _pq
 from ._shape import shape_problem
-from .identity import Identity, pubkey_from_did
+from .identity import Signer as ReceiptSigner
+from .identity import pubkey_from_did
 from .pq import PQ_EXTENSION_KEY, PQKeyResolver
 
 if TYPE_CHECKING:
@@ -321,7 +322,7 @@ def pq_signing_input(receipt: dict[str, Any]) -> bytes:
 
 
 def issue_receipt(
-    issuer: Identity,
+    issuer: ReceiptSigner,
     *,
     principal_did: str,
     action: dict[str, Any],

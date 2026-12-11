@@ -14,7 +14,7 @@ import jcs
 from jsonschema import Draft202012Validator
 
 from .bounded_json import loads, snapshot
-from .identity import Identity
+from .identity import Signer
 from .interop.agent_receipts import GrantResolver, KeyBindings, reference, verify_external
 from .receipts import build_action, chain_link, issue_receipt, verify_freshness, verify_receipt
 from .vrp import is_corroborated
@@ -63,7 +63,7 @@ def payload(receipt: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _issue(
-    issuer: Identity,
+    issuer: Signer,
     principal_did: str,
     counterparty_did: str,
     value: dict[str, Any],
@@ -95,7 +95,7 @@ def _issue(
 
 
 def create_agreement(
-    issuer: Identity,
+    issuer: Signer,
     *,
     principal_did: str,
     provider_did: str,
@@ -142,7 +142,7 @@ def create_agreement(
 
 
 def record_delivery(
-    issuer: Identity,
+    issuer: Signer,
     agreement: dict[str, Any],
     *,
     artifacts: list[dict[str, Any]],
@@ -182,7 +182,7 @@ def record_delivery(
 
 
 def issue_decision(
-    issuer: Identity,
+    issuer: Signer,
     agreement: dict[str, Any],
     delivery: dict[str, Any],
     *,
@@ -221,7 +221,7 @@ def issue_decision(
 
 
 def issue_dispute(
-    issuer: Identity,
+    issuer: Signer,
     agreement: dict[str, Any],
     *,
     target: str,
