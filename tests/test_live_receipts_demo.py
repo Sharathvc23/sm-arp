@@ -41,7 +41,8 @@ def test_a2a_card_has_streaming_interfaces_and_role_skill(role: str) -> None:
     validate_card(card, role=role, name=demo.NAMES[role], base_url=url)
     assert card["capabilities"]["streaming"] is True
     assert {item["protocolBinding"] for item in card["supportedInterfaces"]} == {
-        "JSONRPC", "HTTP+JSON"
+        "JSONRPC",
+        "HTTP+JSON",
     }
     with pytest.raises(ValueError, match="agent_card_mismatch"):
         validate_card(
@@ -104,9 +105,7 @@ async def test_a2a_jsonrpc_and_rest_stream_exact_receipt_numbers(
                 events = [event["result"] for event in events]
             assert events[0]["task"]["status"]["state"] == "TASK_STATE_SUBMITTED"
             artifact = next(
-                event["artifactUpdate"]["artifact"]
-                for event in events
-                if "artifactUpdate" in event
+                event["artifactUpdate"]["artifact"] for event in events if "artifactUpdate" in event
             )
             assert json.loads(base64.b64decode(artifact["parts"][0]["raw"])) == {
                 **signed_result,

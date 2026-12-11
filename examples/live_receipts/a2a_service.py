@@ -64,9 +64,7 @@ def agent_card(role: str, name: str, base_url: str) -> AgentCard:
             AgentInterface(
                 url=base_url + "/a2a/v1", protocol_binding="JSONRPC", protocol_version="1.0"
             ),
-            AgentInterface(
-                url=base_url, protocol_binding="HTTP+JSON", protocol_version="1.0"
-            ),
+            AgentInterface(url=base_url, protocol_binding="HTTP+JSON", protocol_version="1.0"),
         ],
         capabilities=AgentCapabilities(streaming=True),
         security_schemes={"agentToken": scheme},
@@ -94,9 +92,7 @@ def validate_card(card: dict, *, role: str, name: str, base_url: str) -> None:
         or card.get("capabilities", {}).get("streaming") is not True
         or JSON_MEDIA_TYPE not in card.get("defaultInputModes", [])
         or JSON_MEDIA_TYPE not in card.get("defaultOutputModes", [])
-        or not any(
-            item.get("id") == "receipts-" + role for item in card.get("skills", [])
-        )
+        or not any(item.get("id") == "receipts-" + role for item in card.get("skills", []))
         or not any(
             item.get("url") == base_url + "/a2a/v1"
             and item.get("protocolBinding") == "JSONRPC"
@@ -105,8 +101,7 @@ def validate_card(card: dict, *, role: str, name: str, base_url: str) -> None:
         )
         or "agentToken" not in card.get("securitySchemes", {})
         or not any(
-            "agentToken" in item.get("schemes", {})
-            for item in card.get("securityRequirements", [])
+            "agentToken" in item.get("schemes", {}) for item in card.get("securityRequirements", [])
         )
     ):
         raise ValueError("agent_card_mismatch")
@@ -185,16 +180,19 @@ def stream_call(base_url: str, token: str, operation: str, payload: dict) -> dic
     task_id: str | None = None
     context_id: str | None = None
     events = 0
-    with httpx.Client(timeout=httpx.Timeout(30, connect=10)) as client, client.stream(
-        "POST",
-        base_url + "/a2a/v1",
-        json=envelope,
-        headers={
-            "Authorization": "Bearer " + token,
-            "Accept": "text/event-stream",
-            "A2A-Version": "1.0",
-        },
-    ) as response:
+    with (
+        httpx.Client(timeout=httpx.Timeout(30, connect=10)) as client,
+        client.stream(
+            "POST",
+            base_url + "/a2a/v1",
+            json=envelope,
+            headers={
+                "Authorization": "Bearer " + token,
+                "Accept": "text/event-stream",
+                "A2A-Version": "1.0",
+            },
+        ) as response,
+    ):
         response.raise_for_status()
         if "text/event-stream" not in response.headers.get("content-type", ""):
             raise ValueError("a2a_stream_required")
