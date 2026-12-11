@@ -1,11 +1,11 @@
 # Task status proof 0.1
 
-Status: experimental Python reference prototype. This detached proof composes
+Status: experimental Python producer and Python/Node verifiers. This detached proof composes
 with [task-acceptance/0.1](../../task-acceptance/0.1/spec.md). It describes the
 latest **registered task bundle at one checkpoint**. It does not establish
 global task finality, complete submission by all parties, real-world task
-completion, or service throughput. No Node verifier or external monitor has
-yet implemented this draft.
+completion, or service throughput. The Node SDK can independently replay and
+attest a presented log; no external monitor has yet implemented this draft.
 
 ## Trust and result
 
@@ -101,5 +101,5 @@ artifact bytes, evaluator execution, organization identity, or records sent
 to another log. The monitor verifies the event-to-map projection, not the
 signatures of every historical bundle. Key rotation, cross-checkpoint
 consistency, gossip and equivocation detection, durable storage, sharding,
-retention, privacy, service failure behavior and independent implementations
+retention, privacy, service failure behavior and independent deployments
 remain [roadmap work](../../../docs/task-assurance-roadmap.md).

@@ -127,7 +127,7 @@ An offline verifier checks the signed records, authority, revision and time orde
 
 The Python candidate includes an installed [`arp-task verify` command](docs/task-cli.md) for this check. It takes caller-held hashes and artifact files, reports a structured verdict and uses a fixed Ed25519 signature policy. Applications needing post-quantum verification can use the Python SDK with trusted issuer-bound keys. The [profile](spec/task-acceptance/0.1/spec.md) defines the wire bindings and result semantics; the [API reference](docs/task-api.md) describes both SDKs. This is a source/build candidate, not a claim of registry publication or independent external conformance.
 
-An experimental Python [task status proof](spec/task-status/0.1/spec.md) composes
+An experimental Python and Node [task status proof](spec/task-status/0.1/spec.md) composes
 the exchange with a signed log checkpoint and a monitored latest-bundle map.
 The monitor replays the submitted event log and checks its map projection.
 This supports a historical statement about the latest **registered** bundle

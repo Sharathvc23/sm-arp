@@ -100,7 +100,7 @@ pending bundle and decision content; competing changed decisions raise
 `AppendRefused` with reason `rewrite`. Conflicting supplied decisions are rejected.
 `decision_for(agreementHash, deliveryHash)` retrieves the held decision or `None`.
 
-## Experimental task status proof: Python
+## Experimental task status proof: Python and Node
 
 `sm_arp.task_status.TaskStatusLog(signer)` is an in-memory reference producer.
 Call `register_bundle(bundle)` to append a validated exchange, then `prove(agreement_hash)`
@@ -119,6 +119,16 @@ operator signature and inclusion paths verify. The caller supplies a trusted loc
 time and freshness limit; the proof's timestamp is operator asserted. See the
 [experimental profile](../spec/task-status/0.1/spec.md) for the exact claim and
 limitations. This in-memory implementation does not persist its log.
+
+Node exports `verifyTaskStatus`, `auditAndWitnessStatus`, `statusMerkleRoot`,
+and `verifyStatusInclusion` from the package root. `verifyTaskStatus(bundle,
+proof, options)` uses the Python wire rules and result fields. Supply artifact
+bytes as `ReadonlyMap<string, Uint8Array>`, `checked_at` as a valid `Date`,
+and caller-held log and monitor identities in `trusted_log_did` and
+`trusted_monitors`. `auditAndWitnessStatus(events, checkpoint, options)`
+replays every presented event and can check continuity against a held
+`previous_checkpoint` before its `monitor` signer attests. The two SDKs verify
+the same [Python-signed status cases](../vectors/task-status/0.1/python-signed.json).
 
 ## Experimental evaluator attestation: Python and Node
 
@@ -152,7 +162,7 @@ same [Python-signed evaluator cases](../vectors/task-evaluation/0.1/python-signe
 | Task profile / foreign adapter | Yes | Yes |
 | Injected Ed25519 signer | Yes | Yes |
 | SQLite task storage and durable decision helper | Yes | No |
-| Experimental registered-task status proof | In-memory reference | No |
+| Experimental registered-task status proof | In-memory producer and verifier | Verifier and monitor replay |
 | Experimental criterion evaluator attestation | Yes | Yes |
 | Optional post-quantum verification | With `pq` extra and trust inputs | Hybrid receipts / PQ requirements rejected |
 | Base reversal verification | Yes, with originals | Unsupported |
