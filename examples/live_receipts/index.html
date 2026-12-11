@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Receipts · See what the agents agreed and delivered</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0c1220;--panel:#152136;--line:#2b3b54;--ink:#f2f6fd;--muted:#b2c1d6;--cyan:#66d6dc;--green:#8ee0a8;--red:#ffaaa2}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0%,#173a49 0,#0c1220 40%);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+    main{max-width:1060px;margin:auto;padding:48px 22px 80px}header{display:flex;align-items:center;justify-content:space-between;gap:24px;border-bottom:1px solid var(--line);padding-bottom:24px}
+    .mark{font-weight:800;letter-spacing:.08em;text-transform:uppercase;font-size:.88rem;color:var(--cyan)}.eyebrow{color:var(--cyan);font-size:.82rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;margin:42px 0 12px}
+    h1{font-size:clamp(2.4rem,6vw,4.7rem);line-height:1.05;letter-spacing:-.05em;max-width:790px;margin:0 0 20px}h2{letter-spacing:-.03em;font-size:1.5rem;margin:0 0 12px}p{color:var(--muted);max-width:710px;margin:0 0 18px}.lead{font-size:1.18rem}
+    .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:34px 0}.card,.result{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px}.card h2{margin-top:8px}.card p{min-height:78px}
+    button{cursor:pointer;background:var(--cyan);color:#07121d;border:0;border-radius:9px;padding:11px 15px;font-weight:700;font-size:.9rem;margin:5px 6px 5px 0}button.secondary{background:transparent;border:1px solid #63859a;color:var(--ink)}button:hover{filter:brightness(1.1)}button:disabled{opacity:.5;cursor:wait}
+    .flow{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:22px 0 40px}.step{border-top:2px solid var(--cyan);padding:12px 4px;color:var(--muted)}.step b{display:block;color:var(--ink)}
+    .result{margin-top:28px;display:none}.result.show{display:block}.pill{display:inline-block;border-radius:99px;padding:4px 10px;font-weight:700;font-size:.8rem;background:#1d4c37;color:var(--green)}.pill.bad{background:#53302f;color:var(--red)}.row{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:20px 0}.metric{padding:14px;border:1px solid var(--line);border-radius:10px}.metric small{display:block;color:var(--muted)}.metric strong{overflow-wrap:anywhere}
+    details{border-top:1px solid var(--line);padding:16px 0}summary{cursor:pointer;color:var(--cyan);font-weight:700}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#090e19;padding:18px;border-radius:8px;max-height:480px;overflow:auto;font-size:.78rem}
+    footer{border-top:1px solid var(--line);margin-top:56px;padding-top:22px;color:var(--muted);font-size:.88rem}a{color:var(--cyan)}.tiny{font-size:.83rem}
+    @media(max-width:760px){.grid,.flow{grid-template-columns:1fr}.row{grid-template-columns:1fr}main{padding-top:24px}.card p{min-height:auto}}
+  </style>
+</head>
+<body><main>
+  <header><div class="mark">Stellarminds / Receipts</div><div class="tiny">Four agents · one shared record</div></header>
+  <div class="eyebrow">A live agent exchange</div>
+  <h1>Know what was agreed. See what was delivered.</h1>
+  <p class="lead">Choose a task. Four agents discover one another, complete the exchange, and publish a record you can inspect. Run the wrong-part path to see a rejection carried through the same process.</p>
+  <div class="grid">
+    <section class="card"><div class="eyebrow">Personal</div><h2>Home repair</h2><p>A washing machine needs a replacement pump. See whether the delivered part matches the request.</p><button data-case="home" data-wrong="false">Run accepted path</button><button class="secondary" data-case="home" data-wrong="true">Run wrong-part path</button></section>
+    <section class="card"><div class="eyebrow">Small business</div><h2>Café refrigeration</h2><p>A café needs a compressor to restore its refrigerator. The inspection determines the decision.</p><button data-case="cafe" data-wrong="false">Run accepted path</button><button class="secondary" data-case="cafe" data-wrong="true">Run wrong-part path</button></section>
+    <section class="card"><div class="eyebrow">Enterprise / physical world</div><h2>Warehouse robot</h2><p>A robot needs a replacement battery. This demo uses simulated delivery data; it does not claim a physical robot was serviced.</p><button data-case="robot" data-wrong="false">Run accepted path</button><button class="secondary" data-case="robot" data-wrong="true">Run wrong-part path</button></section>
+  </div>
+  <div class="flow"><div class="step"><b>1 · {{requester_name}} / Requester</b>Signs the task and acceptance decision.</div><div class="step"><b>2 · {{supplier_name}} / Supplier</b>Witnesses the agreement and signs delivery.</div><div class="step"><b>3 · {{inspector_name}} / Inspector</b>Checks the supplied evidence and signs its result.</div><div class="step"><b>4 · {{monitor_name}} / Monitor</b>Checks the status log and signs a checkpoint.</div></div>
+  <section id="result" class="result" aria-live="polite"><h2 id="result-title">Running the exchange…</h2><p id="result-copy"></p><div id="result-body"></div></section>
+  <p class="tiny">Agent addresses come from NANDA Index. The Index proves registration of each address; the receipt bundle records what each agent signed. A matching part here is a check of supplied data, not proof of physical delivery. This monitor has its own key and storage within the same Railway deployment.</p>
+  <footer>Receipts by <a href="https://stellarminds.ai">Stellarminds</a> · <a href="/api/discovery">View agent discovery</a> · <a href="/api/runs">Recent runs</a></footer>
+</main><script>
+const result=document.getElementById('result');
+document.querySelectorAll('button[data-case]').forEach(button=>button.addEventListener('click',async()=>{
+  document.querySelectorAll('button').forEach(b=>b.disabled=true);result.classList.add('show');
+  document.getElementById('result-title').textContent='Running the exchange…';document.getElementById('result-copy').textContent='The agents are discovering one another and signing each step.';document.getElementById('result-body').replaceChildren();
+  try{const response=await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({case_id:button.dataset.case,wrong_part:button.dataset.wrong==='true'})});const started=await response.json();if(!response.ok)throw Error(started.detail||'The run could not complete');const detail=await fetch(started.url);const story=await detail.json();if(!detail.ok)throw Error(story.detail||'The record could not be loaded');show(story)}catch(error){document.getElementById('result-title').textContent='The run could not complete';document.getElementById('result-copy').textContent=error.message}finally{document.querySelectorAll('button').forEach(b=>b.disabled=false)}
+}));
+function show(story){const accepted=story.outcome==='accepted';document.getElementById('result-title').textContent=accepted?'Part accepted':'Wrong part rejected';document.getElementById('result-copy').textContent=story.case_label+' · '+story.task;const body=document.getElementById('result-body');body.replaceChildren();const pill=document.createElement('span');pill.className='pill'+(accepted?'':' bad');pill.textContent=accepted?'Accepted':'Rejected';body.append(pill);const grid=document.createElement('div');grid.className='row';for(const [label,value] of [['Ordered part',story.ordered_part],['Delivered part',story.artifact.delivered_sku],['Inspector',story.checks.inspection],['Status log',story.checks.status]]){const cell=document.createElement('div');cell.className='metric';const small=document.createElement('small');small.textContent=label;const strong=document.createElement('strong');strong.textContent=value;cell.append(small,strong);grid.append(cell)}body.append(grid);const link=document.createElement('a');link.href='/api/runs/'+encodeURIComponent(story.id);link.textContent='Open the portable record';body.append(link);const details=document.createElement('details');const summary=document.createElement('summary');summary.textContent='View full JSON';const pre=document.createElement('pre');pre.textContent=JSON.stringify(story,null,2);details.append(summary,pre);body.append(details);result.scrollIntoView({behavior:'smooth',block:'start'})}
+</script></body></html>

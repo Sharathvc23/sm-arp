@@ -1,5 +1,9 @@
 # Runnable examples
 
+The [live receipts demo](live_receipts/README.md) runs four agents with NANDA
+Index discovery, signed acceptance and rejection, and a status monitor across
+personal, small-business, and physical-world cases.
+
 The task examples require the Python `0.9.0rc1` / Node `0.9.0-rc.1` source candidates.
 Python ≥3.11; Node ≥22. From this checkout:
 

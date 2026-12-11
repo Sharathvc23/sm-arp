@@ -3,6 +3,9 @@
 The portable, cryptographically signed receipt format AI agents emit when
 they act on behalf of humans. Runtime-agnostic, vendor-neutral, MIT-licensed.
 
+[See four agents reach an outcome together](https://receipts.stellarminds.ai) across
+a home repair, a café, and a warehouse robot parts request.
+
 Record an agreement, bind delivered artifacts to its criteria, and retain the
 recipient’s signed acceptance, rejection or dispute. Verification runs offline.
 
@@ -45,6 +48,7 @@ Ed25519 signatures under a fixed classical policy. See the
 [command reference](docs/task-cli.md) for evidence options and assurance limits.
 
 Start with the [runnable Python and Node examples](examples/README.md),
+[live four-agent receipts demo](examples/live_receipts/README.md),
 [task contract](spec/task-acceptance/0.1/spec.md), [API reference](docs/task-api.md),
 [foreign adapter](docs/agent-receipts-interop.md) and [interoperability kit](interop/README.md).
 The experimental Python and Node [task status proof](spec/task-status/0.1/spec.md) adds a

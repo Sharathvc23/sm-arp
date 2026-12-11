@@ -1,0 +1,1 @@
+"""Four-agent receipts demonstration."""
