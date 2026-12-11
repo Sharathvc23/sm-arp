@@ -84,7 +84,8 @@ a vector under `cross-sdk/` in `interop/vectors.json`.
   `invalid_request`. The Node runner also answers `invalid_request` for a `now`
   that is not a timestamp string, as the Python runner did.
 
-Found by reading, in the Python-only experimental modules:
+Found by reading the experimental status and evaluator modules. The Node
+verifiers, added later in this release, follow the same rules and share the cases:
 
 - **Detached signatures had sixteen accepted spellings.** Checkpoint, monitor and
   evaluator signatures were decoded with a lenient base64 decoder. They now need
@@ -100,6 +101,55 @@ Found by reading, in the Python-only experimental modules:
   caller did not hold produced `unknown` where one that cited nothing produced
   `attested_fail`. A signed `fail` now stands. Supplied evidence bytes that do
   not match their digest are `invalid` even when other evidence is missing.
+
+Found by reviewing the Node status and evaluator verifiers, the SQLite producer,
+the monitor and its feed. Each has a test; those that involve both SDKs are also
+cases in `vectors/task-evaluation/0.1/` and `vectors/task-status/0.1/`.
+
+- **A valid bundle could stop the SQLite log from opening.** The producer stores
+  the canonical form of a bundle and reads it back through the 1 MiB parser. The
+  canonical form can be longer than what arrived (`1e-06` is written
+  `0.000001`), so a bundle of 1,046,576 bytes that passed `verify_exchange` was
+  stored as 1,100,576 bytes, after which `bundle_at` and every reopen failed with
+  `json_limit`, and the append-only triggers kept the row. Both producers now
+  refuse a bundle whose canonical form is over the limit (`json_limit`).
+- **One checkpoint dated far ahead stalled the log and its monitors.** Checkpoint
+  time cannot regress, so after `prove(observed_at="9999-...")` the SQLite
+  producer could never issue a current checkpoint and a monitor reported
+  `future_checkpoint` on every sync. The SQLite producer refuses an `observed_at`
+  more than five minutes ahead of its clock (`future_checkpoint`).
+- **The feed client followed redirects and resent its bearer token.** A feed
+  answering `302` made `StatusFeedClient` send `Authorization: Bearer ...` to
+  another host and port, or to plain HTTP. It refuses every redirect
+  (`feed_redirect_refused`).
+- **Text from the feed became the monitor's health reason.** An error body from
+  the feed, or a decoder message, was stored and printed as `reason`. Only a
+  code is kept; anything else is `feed_http_error` or `monitor_error`. Malformed
+  JSON is `invalid_json` from the bounded parser, in every caller.
+- **The feed server dropped a request whose `Authorization` header was not
+  ASCII** without answering. It answers `401`. Tokens must be ASCII.
+- **Time bounds were compared in milliseconds by Node and microseconds by
+  Python.** An `observed_at` half a millisecond past the five-minute allowance
+  was refused by Python and accepted by Node, for evaluations and checkpoints.
+  Node compares in microseconds, including task freshness and delivery deadlines.
+- **A replay or a monitor under the log's own key.** `audit_and_witness`,
+  `auditAndWitnessStatus` and `TaskStatusMonitor` refuse a monitor whose key is
+  the log's (`monitor_is_log`).
+- **A promise the operator's own checkpoint breaks was `unresolved`.**
+  `verify_registration_challenge` returns `deadline_missed` when a checkpoint the
+  log dated after the acknowledged deadline still stops short of the promised
+  index. Both statements carry the log's signature, so no outside clock is
+  needed. Silence, or a short checkpoint dated at or before the deadline, is
+  still `unresolved`.
+- **Inclusion paths.** Both verifiers apply RFC 9162's check that a path is no
+  longer than the tree is deep. Node finds the tree's split point in integers.
+- **`arp-status verify-conflict`** read its file with a permissive, unbounded
+  parser. It uses the bounded one, as `verify-publication` does, so an object
+  with a member written twice is not a valid conflict.
+- A malformed DID in an evaluator policy is `invalid_did` in both SDKs.
+  `publish_status_evidence` reports `publication_requires_posix` where ownership
+  and modes are not available. A failed transaction reports its own error when
+  SQLite has already rolled back.
 
 Still different between the SDKs, by design: Node refuses `arp/0.1` grants, base
 reversals and any post-quantum member. Reasons for an invalid grant still differ

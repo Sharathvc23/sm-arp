@@ -14,7 +14,13 @@ from unittest.mock import patch
 from sm_arp import Identity, chain_link
 from sm_arp.task_acceptance import digest, issue_dispute
 from sm_arp.task_status import (
+    _CHECKPOINT_DOMAIN,
+    _MONITOR_DOMAIN,
+    MONITOR_FORMAT,
     TaskStatusLog,
+    _canonical,
+    _hash,
+    _sign,
     audit_and_witness,
     inclusion_proof,
     merkle_root,
@@ -29,6 +35,14 @@ MONITOR = Identity.from_seed(b"m" * 32)
 OTHER = Identity.from_seed(b"x" * 32)
 PROVIDER = Identity.from_seed(b"p" * 32)
 AS_OF = "2026-12-11T01:00:00Z"
+
+
+def respelled(signature: str) -> str:
+    """The same 64 bytes in base64 with a non-zero unused bit: a second spelling."""
+    alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    return signature[:-3] + alphabet[alphabet.index(signature[-3]) ^ 1] + "=="
+
+
 CHECKED_AT = datetime(2026, 12, 11, 1, 1, tzinfo=UTC)
 
 
@@ -74,6 +88,21 @@ def generate() -> dict[str, Any]:
     rewritten_log = TaskStatusLog(LOG)
     rewritten_log.register_bundle(disputed)
     rewritten_checkpoint = rewritten_log.checkpoint(observed_at=AS_OF)
+
+    def self_attested(checkpoint: dict[str, Any]) -> dict[str, Any]:
+        # What a log would sign to pose as its own monitor. The replay function
+        # refuses to produce it, so it is signed here directly.
+        body = {
+            "format": MONITOR_FORMAT,
+            "checkpoint_digest": _hash(_canonical(checkpoint)),
+            "monitor_did": LOG.did,
+        }
+        return _sign(body, LOG, _MONITOR_DOMAIN)
+
+    def resigned(checkpoint: dict[str, Any], observed_at: str) -> dict[str, Any]:
+        body = {key: value for key, value in checkpoint.items() if key != "signature"}
+        body["observed_at"] = observed_at
+        return _sign(body, LOG, _CHECKPOINT_DOMAIN)
 
     def altered(proof: dict[str, Any], path: tuple[str, ...], value: Any) -> dict[str, Any]:
         result = copy.deepcopy(proof)
@@ -129,6 +158,47 @@ def generate() -> dict[str, Any]:
         {"id": "disputed", "proof": current, "bundle": disputed},
         {"id": "old-bundle-current-proof", "proof": current},
         {"id": "historical-still-accepted", "proof": historical},
+        # Cases two SDKs once answered differently.
+        {
+            "id": "respelled-checkpoint-signature",
+            "proof": altered(
+                historical,
+                ("checkpoint", "signature"),
+                respelled(historical["checkpoint"]["signature"]),
+            ),
+        },
+        {
+            "id": "respelled-monitor-signature",
+            "proof": altered(
+                historical,
+                ("monitors",),
+                [
+                    {
+                        **historical["monitors"][0],
+                        "signature": respelled(historical["monitors"][0]["signature"]),
+                    }
+                ],
+            ),
+        },
+        {
+            "id": "log-as-its-own-monitor",
+            "proof": altered(historical, ("monitors",), [self_attested(historical["checkpoint"])]),
+            "trusted_monitors": [LOG.did],
+        },
+        {
+            "id": "future-by-half-millisecond",
+            "proof": log.prove(agreement, observed_at="2026-12-11T01:06:00.0005Z"),
+            "bundle": disputed,
+        },
+        {
+            "id": "time-past-year-9999",
+            "proof": altered(
+                altered(current, ("monitors",), []),
+                ("checkpoint",),
+                resigned(current["checkpoint"], "9999-12-31T23:59:59-01:00"),
+            ),
+            "bundle": disputed,
+        },
     ]
     artifacts = {key: base64.b64decode(value) for key, value in context["artifacts"].items()}
     for case in cases:

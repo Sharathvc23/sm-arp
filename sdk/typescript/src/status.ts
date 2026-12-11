@@ -9,7 +9,7 @@ import {
   ExchangeResult,
   verifyExchange,
 } from "./task.js";
-import { instant } from "./schema.js";
+import { arpTime, dateMicros } from "./schema.js";
 
 export const STATUS_CHECKPOINT_FORMAT = "arp.task-status-checkpoint/0.1";
 export const STATUS_PROOF_FORMAT = "arp.task-status-proof/0.1";
@@ -147,7 +147,10 @@ function node(left: Uint8Array, right: Uint8Array): Buffer {
   return hash(Buffer.from([1]), left, right);
 }
 function split(size: number): number {
-  return 2 ** Math.floor(Math.log2(size - 1));
+  // Largest power of two below `size`, in integers: Math.log2 rounds near 2**48.
+  let pivot = 1;
+  while (pivot * 2 < size) pivot *= 2;
+  return pivot;
 }
 /** RFC 9162 tree hash over raw leaf values. */
 export function statusMerkleRoot(values: readonly Uint8Array[]): Buffer {
@@ -184,6 +187,8 @@ export function verifyStatusInclusion(
       last = BigInt((size as number) - 1),
       current = leaf(value);
     for (const sibling of siblings) {
+      // RFC 9162 section 2.1.3.2: a path longer than the tree is deep fails.
+      if (last === 0n) return false;
       if (first === last || (first & 1n) === 1n) {
         current = node(sibling, current);
         if ((first & 1n) === 0n)
@@ -200,10 +205,7 @@ export function verifyStatusInclusion(
     return false;
   }
 }
-function checkedTime(value: unknown): number {
-  need(typeof value === "string" && !/[tz]/.test(value), "invalid_time");
-  return instant(value);
-}
+const checkedTime = arpTime;
 function body(value: Record<string, any>): Record<string, any> {
   const { signature, ...rest } = value;
   return rest;
@@ -303,6 +305,8 @@ export function auditAndWitnessStatus(
     previous_checkpoint?: unknown;
   },
 ): MonitorAttestation {
+  // A replay signed with the log's own key adds no second party.
+  need(options.monitor.did !== options.trusted_log_did, "monitor_is_log");
   const cp = checkedCheckpoint(parsed(checkpoint));
   need(
     verifiedSigned(cp, options.trusted_log_did, "log_id", CHECKPOINT_DOMAIN),
@@ -439,13 +443,13 @@ export function verifyTaskStatus(
     const observed = checkedTime(cp.observed_at);
     if (options.checked_at !== undefined) {
       need(
-        observed <= options.checked_at.getTime() + 300000,
+        observed <= dateMicros(options.checked_at) + 300000000n,
         "future_checkpoint",
       );
       need(
         options.max_checkpoint_age_seconds === undefined ||
-          options.checked_at.getTime() - observed <=
-            options.max_checkpoint_age_seconds * 1000,
+          dateMicros(options.checked_at) - observed <=
+            BigInt(options.max_checkpoint_age_seconds) * 1000000n,
         "stale_checkpoint",
       );
     }
@@ -503,7 +507,10 @@ export function verifyTaskStatus(
       );
       seen.add(did);
     }
-    const count = [...seen].filter((did) => trusted.has(did)).length;
+    // The log cannot be its own monitor, even if a caller lists its key as one.
+    const count = [...seen].filter(
+      (did) => trusted.has(did) && did !== options.trusted_log_did,
+    ).length;
     if (count < threshold)
       return {
         proof_valid: true,

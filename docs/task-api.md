@@ -128,7 +128,9 @@ database and key are required for independent assurance. The
 command, peer feed, health states and network boundary. `register_with_ack`
 atomically records a bundle and signs an index/deadline promise;
 `verify_registration_challenge` distinguishes included, conflicting,
-unresolved and invalid evidence. A conflict is independently checkable with
+deadline-missed, unresolved and invalid evidence. Registration refuses a bundle
+whose canonical form exceeds the 1 MiB parser limit, so everything stored can
+be read back. A conflict is independently checkable with
 `verify_status_conflict`.
 
 `publish_status_evidence(monitor, private_directory)` reconciles every stored

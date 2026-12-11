@@ -72,7 +72,8 @@ carries text from a parser or decoder. The verifier
 does not fetch evidence or infer its quality. `observed_at` is signer asserted;
 the caller may supply a trusted local check time and maximum age. A statement
 claimed more than five minutes in the future is refused when a check time is
-supplied.
+supplied. Times are compared to the microsecond; further fractional digits are
+ignored.
 
 The [shared evaluator vectors](../../../vectors/task-evaluation/0.1/python-signed.json)
 cover positive results, unavailable evidence, stale and future timestamps,

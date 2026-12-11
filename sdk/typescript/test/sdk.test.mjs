@@ -410,3 +410,70 @@ test("cases the Python and Node verifiers once answered differently", () => {
     "receipt_authority_chain",
   );
 });
+
+test("status and evaluator edges answer as the Python SDK does", () => {
+  const options = {
+    trusted_log_did: statusVectors.log_id,
+    monitor: new Identity(Buffer.alloc(32, "l")),
+  };
+  assert.equal(options.monitor.did, statusVectors.log_id);
+  // The log's key cannot sign a replay of its own checkpoint.
+  assert.throws(
+    () =>
+      auditAndWitnessStatus(
+        statusVectors.historical_events,
+        statusVectors.historical_checkpoint,
+        options,
+      ),
+    { message: "monitor_is_log" },
+  );
+
+  // A path one sibling longer than the tree is deep fails, for every leaf.
+  for (const item of statusVectors.merkle_cases) {
+    const value = Buffer.from(item.value, "base64");
+    assert.equal(
+      verifyStatusInclusion(value, item.index, item.size, item.path, item.root),
+      true,
+    );
+    assert.equal(
+      verifyStatusInclusion(
+        value,
+        item.index,
+        item.size,
+        [...item.path, "sha256:" + "ab".repeat(32)],
+        item.root,
+      ),
+      false,
+    );
+  }
+  // The pivot is found in integers, so a tree size is never rounded.
+  for (const size of [2, 3, 4, 5, 8, 9, 31, 32, 33]) {
+    const values = Array.from({ length: size }, (_, i) =>
+      Buffer.from(`status event ${i}`),
+    );
+    assert.equal(statusMerkleRoot(values).length, 32);
+  }
+
+  // A malformed DID in an evaluator policy has the same code in both SDKs.
+  const policy = structuredClone(evaluatorVectors.policy);
+  policy.rules["check-1"].evaluators = ["did:key:zNOT-A-KEY"];
+  const refused = verifyEvaluations(statusBundle, [], policy, {
+    ...ctx(evaluatorVectors.context),
+    trusted_policy_digest: evaluatorVectors.trusted_policy_digest,
+  });
+  assert.deepEqual([refused.ok, refused.reason], [false, "invalid_did"]);
+
+  // Freshness is compared in microseconds: half a millisecond past the
+  // allowance is past it.
+  const accepted = read("vectors/task-acceptance/0.1/accepted.json");
+  const issued = Date.parse(accepted.bundle.decisions[0].issued_at);
+  const at = (ms) =>
+    verifyExchange(accepted.bundle, {
+      ...ctx(accepted.context),
+      now: new Date(issued + ms),
+    }).reason;
+  assert.equal(at(300000), "verified");
+  assert.equal(at(300001), "receipt_freshness");
+  assert.equal(at(-300000), "verified");
+  assert.equal(at(-300001), "receipt_freshness");
+});

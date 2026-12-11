@@ -8,7 +8,7 @@ import {
   checkAuthority,
   corroborated,
 } from "./receipt.js";
-import { profileSchema, instant, arpTime } from "./schema.js";
+import { profileSchema, arpTime, dateMicros, micros } from "./schema.js";
 import {
   ForeignReference,
   GrantResolver,
@@ -440,7 +440,7 @@ export function verifyExchange(
     need(criteria.size === a.criteria.length, "duplicate_criterion");
     need(criteriaDigest(a.criteria) === a.criteria_digest, "criteria_mismatch");
     need(corroborated(b.agreement), "agreement_unconfirmed");
-    const deadline = a.deadline === undefined ? null : instant(a.deadline);
+    const deadline = a.deadline === undefined ? null : micros(a.deadline);
     const foreign = new Map<string, unknown>(),
       used = new Set<string>(),
       foreignAuthority: string[] = [];
@@ -471,7 +471,7 @@ export function verifyExchange(
         "delivery_time_order",
       );
       need(
-        deadline === null || instant(r.issued_at) <= deadline,
+        deadline === null || micros(r.issued_at) <= deadline,
         "delivery_deadline",
       );
       need(
@@ -628,7 +628,9 @@ export function verifyExchange(
     const fresh = (r: Receipt) =>
       need(
         !options.now ||
-          Math.abs(instant(r.issued_at) - options.now.getTime()) <= 300000,
+          ((gap: bigint) => (gap < 0n ? -gap : gap) <= 300000000n)(
+            micros(r.issued_at) - dateMicros(options.now),
+          ),
         "receipt_freshness",
       );
     if (!hashes.size) {

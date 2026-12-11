@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, cast
@@ -27,7 +27,7 @@ from .task_status import (
     verify_inclusion,
 )
 from .task_status_feed import StatusFeed
-from .timestamps import rfc3339
+from .timestamps import reason_code, rfc3339
 
 PAGE_FORMAT = "arp.task-status-event-page/0.1"
 CONFLICT_FORMAT = "arp.task-status-conflict/0.1"
@@ -189,6 +189,9 @@ class TaskStatusMonitor:
     def __init__(self, path: str | Path, *, signer: Signer, trusted_log_did: str):
         pubkey_from_did(signer.did)
         pubkey_from_did(trusted_log_did)
+        if signer.did == trusted_log_did:
+            # A monitor holding the log's key is the log attesting to itself.
+            raise ValueError("monitor_is_log")
         self.path = Path(path).expanduser().resolve()
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.signer = signer
@@ -252,7 +255,10 @@ class TaskStatusMonitor:
             try:
                 yield connection
             except BaseException:
-                connection.execute("ROLLBACK")
+                # SQLite may already have ended the transaction; the first error is
+                # the one to report.
+                with suppress(sqlite3.Error):
+                    connection.execute("ROLLBACK")
                 raise
             connection.execute("COMMIT")
         finally:
@@ -512,7 +518,8 @@ class TaskStatusMonitor:
             self._health("healthy", "verified")
             return signed
         except Exception as exc:
-            self._health("degraded", str(exc) if isinstance(exc, ValueError) else "monitor_error")
+            # Only a code is kept. Text from a parser, or relayed by the feed, is not.
+            self._health("degraded", reason_code(exc, "monitor_error"))
             raise
 
     def compare_peer(self, peer_checkpoint: Any, peer_feed: StatusFeed | None = None) -> str:

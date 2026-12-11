@@ -104,7 +104,8 @@ def main(argv: list[str] | None = None) -> int:
                 server.server_close()
             return 0
         if args.command == "verify-conflict":
-            evidence = json.loads(args.file.read_text())
+            with args.file.open("rb") as source_file:
+                evidence = source_file.read(1_048_577)
             valid = verify_status_conflict(evidence, trusted_log_did=args.log_did)
             print(json.dumps({"valid": valid}, sort_keys=True))
             return 0 if valid else 2
