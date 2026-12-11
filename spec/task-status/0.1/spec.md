@@ -1,6 +1,7 @@
 # Task status proof 0.1
 
-Status: experimental Python in-memory and SQLite producers and Python/Node verifiers. This detached proof composes
+Status: experimental Python in-memory and SQLite producers, a durable Python
+monitor reference, and Python/Node verifiers. This detached proof composes
 with [task-acceptance/0.1](../../task-acceptance/0.1/spec.md). It describes the
 latest **registered task bundle at one checkpoint**. It does not establish
 global task finality, complete submission by all parties, real-world task
@@ -25,8 +26,12 @@ historical result even after a newer dispute is registered.
 The monitor replays the event log and verifies that the task map is its exact
 projection. This check depends on the operator publishing every event it has
 accepted, the monitor's independent operation, and the relying party's trusted
-monitor list. The prototype does not detect a split view across monitors or
-prove that a party submitted a withheld record. An application must apply its
+monitor list. The Python reference monitor can compare peer-held checkpoints
+and retain offline-verifiable [conflict evidence](../../task-status-conflict/0.1/spec.md).
+A separately operated peer is needed to observe a split view. A signed
+[registration acknowledgment](../../task-status-registration/0.1/spec.md)
+can show a conflicting event at its promised index; it cannot prove omission
+from feed silence. An application must apply its
 own checkpoint freshness and trust policy before acting.
 
 ## Wire objects
@@ -108,7 +113,7 @@ outside the producer database to detect a rewritten prefix.
 The proof cannot cover grant revocations outside the submitted bundle, lost
 artifact bytes, evaluator execution, organization identity, or records sent
 to another log. The monitor verifies the event-to-map projection, not the
-signatures of every historical bundle. Key rotation, cross-checkpoint
-consistency, gossip and equivocation detection, durable storage, sharding,
-retention, privacy, service failure behavior and independent deployments
+signatures of every historical bundle. Key rotation, optimized consistency
+proofs, broad gossip, sharding, retention, privacy review, service failure
+behavior and independent deployments
 remain [roadmap work](../../../docs/task-assurance-roadmap.md).

@@ -9,6 +9,7 @@
   "profiles": ["task-acceptance/0.1"],
   "experimental_profiles": {"python": ["task-status/0.1", "task-evaluation/0.1"], "typescript": ["task-status/0.1", "task-evaluation/0.1"]},
   "experimental_status_producers": {"python": ["memory", "sqlite"], "typescript": []},
+  "experimental_status_monitors": {"python": ["sqlite_worker", "authenticated_http_feed", "peer_comparison", "registration_challenge"], "typescript": ["offline_replay"]},
   "bundles": ["arp.task-exchange/0.1"],
   "policies": ["artifact-and-criteria/0.1"],
   "runner": "arp.interop-runner/0.1",
@@ -25,7 +26,7 @@
     "typescript": {"classical": "Ed25519", "hybrid_receipts": "rejected", "pq_required": "rejected"}
   },
   "typescript_unsupported": ["arp/0.1", "reversals", "composition", "post_quantum", "sqlite_storage"],
-  "network": "none",
+  "network": "optional_experimental_status_feed",
   "trust_inputs": ["agreement_pin", "delivery_pin", "artifact_bytes", "held_grants", "held_revocations", "foreign_issuer_method_keys", "foreign_grant_resolver", "evaluator_policy_digest", "evaluator_evidence_bytes", "status_log_did", "status_monitor_dids", "checkpoint_freshness_policy"],
   "acceptance": {
     "requires": ["verified_signatures", "authority_at_claimed_time", "provider_cosignature", "pinned_agreement_and_delivery", "artifact_bytes_match", "recipient_decision", "required_criteria_attested_pass", "no_supplied_dispute"],

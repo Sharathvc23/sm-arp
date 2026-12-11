@@ -33,6 +33,7 @@ dependencies = [
 [project.scripts]
 # The offline task verifier uses only the shipped library and core dependencies.
 arp-task = "sm_arp.task_cli:main"
+arp-status = "sm_arp.task_status_cli:main"
 
 [project.optional-dependencies]
 # Producing/verifying the ARP conformance badge. jsonschema/referencing back the
