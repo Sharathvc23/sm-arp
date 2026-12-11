@@ -139,6 +139,11 @@ class ReceiptLog:
         This method does not verify the receipt's signature. Verify before
         appending (:func:`sm_arp.verify_receipt`).
         """
+        with self._write() as c:
+            return self._append(c, receipt)
+
+    def _append(self, c: sqlite3.Connection, receipt: dict[str, Any]) -> str:
+        """Append inside a caller-owned transaction; callers verify signatures."""
         if not isinstance(receipt, dict):
             raise AppendRefused("malformed", "receipt is not an object")
         fields: dict[str, str] = {}
@@ -161,62 +166,61 @@ class ReceiptLog:
         link = chain_link(receipt)
         body = json.dumps(receipt, separators=(",", ":"))
 
-        with self._write() as c:
-            row = c.execute(
-                "SELECT receipt_json FROM receipts WHERE issuer_did = ? AND receipt_id = ?",
-                (issuer, rid),
+        row = c.execute(
+            "SELECT receipt_json FROM receipts WHERE issuer_did = ? AND receipt_id = ?",
+            (issuer, rid),
+        ).fetchone()
+        if row is not None:
+            stored = json.loads(row["receipt_json"])
+            if chain_link(stored) != link:
+                raise AppendRefused(
+                    "rewrite",
+                    f"log already holds {rid} from this issuer with different signed content",
+                )
+            if stored != receipt:
+                held = _witnesses(receipt)
+                if any(w not in held for w in _witnesses(stored)):
+                    raise AppendRefused(
+                        "rewrite", f"re-append of {rid} would drop witness co-signatures"
+                    )
+                c.execute(
+                    "UPDATE receipts SET receipt_json = ?, chain_link = ? "
+                    "WHERE issuer_did = ? AND receipt_id = ?",
+                    (body, link, issuer, rid),
+                )
+            return link
+
+        if prev is not None:
+            sibling = c.execute(
+                "SELECT receipt_id FROM receipts "
+                "WHERE issuer_did = ? AND previous_receipt_hash = ? LIMIT 1",
+                (issuer, prev),
             ).fetchone()
-            if row is not None:
-                stored = json.loads(row["receipt_json"])
-                if chain_link(stored) != link:
-                    raise AppendRefused(
-                        "rewrite",
-                        f"log already holds {rid} from this issuer with different signed content",
-                    )
-                if stored != receipt:
-                    held = _witnesses(receipt)
-                    if any(w not in held for w in _witnesses(stored)):
-                        raise AppendRefused(
-                            "rewrite", f"re-append of {rid} would drop witness co-signatures"
-                        )
-                    c.execute(
-                        "UPDATE receipts SET receipt_json = ?, chain_link = ? "
-                        "WHERE issuer_did = ? AND receipt_id = ?",
-                        (body, link, issuer, rid),
-                    )
-                return link
+            if sibling is not None:
+                raise AppendRefused(
+                    "fork",
+                    f"{sibling['receipt_id']} by this issuer already claims "
+                    f"previous_receipt_hash {prev}",
+                )
+        if self.require_contiguous_chain:
+            self._check_extends_head(c, issuer, prev)
 
-            if prev is not None:
-                sibling = c.execute(
-                    "SELECT receipt_id FROM receipts "
-                    "WHERE issuer_did = ? AND previous_receipt_hash = ? LIMIT 1",
-                    (issuer, prev),
-                ).fetchone()
-                if sibling is not None:
-                    raise AppendRefused(
-                        "fork",
-                        f"{sibling['receipt_id']} by this issuer already claims "
-                        f"previous_receipt_hash {prev}",
-                    )
-            if self.require_contiguous_chain:
-                self._check_extends_head(c, issuer, prev)
-
-            c.execute(
-                "INSERT INTO receipts (receipt_id, issuer_did, principal_did, "
-                "issued_at, category, counterparty_did, previous_receipt_hash, chain_link, "
-                "receipt_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (
-                    rid,
-                    issuer,
-                    fields["principal_did"],
-                    fields["issued_at"],
-                    _text(action.get("category")),
-                    _text(action.get("counterparty_did")),
-                    prev,
-                    link,
-                    body,
-                ),
-            )
+        c.execute(
+            "INSERT INTO receipts (receipt_id, issuer_did, principal_did, "
+            "issued_at, category, counterparty_did, previous_receipt_hash, chain_link, "
+            "receipt_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                rid,
+                issuer,
+                fields["principal_did"],
+                fields["issued_at"],
+                _text(action.get("category")),
+                _text(action.get("counterparty_did")),
+                prev,
+                link,
+                body,
+            ),
+        )
         return link
 
     @staticmethod
