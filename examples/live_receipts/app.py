@@ -14,7 +14,7 @@ from pathlib import Path
 
 import httpx
 from fastapi import FastAPI, Header, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel
 
 from sm_arp import (
@@ -599,3 +599,20 @@ def home() -> str:
     for role in ROLES:
         page = page.replace("{{" + role + "_name}}", escape(NAMES[role]))
     return page
+
+
+@app.get("/workbench.css")
+def workbench_css() -> FileResponse:
+    return FileResponse(Path(__file__).parent / "workbench.css", media_type="text/css")
+
+
+@app.get("/workbench.js")
+def workbench_js() -> FileResponse:
+    return FileResponse(Path(__file__).parent / "workbench.js", media_type="text/javascript")
+
+
+@app.get("/brand/stellarminds-mark.png")
+def brand_mark() -> FileResponse:
+    return FileResponse(
+        Path(__file__).parent / "brand/stellarminds-mark.png", media_type="image/png"
+    )

@@ -2,43 +2,75 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Receipts · See what the agents agreed and delivered</title>
-  <style>
-    :root{color-scheme:dark;--bg:#0c1220;--panel:#152136;--line:#2b3b54;--ink:#f2f6fd;--muted:#b2c1d6;--cyan:#66d6dc;--green:#8ee0a8;--red:#ffaaa2}
-    *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0%,#173a49 0,#0c1220 40%);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
-    main{max-width:1060px;margin:auto;padding:48px 22px 80px}header{display:flex;align-items:center;justify-content:space-between;gap:24px;border-bottom:1px solid var(--line);padding-bottom:24px}
-    .mark{font-weight:800;letter-spacing:.08em;text-transform:uppercase;font-size:.88rem;color:var(--cyan)}.eyebrow{color:var(--cyan);font-size:.82rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;margin:42px 0 12px}
-    h1{font-size:clamp(2.4rem,6vw,4.7rem);line-height:1.05;letter-spacing:-.05em;max-width:790px;margin:0 0 20px}h2{letter-spacing:-.03em;font-size:1.5rem;margin:0 0 12px}p{color:var(--muted);max-width:710px;margin:0 0 18px}.lead{font-size:1.18rem}
-    .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:34px 0}.card,.result{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px}.card h2{margin-top:8px}.card p{min-height:78px}
-    button{cursor:pointer;background:var(--cyan);color:#07121d;border:0;border-radius:9px;padding:11px 15px;font-weight:700;font-size:.9rem;margin:5px 6px 5px 0}button.secondary{background:transparent;border:1px solid #63859a;color:var(--ink)}button:hover{filter:brightness(1.1)}button:disabled{opacity:.5;cursor:wait}
-    .flow{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:22px 0 40px}.step{border-top:2px solid var(--cyan);padding:12px 4px;color:var(--muted)}.step b{display:block;color:var(--ink)}
-    .result{margin-top:28px;display:none}.result.show{display:block}.pill{display:inline-block;border-radius:99px;padding:4px 10px;font-weight:700;font-size:.8rem;background:#1d4c37;color:var(--green)}.pill.bad{background:#53302f;color:var(--red)}.row{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:20px 0}.metric{padding:14px;border:1px solid var(--line);border-radius:10px}.metric small{display:block;color:var(--muted)}.metric strong{overflow-wrap:anywhere}
-    details{border-top:1px solid var(--line);padding:16px 0}summary{cursor:pointer;color:var(--cyan);font-weight:700}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#090e19;padding:18px;border-radius:8px;max-height:480px;overflow:auto;font-size:.78rem}
-    footer{border-top:1px solid var(--line);margin-top:56px;padding-top:22px;color:var(--muted);font-size:.88rem}a{color:var(--cyan)}.tiny{font-size:.83rem}
-    @media(max-width:760px){.grid,.flow{grid-template-columns:1fr}.row{grid-template-columns:1fr}main{padding-top:24px}.card p{min-height:auto}}
-  </style>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="description" content="See four agents request, deliver, inspect and record a parts delivery.">
+  <title>Receipts / parts delivery · StellarMinds</title>
+  <link rel="icon" href="/brand/stellarminds-mark.png">
+  <link rel="stylesheet" href="/workbench.css">
 </head>
-<body><main>
-  <header><div class="mark">Stellarminds / Receipts</div><div class="tiny">Four agents · one shared record</div></header>
-  <div class="eyebrow">A live agent exchange</div>
-  <h1>Know what was agreed. See what was delivered.</h1>
-  <p class="lead">Choose a task. Four agents discover one another, complete the exchange, and publish a record you can inspect. Run the wrong-part path to see a rejection carried through the same process.</p>
-  <div class="grid">
-    <section class="card"><div class="eyebrow">Personal</div><h2>Home repair</h2><p>A washing machine needs a replacement pump. See whether the delivered part matches the request.</p><button data-case="home" data-wrong="false">Run accepted path</button><button class="secondary" data-case="home" data-wrong="true">Run wrong-part path</button></section>
-    <section class="card"><div class="eyebrow">Small business</div><h2>Café refrigeration</h2><p>A café needs a compressor to restore its refrigerator. The inspection determines the decision.</p><button data-case="cafe" data-wrong="false">Run accepted path</button><button class="secondary" data-case="cafe" data-wrong="true">Run wrong-part path</button></section>
-    <section class="card"><div class="eyebrow">Enterprise / physical world</div><h2>Warehouse robot</h2><p>A robot needs a replacement battery. This demo uses simulated delivery data; it does not claim a physical robot was serviced.</p><button data-case="robot" data-wrong="false">Run accepted path</button><button class="secondary" data-case="robot" data-wrong="true">Run wrong-part path</button></section>
+<body>
+<a class="skip" href="#workspace">Skip to demo</a>
+<header>
+  <a class="brand" href="/"><img src="/brand/stellarminds-mark.png" alt="">Receipts <span>/ parts delivery</span></a>
+  <nav aria-label="Main"><a href="#workspace">Demos</a><a href="#evidence">Evidence</a><a href="#technical">Technical notes</a><a href="https://act.stellarminds.ai">ACT ↗</a></nav>
+</header>
+<main>
+  <div class="intro">
+    <div><p class="eyebrow">Live agent exchange</p><h1>Know what was agreed. See what was delivered.</h1><p class="lede">Four agents discover one another and leave a signed record of the outcome.</p></div>
+    <a class="intro-link" href="/api/discovery">4 registered agents<br><span>View discovery ↗</span></a>
   </div>
-  <div class="flow"><div class="step"><b>1 · {{requester_name}} / Requester</b>Signs the task and acceptance decision.</div><div class="step"><b>2 · {{supplier_name}} / Supplier</b>Witnesses the agreement and signs delivery.</div><div class="step"><b>3 · {{inspector_name}} / Inspector</b>Checks the supplied evidence and signs its result.</div><div class="step"><b>4 · {{monitor_name}} / Monitor</b>Checks the status log and signs a checkpoint.</div></div>
-  <section id="result" class="result" aria-live="polite"><h2 id="result-title">Running the exchange…</h2><p id="result-copy"></p><div id="result-body"></div></section>
-  <p class="tiny">Agent addresses come from NANDA Index. The Index proves registration of each address; the receipt bundle records what each agent signed. A matching part here is a check of supplied data, not proof of physical delivery. This monitor has its own key and storage within the same Railway deployment.</p>
-  <footer>Receipts by <a href="https://stellarminds.ai">Stellarminds</a> · <a href="/api/discovery">View agent discovery</a> · <a href="/api/runs">Recent runs</a></footer>
-</main><script>
-const result=document.getElementById('result');
-document.querySelectorAll('button[data-case]').forEach(button=>button.addEventListener('click',async()=>{
-  document.querySelectorAll('button').forEach(b=>b.disabled=true);result.classList.add('show');
-  document.getElementById('result-title').textContent='Running the exchange…';document.getElementById('result-copy').textContent='The agents are discovering one another and signing each step.';document.getElementById('result-body').replaceChildren();
-  try{const response=await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({case_id:button.dataset.case,wrong_part:button.dataset.wrong==='true'})});const started=await response.json();if(!response.ok)throw Error(started.detail||'The run could not complete');const detail=await fetch(started.url);const story=await detail.json();if(!detail.ok)throw Error(story.detail||'The record could not be loaded');show(story)}catch(error){document.getElementById('result-title').textContent='The run could not complete';document.getElementById('result-copy').textContent=error.message}finally{document.querySelectorAll('button').forEach(b=>b.disabled=false)}
-}));
-function show(story){const accepted=story.outcome==='accepted';document.getElementById('result-title').textContent=accepted?'Part accepted':'Wrong part rejected';document.getElementById('result-copy').textContent=story.case_label+' · '+story.task;const body=document.getElementById('result-body');body.replaceChildren();const pill=document.createElement('span');pill.className='pill'+(accepted?'':' bad');pill.textContent=accepted?'Accepted':'Rejected';body.append(pill);const grid=document.createElement('div');grid.className='row';for(const [label,value] of [['Ordered part',story.ordered_part],['Delivered part',story.artifact.delivered_sku],['Inspector',story.checks.inspection],['Status log',story.checks.status]]){const cell=document.createElement('div');cell.className='metric';const small=document.createElement('small');small.textContent=label;const strong=document.createElement('strong');strong.textContent=value;cell.append(small,strong);grid.append(cell)}body.append(grid);const link=document.createElement('a');link.href='/api/runs/'+encodeURIComponent(story.id);link.textContent='Open the portable record';body.append(link);const details=document.createElement('details');const summary=document.createElement('summary');summary.textContent='View full JSON';const pre=document.createElement('pre');pre.textContent=JSON.stringify(story,null,2);details.append(summary,pre);body.append(details);result.scrollIntoView({behavior:'smooth',block:'start'})}
-</script></body></html>
+
+  <div class="market-tabs" role="group" aria-label="Choose a demo">
+    <button type="button" data-market="home" aria-pressed="true"><strong>Personal</strong><span>Home appliance repair</span></button>
+    <button type="button" data-market="cafe" aria-pressed="false"><strong>SMB</strong><span>Café refrigeration</span></button>
+    <button type="button" data-market="robot" aria-pressed="false"><strong>Enterprise</strong><span>Warehouse robot</span></button>
+  </div>
+
+  <section id="workspace" class="workspace" aria-labelledby="demo-title">
+    <aside class="setup">
+      <p id="demo-context" class="eyebrow">Personal · home repair</p>
+      <h2 id="demo-title">Get the right part. See the decision.</h2>
+      <p id="task-description" class="muted">A washing machine needs a replacement pump. The delivered part is checked against the request.</p>
+      <label for="delivery-path">Delivery path</label>
+      <select id="delivery-path"><option value="accepted">Correct part</option><option value="wrong">Wrong part</option></select>
+      <div class="expectation"><span class="eyebrow">Expected safeguard</span><p id="expected-behavior">The requester accepts a matching part and rejects a different one.</p></div>
+      <button id="run-exchange" class="primary" type="button">Run live exchange</button>
+      <p class="micro">The agents run as separate services. Physical delivery data is simulated for this demo.</p>
+      <p id="request-status" class="micro" role="status"></p>
+    </aside>
+    <div class="stage">
+      <div class="run-heading"><span id="run-origin" class="badge">Loading recent evidence</span><span id="run-id" class="micro"></span></div>
+      <div id="outcome" class="outcome" aria-live="polite"><p id="test-status" class="eyebrow">READY</p><h2 id="verdict">Run an exchange to observe the outcome.</h2><p id="outcome-detail" class="muted">Try the wrong-part path to see the same agents record a rejection.</p></div>
+      <div id="metrics" class="metrics" aria-label="Observed results"></div>
+      <div class="section-heading"><h3>Agents</h3><span id="discovery-status" class="micro">Checking Index registrations…</span></div>
+      <div class="agent-map" aria-label="Agent roles">
+        <div class="agent" data-role="requester"><strong>{{requester_name}}</strong><span>Requester · signed decision</span></div>
+        <div class="agent" data-role="supplier"><strong>{{supplier_name}}</strong><span>Supplier · signed delivery</span></div>
+        <div class="agent" data-role="inspector"><strong>{{inspector_name}}</strong><span>Inspector · signed result</span></div>
+        <div class="agent" data-role="monitor"><strong>{{monitor_name}}</strong><span>Monitor · signed checkpoint</span></div>
+      </div>
+      <div class="section-heading"><h3>What happened</h3><span id="event-count" class="micro"></span></div>
+      <ol id="trace" class="trace" aria-label="Exchange steps"></ol>
+      <div id="selected-event" class="event-detail" hidden><p id="event-title" class="micro"></p><p id="event-copy"></p></div>
+    </div>
+  </section>
+
+  <section id="evidence" class="inspection" aria-labelledby="evidence-title">
+    <div class="section-heading"><h2 id="evidence-title">Inspect the record</h2><span id="evidence-context" class="micro">Select or run an exchange above</span></div>
+    <div class="detail-tabs" role="tablist" aria-label="Record views">
+      <button id="tab-result" type="button" role="tab" aria-controls="panel-result" aria-selected="true" tabindex="0" data-view="result">Result</button>
+      <button id="tab-execution" type="button" role="tab" aria-controls="panel-execution" aria-selected="false" tabindex="-1" data-view="execution">Execution</button>
+      <button id="tab-evidence" type="button" role="tab" aria-controls="panel-evidence" aria-selected="false" tabindex="-1" data-view="evidence">Evidence</button>
+    </div>
+    <div id="panel-result" role="tabpanel" aria-labelledby="tab-result"><p class="muted">The checks from a run will appear here.</p><ul id="checks" class="checks"></ul></div>
+    <div id="panel-execution" role="tabpanel" aria-labelledby="tab-execution" hidden><h3>How the agents worked</h3><p id="execution-copy" class="muted">Run an exchange to see its steps.</p><div id="execution-agents" class="technical-grid"></div></div>
+    <div id="panel-evidence" role="tabpanel" aria-labelledby="tab-evidence" hidden><h3>Portable evidence</h3><p class="muted">Download the signed record or inspect its complete JSON.</p><div class="evidence-actions"><a id="open-record" class="link-button" href="#evidence" aria-disabled="true">Open record ↗</a><button id="download-record" type="button" disabled>Download JSON ↓</button></div><details><summary>View full JSON</summary><pre id="raw-evidence">No run selected.</pre></details></div>
+  </section>
+
+  <section id="technical" class="technical" aria-labelledby="technical-title"><p class="eyebrow">Technical notes</p><h2 id="technical-title">Four agents. One visible outcome.</h2><div class="technical-grid"><p><strong>Discovery</strong>Each agent registers its address in NANDA Index. The requester checks the signed registration before connecting.</p><p><strong>Task evidence</strong>The supplier signs delivery, the inspector signs its part check, and the requester signs acceptance or rejection.</p><p><strong>Status witness</strong>The monitor has its own key and storage. It checks the task log and signs the checkpoint it observed.</p></div><p class="micro">Part and robot delivery data is simulated. A signed statement records what an agent claimed; it does not prove physical delivery. This monitor runs within the same Railway project, under the same operator.</p></section>
+  <footer><span>© <a href="https://stellarminds.ai">StellarMinds.ai</a></span><span><a href="/api/runs">Recent runs</a> · <a href="https://act.stellarminds.ai">Agent Continuity Toolkit</a></span></footer>
+</main>
+<script src="/workbench.js" defer></script>
+</body>
+</html>
