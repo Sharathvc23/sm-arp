@@ -160,7 +160,7 @@ Items deferred from v0.1, in rough priority order:
 3. **A normative reputation profile.** The model in §8 ships as the `sm_arp.vrp` library; promote it to a published profile spec alongside the receipt spec, with its own conformance vectors.
 4. **An ARP ↔ AAE binding** (§9, `spec.md` §16): whether a receipt names the sm-aae verdict that authorized its action, how the two signer identities are tied, and whether a shared checkpoint covers both. None of this exists yet.
 5. **Published-spec governance.** Maintain the canonical working draft in this repository and the public overview at `agencyreceipts.ai`; establish the planned conformance registry separately.
-6. **Independent task-profile validation.** Publish external conformance results and deployment evidence for the `task-acceptance/0.1` profile before claiming independent adoption or real-world task assurance.
+6. **Independent task-profile validation.** Follow the [task scale roadmap](docs/task-scale-scope.md) for checkpointed status, evaluator evidence, privacy and measured deployments. Publish external conformance results before claiming independent adoption or real-world task assurance.
 
 ## 11. Related Packages
 
