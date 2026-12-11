@@ -93,6 +93,9 @@ def _write_once(directory: Path, name: str, content: bytes) -> bool:
 
 def publish_status_evidence(monitor: TaskStatusMonitor, directory: str | Path) -> dict[str, int]:
     """Reconcile signed attestations and fork evidence after any restart."""
+    if not hasattr(os, "getuid") or not hasattr(os, "O_DIRECTORY"):
+        # The export relies on POSIX ownership, modes and directory sync.
+        raise ValueError("publication_requires_posix")
     monitor.audit_storage()
     target = Path(directory).expanduser().absolute()
     _private_directory(target)

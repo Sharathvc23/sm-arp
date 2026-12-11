@@ -118,7 +118,10 @@ def _policy(value: Any, criterion_ids: set[str]) -> dict[str, Any]:
         ):
             raise ValueError("invalid_evaluator_policy")
         for did in rule["evaluators"]:
-            pubkey_from_did(did)
+            try:
+                pubkey_from_did(did)
+            except ValueError:
+                raise ValueError("invalid_did") from None
     return cast(dict[str, Any], parsed)
 
 

@@ -87,10 +87,22 @@ export const foreignSchema = ajv.compile<any>(
   read("profile/agent-receipts-upstream.json"),
 );
 
-export function arpTime(value: unknown): bigint {
+/**
+ * The instant in whole microseconds, the precision the Python SDK compares at.
+ * `instant` alone stops at milliseconds, so two SDKs given a bound that falls
+ * between two milliseconds would otherwise answer differently.
+ */
+export function micros(value: unknown): bigint {
   const ms = instant(value);
+  const fraction = /\.([0-9]+)/.exec(value as string)?.[1] ?? "";
+  const part = Number(fraction.padEnd(6, "0").slice(0, 6));
+  return BigInt(ms) * 1000n + BigInt(part % 1000);
+}
+/** A `Date` (millisecond precision) on the same microsecond scale. */
+export function dateMicros(value: Date): bigint {
+  return BigInt(value.getTime()) * 1000n;
+}
+export function arpTime(value: unknown): bigint {
   need(typeof value === "string" && !/[tz]/.test(value), "invalid_time");
-  const fraction = /\.([0-9]+)/.exec(value)?.[1] ?? "";
-  const micros = Number(fraction.padEnd(6, "0").slice(0, 6));
-  return BigInt(ms) * 1000n + BigInt(micros % 1000);
+  return micros(value);
 }

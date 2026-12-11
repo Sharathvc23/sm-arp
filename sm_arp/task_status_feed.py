@@ -10,9 +10,24 @@ from pathlib import Path
 from typing import Any, Protocol
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from .task_status import _bundle, _canonical, _hash
+from .timestamps import code_text, reason_code
+
+
+class _NoRedirect(HTTPRedirectHandler):
+    """Refuse every redirect.
+
+    The standard handler resends the request's headers, the bearer token among
+    them, to wherever the answer points: another host, or plain HTTP.
+    """
+
+    def redirect_request(self, *args: Any, **kwargs: Any) -> None:
+        raise ValueError("feed_redirect_refused")
+
+
+_OPENER = build_opener(_NoRedirect)
 
 
 class StatusFeed(Protocol):
@@ -166,8 +181,9 @@ def status_feed_server(
     feed: StatusFeed, *, token: str, host: str = "127.0.0.1", port: int = 0
 ) -> ThreadingHTTPServer:
     """Create a read-only server. Use TLS termination for remote access."""
-    if not token or len(token) < 16:
+    if not token or len(token) < 16 or not token.isascii():
         raise ValueError("invalid_feed_token")
+    expected = ("Bearer " + token).encode("ascii")
     if host not in ("localhost", "127.0.0.1", "::1"):
         raise ValueError("feed_requires_loopback")
 
@@ -185,8 +201,10 @@ def status_feed_server(
             self.wfile.write(encoded)
 
         def do_GET(self) -> None:
-            supplied = self.headers.get("Authorization", "")
-            if not hmac.compare_digest(supplied, "Bearer " + token):
+            # Compared as bytes: the string form refuses non-ASCII input with an
+            # exception, which would close the connection without a reply.
+            supplied = self.headers.get("Authorization", "").encode("utf-8", "replace")
+            if not hmac.compare_digest(supplied, expected):
                 self._send(401, {"error": "unauthorized"})
                 return
             parsed = urlsplit(self.path)
@@ -220,7 +238,7 @@ def status_feed_server(
                     self._send(404, {"error": "unknown_endpoint"})
                     return
             except (ValueError, TypeError) as exc:
-                reason = str(exc) if isinstance(exc, ValueError) else "invalid_request"
+                reason = reason_code(exc, "invalid_request")
                 status = 404 if reason == "checkpoint_unavailable" else 400
                 self._send(status, {"error": reason})
                 return
@@ -236,7 +254,12 @@ class StatusFeedClient:
 
     def __init__(self, base_url: str, *, token: str, timeout: float = 10):
         parsed = urlsplit(base_url)
-        if parsed.scheme not in ("http", "https") or not parsed.hostname or not token:
+        if (
+            parsed.scheme not in ("http", "https")
+            or not parsed.hostname
+            or not token
+            or not token.isascii()
+        ):
             raise ValueError("invalid_feed_config")
         if parsed.scheme == "http" and parsed.hostname not in ("localhost", "127.0.0.1", "::1"):
             raise ValueError("insecure_status_feed")
@@ -252,7 +275,7 @@ class StatusFeedClient:
             headers={"Authorization": "Bearer " + self.token, "Accept": "application/json"},
         )
         try:
-            with urlopen(request, timeout=self.timeout) as response:
+            with _OPENER.open(request, timeout=self.timeout) as response:
                 raw = response.read(1_048_577)
         except HTTPError as exc:
             raw = exc.read(1_048_577)
@@ -260,7 +283,8 @@ class StatusFeedClient:
                 reason = _bundle(raw).get("error")
             except (ValueError, TypeError):
                 reason = None
-            raise ValueError(reason if isinstance(reason, str) else "feed_http_error") from exc
+            # The feed is not trusted to choose this process's error text.
+            raise ValueError(code_text(reason, "feed_http_error")) from exc
         except URLError as exc:
             raise ValueError("feed_unavailable") from exc
         if len(raw) > 1_048_576:

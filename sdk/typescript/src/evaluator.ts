@@ -16,7 +16,7 @@ import {
   payload,
   verifyExchange,
 } from "./task.js";
-import { instant } from "./schema.js";
+import { arpTime, dateMicros } from "./schema.js";
 
 export const EVALUATOR_POLICY_FORMAT = "arp.task-evaluator-policy/0.1";
 export const EVALUATION_FORMAT = "arp.task-evaluation/0.1";
@@ -124,10 +124,7 @@ function digestArray(value: unknown, require = false): value is string[] {
     value.join("\0") === [...new Set(value)].sort().join("\0")
   );
 }
-function checkedTime(value: unknown): number {
-  need(typeof value === "string" && !/[tz]/.test(value), "invalid_time");
-  return instant(value);
-}
+const checkedTime = arpTime;
 function checkedPolicy(
   value: unknown,
   criterionIds: Set<string>,
@@ -382,7 +379,7 @@ export function verifyEvaluations(
       );
       need(
         options.checked_at === undefined ||
-          observed <= options.checked_at.getTime() + 300000,
+          observed <= dateMicros(options.checked_at) + 300000000n,
         "future_evaluation",
       );
       need(signed(item), "invalid_evaluation_signature");
@@ -396,20 +393,27 @@ export function verifyEvaluations(
       if (
         options.max_age_seconds !== undefined &&
         options.checked_at !== undefined &&
-        options.checked_at.getTime() - observed > options.max_age_seconds * 1000
+        dateMicros(options.checked_at) - observed >
+          BigInt(options.max_age_seconds) * 1000000n
       )
         states[item.criterion_id] = "stale";
-      else if (item.evidence_digests.some((key: string) => !available.has(key)))
-        states[item.criterion_id] = "evidence_unavailable";
       else {
+        // Supplied bytes that do not match their digest refuse the statement,
+        // whether or not other evidence is missing.
         for (const key of item.evidence_digests) {
+          if (!available.has(key)) continue;
           const bytes = available.get(key);
           need(
             bytes instanceof Uint8Array && digest(bytes) === key,
             "evidence_digest_mismatch",
           );
         }
-        states[item.criterion_id] = "attested_" + item.result;
+        // Only a pass depends on its evidence. A signed fail stands without it.
+        states[item.criterion_id] =
+          item.result === "pass" &&
+          item.evidence_digests.some((key: string) => !available.has(key))
+            ? "evidence_unavailable"
+            : "attested_" + item.result;
       }
     }
     const required = [...criteria]

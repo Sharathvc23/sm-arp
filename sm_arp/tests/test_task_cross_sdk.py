@@ -15,7 +15,16 @@ import pytest
 from sm_arp import build_action, chain_link, issue_receipt, verify_receipt
 from sm_arp.task_acceptance import digest, issue_dispute, verify_exchange
 from sm_arp.task_evaluator import verify_evaluations
-from sm_arp.task_status import TaskStatusLog, audit_and_witness, verify_task_status
+from sm_arp.task_status import (
+    _MONITOR_DOMAIN,
+    MONITOR_FORMAT,
+    TaskStatusLog,
+    _canonical,
+    _hash,
+    _sign,
+    audit_and_witness,
+    verify_task_status,
+)
 from sm_arp.tests import test_task_evaluator as evaluator_case
 from sm_arp.tests import test_task_status as status_case
 from sm_arp.tests.test_task_acceptance import AT, PROVIDER, REQUESTER, fixture, resign
@@ -124,8 +133,10 @@ def test_helper_codes_reach_the_verdict() -> None:
 
 def test_free_text_is_not_a_reason() -> None:
     _, opts = fixture()
-    for raw in (b"\xff\xfe", "[{", "{" * 5):
-        assert verify_exchange(raw, **opts).reason == "malformed_exchange"
+    assert verify_exchange(b"\xff\xfe", **opts).reason == "malformed_exchange"
+    for raw in ("[{", "{" * 5, "", "nul"):
+        # The decoder's own message names a line and column of the input.
+        assert verify_exchange(raw, **opts).reason == "invalid_json"
     assert reason_code(ValueError("day is out of range for month"), "x") == "x"
     assert reason_code(ValueError("Invalid character 'O'"), "x") == "x"
     assert reason_code(KeyError("agreement"), "x") == "x"
@@ -172,12 +183,24 @@ def test_log_key_listed_as_a_monitor_does_not_count() -> None:
     log = TaskStatusLog(status_case.LOG)
     log.register_bundle(bundle)
     proof = log.prove(opts["expected_agreement"], observed_at=status_case.AS_OF)
-    proof["monitors"].append(
+    # The replay function refuses to sign as the log, so the log signs the
+    # attestation it would need directly.
+    with pytest.raises(ValueError, match=r"^monitor_is_log$"):
         audit_and_witness(
             log.events(),
             proof["checkpoint"],
             trusted_log_did=status_case.LOG.did,
             monitor=status_case.LOG,
+        )
+    proof["monitors"].append(
+        _sign(
+            {
+                "format": MONITOR_FORMAT,
+                "checkpoint_digest": _hash(_canonical(proof["checkpoint"])),
+                "monitor_did": status_case.LOG.did,
+            },
+            status_case.LOG,
+            _MONITOR_DOMAIN,
         )
     )
     careless = {**opts, "trusted_monitors": [status_case.LOG.did]}
@@ -213,11 +236,11 @@ def test_wrong_evidence_bytes_are_invalid_even_beside_missing_evidence() -> None
 def test_evaluator_reasons_are_codes(raw: Any) -> None:
     bundle, policy, opts = evaluator_case.fixture()
     r = verify_evaluations(bundle, raw, policy, **opts)
-    assert not r.ok and r.reason in {"malformed_evaluation", "json_limit"}
+    assert not r.ok and r.reason in {"malformed_evaluation", "invalid_json", "json_limit"}
     bad = copy.deepcopy(policy)
     bad["rules"]["check-1"]["evaluators"] = ["did:key:zNOT-A-KEY"]
     r = verify_evaluations(bundle, [], bad, **opts)
-    assert not r.ok and r.reason == "malformed_evaluation"
+    assert not r.ok and r.reason == "invalid_did"
 
 
 def test_checked_at_type_is_still_reported() -> None:

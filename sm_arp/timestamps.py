@@ -32,8 +32,16 @@ def reason_code(exc: BaseException, fallback: str) -> str:
     parser or decoder underneath them raises ``ValueError`` too, with free text
     that can quote the input. Only text shaped like a code is reported.
     """
-    text = str(exc)
-    return text if isinstance(exc, ValueError) and _CODE.fullmatch(text) else fallback
+    return code_text(str(exc), fallback) if isinstance(exc, ValueError) else fallback
+
+
+def code_text(value: Any, fallback: str) -> str:
+    """``value`` if it is shaped like a reason code, else ``fallback``.
+
+    For text that arrives from somewhere else, such as an error body a remote
+    feed returned, before it is stored or reported as this process's reason.
+    """
+    return value if isinstance(value, str) and _CODE.fullmatch(value) else fallback
 
 
 def rfc3339(value: Any, *, allow_lowercase: bool = False) -> datetime:

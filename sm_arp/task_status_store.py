@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, cast
 
@@ -36,6 +37,10 @@ from .task_status import (
 )
 from .task_status_registration import sign_registration, verify_registration
 from .timestamps import rfc3339
+
+# How far ahead of this machine's clock a checkpoint may be dated: the allowance
+# a verifier gives a checkpoint it is shown.
+MAX_FUTURE_SECONDS = 300
 
 
 class SqliteTaskStatusLog:
@@ -135,7 +140,10 @@ class SqliteTaskStatusLog:
             try:
                 yield connection
             except BaseException:
-                connection.execute("ROLLBACK")
+                # SQLite may already have ended the transaction; the first error is
+                # the one to report.
+                with suppress(sqlite3.Error):
+                    connection.execute("ROLLBACK")
                 raise
             connection.execute("COMMIT")
         finally:
@@ -328,6 +336,11 @@ class SqliteTaskStatusLog:
             raise ValueError("empty_log")
         instant = observed_at or now_iso()
         observed = rfc3339(instant)
+        # Checkpoint time cannot regress, so one checkpoint dated far ahead would
+        # stop this log from ever issuing a current one. Refuse it at the source,
+        # with the same allowance a verifier gives.
+        if observed > datetime.now(UTC) + timedelta(seconds=MAX_FUTURE_SECONDS):
+            raise ValueError("future_checkpoint")
         _, mapped = _map_values(views)
         body = {
             "format": CHECKPOINT_FORMAT,

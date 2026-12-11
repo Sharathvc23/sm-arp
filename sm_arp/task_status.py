@@ -19,7 +19,7 @@ from typing import Any, cast
 import jcs
 from cryptography.exceptions import InvalidSignature
 
-from .bounded_json import loads, snapshot
+from .bounded_json import MAX_BYTES, loads, snapshot
 from .identity import Signer, pubkey_from_did
 from .interop.agent_receipts import GrantResolver, KeyBindings
 from .receipts import _b64decode_canonical, chain_link, now_iso
@@ -126,6 +126,9 @@ def verify_inclusion(
     first, last = index, size - 1
     current = _leaf(value)
     for sibling in siblings:
+        if last == 0:
+            # RFC 9162 section 2.1.3.2: a path longer than the tree is deep fails.
+            return False
         if first == last or first & 1:
             current = _node(sibling, current)
             if not first & 1:
@@ -208,7 +211,13 @@ def _prepare_registration(
     )
     if not verdict.ok:
         raise ValueError(f"invalid_exchange:{verdict.reason}")
-    return chain_link(parsed["agreement"]), _record_digests(parsed), _canonical(parsed)
+    encoded = _canonical(parsed)
+    # The canonical form is what a producer stores and later reads back through
+    # the bounded parser. It can be longer than the bytes that arrived (``1e-06``
+    # is written ``0.000001``), so the limit is applied to it as well.
+    if len(encoded) > MAX_BYTES:
+        raise ValueError("json_limit")
+    return chain_link(parsed["agreement"]), _record_digests(parsed), encoded
 
 
 def _valid_event(event: Any, index: int) -> bool:
@@ -362,6 +371,9 @@ def audit_and_witness(
     previous_checkpoint: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Replay the presented log, optionally checking continuity from a held checkpoint."""
+    if monitor.did == trusted_log_did:
+        # A replay signed with the log's own key adds no second party.
+        raise ValueError("monitor_is_log")
     cp = cast(dict[str, Any], snapshot(checkpoint))
     _checkpoint_body(cp)
     if not _verify_signed(cp, trusted_log_did, _CHECKPOINT_DOMAIN):

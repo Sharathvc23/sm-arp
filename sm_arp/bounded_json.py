@@ -91,9 +91,13 @@ def loads(raw: str | bytes, *, allow_floats: bool = False) -> Any:
     if len(raw) > MAX_BYTES:
         raise ValueError("json_limit")
     try:
-        return snapshot(
-            json.loads(raw, object_pairs_hook=_pairs, parse_constant=_constant),
-            allow_floats=allow_floats,
-        )
+        value = json.loads(raw, object_pairs_hook=_pairs, parse_constant=_constant)
+    except json.JSONDecodeError:
+        # The decoder's message quotes a position in untrusted input.
+        raise ValueError("invalid_json") from None
+    except (RecursionError, UnicodeError) as exc:
+        raise ValueError("invalid_json") from exc
+    try:
+        return snapshot(value, allow_floats=allow_floats)
     except (RecursionError, UnicodeError) as exc:
         raise ValueError("invalid_json") from exc

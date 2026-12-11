@@ -79,7 +79,8 @@ signature is base64 Ed25519 over
 `"ARP task status monitor 0.1\0" || canonical(attestation_without_signature)`.
 Repeated monitor identities do not count twice. Only caller-trusted identities
 count toward the threshold, and the log's own key never does, even when a caller
-lists it as a monitor. A checkpoint or monitor signature is accepted in one
+lists it as a monitor. A monitor replay under the log's key is refused
+(`monitor_is_log`). A checkpoint or monitor signature is accepted in one
 spelling only, the canonical padded base64 of its 64 bytes. The reference verifier limits a proof to 16
 attestations and an inclusion path to 64 hashes.
 
@@ -110,7 +111,9 @@ outside the producer database to detect a rewritten prefix.
    checkpoint signature, view binding, both inclusion paths and monitor
    threshold. It SHOULD enforce a maximum checkpoint age using a trusted local
    clock. Checkpoint timestamps more than five minutes in the future are
-   refused when a check time is supplied.
+   refused when a check time is supplied. Times are compared to the
+   microsecond; further fractional digits are ignored. An inclusion path
+   longer than its tree is deep fails, as in RFC 9162.
 
 The proof cannot cover grant revocations outside the submitted bundle, lost
 artifact bytes, evaluator execution, organization identity, or records sent

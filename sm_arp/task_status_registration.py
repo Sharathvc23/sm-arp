@@ -97,11 +97,13 @@ def verify_registration_challenge(
     *,
     trusted_log_did: str,
 ) -> str:
-    """Return included, conflict, unresolved, or invalid for one promised index.
+    """Return included, conflict, deadline_missed, unresolved, or invalid.
 
     A conflict proves the operator signed a different event at the assigned
-    position. A missing response or a checkpoint below the index proves no
-    omission deadline breach by itself.
+    position. ``deadline_missed`` proves, from the operator's two signatures
+    alone, that it dated a checkpoint after the promised deadline whose tree
+    still stops short of the promised index. A missing response, or a checkpoint
+    below the index dated at or before the deadline, proves no breach by itself.
     """
     try:
         ack = _bundle(acknowledgment)
@@ -113,6 +115,8 @@ def verify_registration_challenge(
             return "invalid"
         index = ack["event_index"]
         if cp["tree_size"] <= index:
+            if rfc3339(cp["observed_at"]) > rfc3339(ack["inclusion_deadline"]):
+                return "deadline_missed"
             return "unresolved"
         item = _bundle(event)
         if not _valid_event(item, index) or not verify_inclusion(

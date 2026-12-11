@@ -60,8 +60,10 @@ for review; do not delete its database to clear the state.
 
 The handoff is complete when the operator can run and recover the service
 without producer administration, a relying party verifies its publication
-under caller-held identities using both SDKs, and the fork drill produces
-portable evidence. Existing 0.1 attestations remain historical signatures
+under caller-held identities, and the fork drill produces portable evidence.
+The publication, conflict and registration checks are Python only in this
+release; both SDKs verify the attestation once it is attached to a
+task-status proof. Existing 0.1 attestations remain historical signatures
 after a fork; the format has no revocation field. The operator must notify
 relying parties of an incident through its chosen channel, and live decisions
 must apply a current health and freshness policy.

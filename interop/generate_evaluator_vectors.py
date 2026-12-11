@@ -27,6 +27,12 @@ OTHER = Identity.from_seed(b"x" * 32)
 AS_OF = "2026-12-11T01:00:00Z"
 
 
+def respelled(signature: str) -> str:
+    """The same 64 bytes in base64 with a non-zero unused bit: a second spelling."""
+    alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    return signature[:-3] + alphabet[alphabet.index(signature[-3]) ^ 1] + "=="
+
+
 def generate() -> dict[str, Any]:
     base = json.loads(SOURCE.read_text())
     bundle = base["bundle"]
@@ -107,6 +113,32 @@ def generate() -> dict[str, Any]:
             "id": "wrong-policy-pin",
             "evaluations": [passed],
             "trusted_policy_digest": digest(b"other policy"),
+        },
+        # Cases two SDKs once answered differently.
+        {
+            "id": "fail-without-held-evidence",
+            "evaluations": [signed("fail", [digest(b"evaluator log the caller does not hold")])],
+        },
+        {
+            "id": "wrong-evidence-beside-missing",
+            "evaluations": [signed("pass", sorted([artifact_digest, digest(b"external report")]))],
+            "evidence": {artifact_digest: "d3Jvbmc="},
+        },
+        {
+            "id": "respelled-signature",
+            "evaluations": [{**passed, "signature": respelled(passed["signature"])}],
+        },
+        {
+            "id": "at-future-bound",
+            "evaluations": [changed("observed_at", "2026-12-11T01:06:00Z")],
+        },
+        {
+            "id": "future-by-half-millisecond",
+            "evaluations": [changed("observed_at", "2026-12-11T01:06:00.0005Z")],
+        },
+        {
+            "id": "time-past-year-9999",
+            "evaluations": [changed("observed_at", "9999-12-31T23:59:59-01:00")],
         },
     ]
     from base64 import b64decode

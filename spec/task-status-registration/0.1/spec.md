@@ -20,6 +20,11 @@ For a challenge, verify the acknowledgment, a trusted signed checkpoint with
 `tree_size > event_index`, and an inclusion proof for that exact index. A
 matching agreement and bundle digest means `included`; a different valid
 included event means `conflict`. Invalid input means `invalid`. A checkpoint
-below the index means `unresolved`. Feed silence or a missed deadline needs
-independent time and availability evidence; this profile does not make silence
-a cryptographic omission proof.
+below the index whose `observed_at` is later than `inclusion_deadline` means
+`deadline_missed`: the operator signed both the promise and a later-dated tree
+that does not reach the promised index, so the two signatures alone show the
+breach. Any other checkpoint below the index means `unresolved`. Both times are
+the operator's own assertions; an operator that stops publishing, or dates its
+checkpoints early, produces no such evidence. Feed silence needs independent
+time and availability evidence; this profile does not make silence a
+cryptographic omission proof.

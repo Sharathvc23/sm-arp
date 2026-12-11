@@ -23,10 +23,17 @@ arp-status monitor --db monitor.sqlite --log-did 'did:key:...' \
 ```
 
 The feed binds only to loopback. Use TLS termination or a private tunnel for
-remote access. `arp-status monitor` also accepts `--interval-seconds`,
+remote access. The client refuses redirects, so the URL it is given must be the
+final one; a redirect would otherwise carry its token to another address.
+The producer must issue a checkpoint (`checkpoint()` or `prove()`) within the
+monitor's `--max-age-seconds`, or the monitor reports `stale_checkpoint`; no
+command in this release does that on a schedule. The SQLite producer refuses a
+checkpoint dated more than five minutes ahead of its clock. `arp-status monitor` also accepts `--interval-seconds`,
 `--max-age-seconds`, `--peer-url`, `--peer-token-file`, and `--require-peer`.
 The last option withholds a new attestation until an authenticated peer's
-separately held checkpoint has been compared. Serve a monitor's held database
+separately held checkpoint has been compared. The peer's checkpoint is not
+checked for age: a peer that stopped syncing compares as consistent up to the
+size it holds, so alert on the peer's own health as well. Serve a monitor's held database
 with `arp-status peer-feed`. Peer URLs outside loopback require HTTPS. Feed
 tokens authorize transport; relying parties pin log and monitor DIDs themselves.
 
@@ -44,7 +51,8 @@ An external operator can add `--publish-dir /private/monitor-export` to the
 [publication envelope](../spec/task-status-publication/0.1/spec.md) containing
 the signed checkpoint and attestation. It also exports retained fork evidence
 under `/private/monitor-export/conflicts/`. The directory is owned by the
-operator and must have mode `0700`; files have mode `0600`. Existing files are
+operator and must have mode `0700`; files have mode `0600`. The export needs a
+POSIX system and reports `publication_requires_posix` elsewhere. Existing files are
 never overwritten. A conflicting file or failed export makes the worker exit
 nonzero, so its service manager can alert. `healthy` refers to the stored
 attestation; check the command's publication result before treating the
@@ -81,8 +89,10 @@ regressions. It recomputes the full Merkle tree and task map on every sync;
 this reference is not an optimized large-scale service. A signed
 `register_with_ack(bundle, inclusion_deadline=...)` promise binds a bundle
 digest to an index. `verify_registration_challenge` proves a different signed
-event at that index. Feed silence or a checkpoint below the index remains
-unresolved without separate availability/time evidence.
+event at that index (`conflict`), or a checkpoint the operator dated after the
+deadline that still stops short of the index (`deadline_missed`). Feed silence,
+or a short checkpoint dated at or before the deadline, remains unresolved
+without separate availability/time evidence.
 
 The feed exposes agreement and record digests. These can correlate parties or
 reveal low-entropy content. Restrict access, token distribution, logs and
