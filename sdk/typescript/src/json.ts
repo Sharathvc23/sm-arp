@@ -5,8 +5,9 @@ export const LIMITS = Object.freeze({
   depth: 24,
   nodes: 20000,
 });
+export class Invalid extends Error {}
 export function need(condition: unknown, reason: string): asserts condition {
-  if (!condition) throw new Error(reason);
+  if (!condition) throw new Invalid(reason);
 }
 function text(value: string): string {
   need(value.isWellFormed(), "invalid_unicode");

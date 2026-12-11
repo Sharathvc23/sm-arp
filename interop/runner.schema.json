@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agencyreceipts.ai/schemas/interop-runner/0.1/request.json",
+  "title": "One bounded NDJSON request; exactly one JSON response per line",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["operation", "input"],
+  "properties": {
+    "operation": {"enum": ["task.verify", "foreign.verify", "canonicalize", "receipt.hash"]},
+    "input": {},
+    "context": {"type": "object"}
+  },
+  "$defs": {
+    "response": {
+      "oneOf": [
+        {"type": "object", "required": ["result"], "properties": {"result": {"type": "object"}}, "additionalProperties": false},
+        {"type": "object", "required": ["error"], "properties": {"error": {"enum": ["invalid_request", "request_limit"]}}, "additionalProperties": false}
+      ]
+    }
+  }
+}

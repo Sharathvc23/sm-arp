@@ -1,4 +1,4 @@
-import { canonical, need, snapshot, parseJson } from "./json.js";
+import { canonical, need, snapshot, parseJson, Invalid } from "./json.js";
 import { Signer, chainLink, digest } from "./crypto.js";
 import {
   Receipt,
@@ -395,7 +395,7 @@ export function verifyExchange(
           "invalid_grant",
         );
       } catch {
-        throw new Error("invalid_grant");
+        throw new Invalid("invalid_grant");
       }
     }
     const ids = new Map();
@@ -646,7 +646,7 @@ export function verifyExchange(
       false,
       false,
       "invalid",
-      e instanceof Error ? e.message : "malformed_exchange",
+      e instanceof Invalid ? e.message : "malformed_exchange",
     );
   }
 }
