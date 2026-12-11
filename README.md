@@ -47,6 +47,8 @@ Ed25519 signatures under a fixed classical policy. See the
 Start with the [runnable Python and Node examples](examples/README.md),
 [task contract](spec/task-acceptance/0.1/spec.md), [API reference](docs/task-api.md),
 [foreign adapter](docs/agent-receipts-interop.md) and [interoperability kit](interop/README.md).
+The [scale roadmap](docs/task-scale-scope.md) scopes checkpointed status, independent
+criterion evidence, privacy, and a reference service; those are proposed work.
 Python includes atomic `TaskLog` decision retries. Node does not implement SQLite
 storage, reversals or post-quantum verification. See the
 [capability matrix](docs/task-api.md#capability-matrix).
