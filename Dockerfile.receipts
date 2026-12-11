@@ -3,6 +3,6 @@ WORKDIR /app
 COPY pyproject.toml README.md LICENSE ./
 COPY sm_arp ./sm_arp
 COPY examples/live_receipts ./examples/live_receipts
-RUN pip install --no-cache-dir . "fastapi>=0.115,<1" "uvicorn>=0.34,<1" "httpx>=0.28,<1"
+RUN pip install --no-cache-dir . "fastapi>=0.115,<1" "uvicorn>=0.34,<1" "httpx>=0.28,<1" "a2a-sdk[http-server]==1.4.1"
 ENV PYTHONUNBUFFERED=1
 CMD ["sh", "-c", "uvicorn examples.live_receipts.app:app --host 0.0.0.0 --port ${PORT:-8000}"]

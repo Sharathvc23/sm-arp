@@ -14,8 +14,10 @@ from pathlib import Path
 
 import httpx
 from fastapi import FastAPI, Header, HTTPException
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from google.protobuf.json_format import MessageToDict
 from pydantic import BaseModel
+from starlette.requests import Request
 
 from sm_arp import (
     Identity,
@@ -40,7 +42,8 @@ from sm_arp.task_status_feed import SqliteTaskStatusFeed, StatusFeedClient
 from sm_arp.task_status_monitor import TaskStatusMonitor
 from sm_arp.task_status_store import SqliteTaskStatusLog
 
-from .index import agent_id, register, resolve, subject_key
+from .a2a_service import add_routes, agent_card, stream_call, validate_card
+from .index import agent_id, register, resolve
 
 CASES = {
     "home": {
@@ -90,6 +93,24 @@ app = FastAPI(title="Receipts · Stellarminds", docs_url=None, redoc_url=None)
 write_lock = threading.Lock()
 
 
+@app.middleware("http")
+async def protect_a2a(request: Request, call_next):
+    path = request.url.path
+    a2a_path = (
+        path == "/a2a/v1"
+        or path.startswith(("/message:", "/tasks"))
+        or path == "/extendedAgentCard"
+    )
+    if a2a_path:
+        supplied = request.headers.get("authorization")
+        if not TOKEN or not supplied or not hmac.compare_digest(supplied, "Bearer " + TOKEN):
+            return JSONResponse({"detail": "unauthorized"}, status_code=401)
+        length = request.headers.get("content-length")
+        if length and int(length) > 1_000_000:
+            return JSONResponse({"detail": "request_too_large"}, status_code=413)
+    return await call_next(request)
+
+
 def _identity() -> Identity:
     if identity is None:
         raise HTTPException(503, "agent_identity_unconfigured")
@@ -130,22 +151,13 @@ def _peer(role: str) -> str:
         card_response = client.get(card_url)
         card_response.raise_for_status()
         card = card_response.json()
-    if (
-        card.get("id") != config["id"]
-        or card.get("role") != role
-        or card.get("subject_key") != config["id"].split("/")[0].removeprefix("urn:ai:key:")
-    ):
-        raise ValueError("agent_card_mismatch")
+    validate_card(card, role=role, name=NAMES[role], base_url=base)
     return base
 
 
-def _post(role: str, path: str, payload: dict) -> dict:
+def _post(role: str, operation: str, payload: dict) -> dict:
     base = _peer(role)
-    response = httpx.post(
-        base + path, json=payload, headers={"Authorization": "Bearer " + TOKEN}, timeout=20
-    )
-    response.raise_for_status()
-    return response.json()
+    return stream_call(base, TOKEN, operation, payload)
 
 
 def _store() -> SqliteTaskStatusLog:
@@ -204,16 +216,8 @@ def health() -> dict:
 
 @app.get("/.well-known/agent-card.json")
 def card() -> dict:
-    signer = _identity()
-    return {
-        "id": agent_id(SEED, ROLE),
-        "role": ROLE,
-        "name": NAMES[ROLE],
-        "did": signer.did,
-        "subject_key": subject_key(SEED),
-        "capability": "verified-parts-delivery/1",
-        "url": SELF_URL,
-    }
+    _identity()
+    return MessageToDict(agent_card(ROLE, NAMES[ROLE], SELF_URL))
 
 
 @app.post("/admin/register")
@@ -382,7 +386,7 @@ def run(body: RunRequest) -> dict:
         )
         supplied = _post(
             "supplier",
-            "/api/supply",
+            "supply",
             {
                 "agreement": agreement,
                 "grant": grant,
@@ -406,7 +410,7 @@ def run(body: RunRequest) -> dict:
         }
         inspected = _post(
             "inspector",
-            "/api/inspect",
+            "inspect",
             {
                 "agreement": agreement,
                 "delivery": delivery,
@@ -465,7 +469,7 @@ def run(body: RunRequest) -> dict:
             ),
         )
         proof = log.prove(expected_agreement)
-        monitor_result = _post("monitor", "/api/monitor/sync", {})
+        monitor_result = _post("monitor", "monitor_sync", {})
         proof["monitors"] = [monitor_result["attestation"]]
         verified_status = verify_task_status(
             bundle,
@@ -616,3 +620,17 @@ def brand_mark() -> FileResponse:
     return FileResponse(
         Path(__file__).parent / "brand/stellarminds-mark.png", media_type="image/png"
     )
+
+
+def _dispatch_a2a(role: str, payload: dict) -> dict:
+    authorization = "Bearer " + TOKEN
+    if role == "requester":
+        return run(RunRequest(**payload))
+    if role == "supplier":
+        return supply(SupplyRequest(**payload), authorization)
+    if role == "inspector":
+        return inspect(InspectRequest(**payload), authorization)
+    return monitor_sync(authorization)
+
+
+add_routes(app, ROLE, NAMES[ROLE], SELF_URL or "http://localhost", _dispatch_a2a)

@@ -13,6 +13,13 @@ before contacting them. The requester and monitor each keep their own SQLite
 volume. The requester publishes a signed task-status checkpoint; the monitor
 replays its read-only feed and signs an attestation.
 
+Each registered card is an A2A v1.0 Agent Card at
+`/.well-known/agent-card.json`. It advertises the role's skill, bearer-token
+security, and streaming support over JSON-RPC and HTTP+JSON. The four services
+offer A2A Server-Sent Events at `/a2a/v1` (`SendStreamingMessage`) and
+`/message:stream`. The requester uses the JSON-RPC stream for each live agent
+exchange and waits for a completed task before using its JSON artifact.
+
 The three cases use demonstration part data. The robot case is not connected
 to a robot, and the exchange does not prove physical delivery. The monitor
 has separate service identity and storage within the same Railway project;
@@ -27,7 +34,7 @@ signed rotation chain out of band.
 Install the repository and web dependencies:
 
 ```sh
-python -m pip install -e . 'fastapi>=0.115,<1' 'uvicorn>=0.34,<1' 'httpx>=0.28,<1'
+python -m pip install -e . 'fastapi>=0.115,<1' 'uvicorn>=0.34,<1' 'httpx>=0.28,<1' 'a2a-sdk[http-server]==1.4.1'
 pytest -q tests/test_live_receipts_demo.py
 ```
 

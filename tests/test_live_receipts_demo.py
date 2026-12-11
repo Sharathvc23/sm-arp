@@ -4,15 +4,24 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import json
+import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import httpx
 import jcs
 import pytest
+from a2a.helpers import new_raw_part
+from a2a.types import Message, Role, SendMessageRequest
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from fastapi import FastAPI
+from google.protobuf.json_format import MessageToDict
 
+from examples.live_receipts import a2a_service
 from examples.live_receipts import app as demo
+from examples.live_receipts.a2a_service import add_routes, agent_card, validate_card
 from examples.live_receipts.index import (
     INDEX_ID,
     MEDIA_TYPE,
@@ -23,6 +32,110 @@ from examples.live_receipts.index import (
 from sm_arp import Identity
 from sm_arp.task_status_feed import SqliteTaskStatusFeed
 from sm_arp.task_status_monitor import TaskStatusMonitor
+
+
+@pytest.mark.parametrize("role", demo.ROLES)
+def test_a2a_card_has_streaming_interfaces_and_role_skill(role: str) -> None:
+    url = f"https://{role}.example"
+    card = MessageToDict(agent_card(role, demo.NAMES[role], url))
+    validate_card(card, role=role, name=demo.NAMES[role], base_url=url)
+    assert card["capabilities"]["streaming"] is True
+    assert {item["protocolBinding"] for item in card["supportedInterfaces"]} == {
+        "JSONRPC", "HTTP+JSON"
+    }
+    with pytest.raises(ValueError, match="agent_card_mismatch"):
+        validate_card(
+            {**card, "capabilities": {"streaming": False}},
+            role=role,
+            name=demo.NAMES[role],
+            base_url=url,
+        )
+
+
+@pytest.mark.asyncio
+async def test_a2a_jsonrpc_and_rest_stream_exact_receipt_numbers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    service = FastAPI()
+    signed_result = {"receipt": {"issued_at": 1734000000, "large_counter": 9007199254740993}}
+    add_routes(
+        service,
+        "supplier",
+        "Bela",
+        "https://supplier.example",
+        lambda _role, payload: {**signed_result, "input": payload},
+    )
+    body = {"operation": "supply", "payload": {"quantity": 9007199254740993}}
+    message = Message(
+        message_id=str(uuid.uuid4()),
+        role=Role.ROLE_USER,
+        parts=[new_raw_part(json.dumps(body).encode(), "application/json")],
+    )
+    params = MessageToDict(SendMessageRequest(message=message))
+    transport = httpx.ASGITransport(app=service)
+    rpc_stream = ""
+    async with httpx.AsyncClient(
+        transport=transport, base_url="https://supplier.example"
+    ) as client:
+        for path, data in (
+            (
+                "/a2a/v1",
+                {
+                    "jsonrpc": "2.0",
+                    "id": "test",
+                    "method": "SendStreamingMessage",
+                    "params": params,
+                },
+            ),
+            ("/message:stream", params),
+        ):
+            response = await client.post(path, json=data, headers={"A2A-Version": "1.0"})
+            assert response.status_code == 200, response.text
+            assert "text/event-stream" in response.headers["content-type"]
+            if path == "/a2a/v1":
+                rpc_stream = response.text
+            events = [
+                json.loads(line[5:].strip())
+                for line in response.text.splitlines()
+                if line.startswith("data:")
+            ]
+            assert len(events) >= 4
+            if path == "/a2a/v1":
+                events = [event["result"] for event in events]
+            assert events[0]["task"]["status"]["state"] == "TASK_STATE_SUBMITTED"
+            artifact = next(
+                event["artifactUpdate"]["artifact"]
+                for event in events
+                if "artifactUpdate" in event
+            )
+            assert json.loads(base64.b64decode(artifact["parts"][0]["raw"])) == {
+                **signed_result,
+                "input": body["payload"],
+            }
+            assert events[-1]["statusUpdate"]["status"]["state"] == "TASK_STATE_COMPLETED"
+    original_client = httpx.Client
+    transport = httpx.MockTransport(
+        lambda _request: httpx.Response(
+            200, headers={"content-type": "text/event-stream"}, text=rpc_stream
+        )
+    )
+    monkeypatch.setattr(
+        a2a_service.httpx,
+        "Client",
+        lambda **kwargs: original_client(transport=transport, **kwargs),
+    )
+    assert a2a_service.stream_call(
+        "https://supplier.example", "test-token", "supply", body["payload"]
+    ) == {**signed_result, "input": body["payload"]}
+
+
+def test_a2a_requires_agent_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(demo, "TOKEN", "test-only-secret")
+    from fastapi.testclient import TestClient
+
+    with TestClient(demo.app) as client:
+        response = client.post("/a2a/v1", json={})
+    assert response.status_code == 401
 
 
 @pytest.mark.parametrize(
