@@ -1,0 +1,175 @@
+import { randomUUID } from "node:crypto";
+import {
+  Signer,
+  canonicalReceipt,
+  verifySignature,
+  keyFromDid,
+  verifyBytes,
+} from "./crypto.js";
+import { need, snapshot } from "./json.js";
+import { receiptSchema, instant } from "./schema.js";
+export type Receipt = {
+  version: string;
+  receipt_id: string;
+  issuer_did: string;
+  principal_did: string;
+  issued_at: string;
+  action: {
+    category: string;
+    human_summary: string;
+    outcome: string;
+    [key: string]: any;
+  };
+  signature: string;
+  [key: string]: any;
+};
+export interface IssueOptions {
+  principal_did: string;
+  action: Receipt["action"];
+  receipt_id?: string;
+  issued_at?: string;
+  previous_receipt_hash?: string;
+  extensions?: Record<string, unknown>;
+}
+const HIGH = new Set([
+  "purchase",
+  "payment_sent",
+  "payment_received",
+  "commitment_entered",
+]);
+export function checkReceipt(r: Receipt): void {
+  need(receiptSchema(r), "receipt_structure");
+  for (const [obj, fields] of [
+    [
+      r,
+      [
+        "receipt_id",
+        "issuer_did",
+        "principal_did",
+        "issued_at",
+        "previous_receipt_hash",
+      ],
+    ],
+    [
+      r.action,
+      ["counterparty_did", "reversal_of_receipt_id", "granted_by_receipt_id"],
+    ],
+  ] as const)
+    for (const field of fields)
+      if (obj[field] !== undefined)
+        need(!/[\r\n]/.test(obj[field]), "receipt_structure");
+  instant(r.issued_at);
+  need(
+    !r.action.reversal_of_receipt_id && r.action.outcome !== "reversed",
+    "unsupported_reversal",
+  );
+  // Hybrid receipts require the Python PQ verifier until this SDK has a PQ backend.
+  need(!r.extensions?.["stellarminds.ai.hybrid_signatures"], "unsupported_pq");
+  need(verifySignature(r), "receipt_signature");
+  if (["authority_granted", "authority_revoked"].includes(r.action.category))
+    need(r.issuer_did === r.principal_did, "receipt_authority_chain");
+  if (HIGH.has(r.action.category))
+    need(r.action.granted_by_receipt_id, "receipt_authority_chain");
+}
+export function issueReceipt(signer: Signer, options: IssueOptions): Receipt {
+  const r: Receipt = {
+    version: "arp/0.2",
+    receipt_id: randomUUID(),
+    issued_at: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
+    ...snapshot(options),
+    issuer_did: signer.did,
+    signature: "",
+  };
+  r.signature = Buffer.from(signer.sign(canonicalReceipt(r))).toString(
+    "base64",
+  );
+  checkReceipt(r);
+  return r;
+}
+export function checkAuthority(
+  r: Receipt,
+  held: Map<string, Receipt>,
+  revocations: Receipt[] = [],
+): void {
+  const gid = r.action.granted_by_receipt_id;
+  if (!gid) {
+    need(r.issuer_did === r.principal_did, "missing_grant");
+    return;
+  }
+  const g = held.get(gid);
+  need(g, "receipt_authority_chain");
+  checkReceipt(g);
+  const mp = g.action.machine_payload;
+  need(
+    g.receipt_id === gid &&
+      g.action.category === "authority_granted" &&
+      g.action.outcome === "completed" &&
+      g.issuer_did === r.principal_did &&
+      g.principal_did === r.principal_did &&
+      mp.granted_to_did === r.issuer_did,
+    "receipt_authority_chain",
+  );
+  need(
+    mp.granted_scope.includes(r.action.category) ||
+      mp.granted_scope.includes("*"),
+    "receipt_authority_chain",
+  );
+  need(
+    instant(mp.grant_expires_at) > instant(r.issued_at),
+    "receipt_authority_chain",
+  );
+  for (const rev of revocations) {
+    if (
+      rev?.issuer_did !== g.principal_did ||
+      rev?.principal_did !== g.principal_did ||
+      rev?.action?.category !== "authority_revoked" ||
+      rev?.action?.machine_payload?.revokes_receipt_id !== gid
+    )
+      continue;
+    let before = true;
+    try {
+      before = instant(rev.issued_at) < instant(r.issued_at);
+    } catch {
+      /* unknown time withdraws authority */
+    }
+    need(!before || !verifySignature(rev), "receipt_authority_chain");
+  }
+}
+export function corroborated(r: Receipt): boolean {
+  const cp = r.action.counterparty_did;
+  if (!cp || cp === r.issuer_did) return false;
+  try {
+    return (
+      r.evidence?.witness_signatures?.some(
+        (w: any) =>
+          (w.witness_did ?? w.signer_did) === cp &&
+          verifyBytes(keyFromDid(cp), canonicalReceipt(r), w.signature),
+      ) ?? false
+    );
+  } catch {
+    return false;
+  }
+}
+export function witnessReceipt(
+  signer: Signer,
+  receipt: Receipt,
+  grants: Receipt[] = [],
+  revocations: Receipt[] = [],
+): Receipt {
+  const r = snapshot(receipt);
+  checkReceipt(r);
+  checkAuthority(r, new Map(grants.map((g) => [g.receipt_id, g])), revocations);
+  need(
+    r.action.counterparty_did === signer.did && r.issuer_did !== signer.did,
+    "wrong_counterparty",
+  );
+  const witness = {
+    witness_did: signer.did,
+    signature: Buffer.from(signer.sign(canonicalReceipt(r))).toString("base64"),
+  };
+  r.evidence ??= {};
+  r.evidence.witness_signatures ??= [];
+  r.evidence.witness_signatures.push(witness);
+  need(corroborated(r), "invalid_witness");
+  return r;
+}

@@ -7,6 +7,7 @@ An ``Identity`` wraps a 32-byte Ed25519 seed. ``did`` is the W3C did:key
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Protocol
 
 import base58
 from cryptography.hazmat.primitives.asymmetric.ed25519 import (
@@ -126,3 +127,10 @@ class Identity:
 
     def sign(self, data: bytes) -> bytes:
         return Ed25519PrivateKey.from_private_bytes(self.sk_bytes).sign(data)
+
+
+class Signer(Protocol):
+    @property
+    def did(self) -> str: ...
+
+    def sign(self, data: bytes) -> bytes: ...

@@ -1,0 +1,148 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { readFileSync, readdirSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import {
+  Identity,
+  canonical,
+  canonicalReceipt,
+  chainLink,
+  verifyExchange,
+  verifyExternal,
+  keyBinding,
+  parseJson,
+  foreignReference,
+  verifySignature,
+} from "../dist/index.js";
+import { keyFromDid, publicKey } from "../dist/crypto.js";
+const root = new URL("../../../", import.meta.url);
+const read = (path) => JSON.parse(readFileSync(new URL(path, root)));
+const ctx = (c) => ({
+  ...c,
+  artifacts: new Map(
+    Object.entries(c.artifacts ?? {}).map(([k, v]) => [
+      k,
+      Buffer.from(v, "base64"),
+    ]),
+  ),
+});
+for (const name of readdirSync(new URL("vectors/task-acceptance/0.1/", root))) {
+  test(`Python frozen exchange: ${name}`, () => {
+    const v = read("vectors/task-acceptance/0.1/" + name),
+      result = verifyExchange(v.bundle, ctx(v.context));
+    for (const [k, value] of Object.entries(v.expected))
+      assert.equal(result[k], value, k);
+  });
+}
+test("canonical signatures, detached witnesses and caller pins", () => {
+  const v = read("vectors/task-acceptance/0.1/accepted.json"),
+    r = v.bundle.agreement;
+  const signer = new Identity(Buffer.alloc(32, "r"));
+  assert.equal(signer.did, r.issuer_did);
+  assert.equal(
+    signer.sign(canonicalReceipt(r)).toString("base64"),
+    r.signature,
+  );
+  const h = chainLink(r);
+  delete r.evidence;
+  assert.equal(chainLink(r), h);
+  assert.equal(
+    verifyExchange(v.bundle, ctx(v.context)).reason,
+    "agreement_unconfirmed",
+  );
+  const good = read("vectors/task-acceptance/0.1/accepted.json");
+  assert.equal(verifyExchange(good.bundle).state, "untrusted");
+  assert.equal(
+    verifyExchange(good.bundle, {
+      ...ctx(good.context),
+      pq_policy: "pq-required",
+    }).ok,
+    false,
+  );
+});
+test("foreign SDK receipt retains proof metadata and requires held keys", () => {
+  const v = read("vectors/agent-receipts/0.7.0/upstream-python.json"),
+    r = v.receipt;
+  const options = {
+    keys: new Map([
+      [
+        keyBinding(r.issuer.id, r.proof.verificationMethod),
+        Buffer.from(v.public_key, "base64"),
+      ],
+    ]),
+  };
+  assert.equal(verifyExternal(r, options).ok, true);
+  assert.equal(verifyExternal(r, { keys: new Map() }).reason, "untrusted_key");
+  const ref = foreignReference(r);
+  r.proof.created = "2026-12-12T00:00:00Z";
+  assert.equal(
+    verifyExternal(r, { ...options, expected: ref }).reason,
+    "reference_mismatch",
+  );
+});
+for (const raw of [
+  '{"x":1,"x":2}',
+  "[1,]",
+  '{"x":1,}',
+  "1e400",
+  "9007199254740992",
+  '"\\ud800"',
+  "[".repeat(26) + "0" + "]".repeat(26),
+])
+  test(`reject JSON ${raw.slice(0, 40)}`, () =>
+    assert.throws(() => parseJson(raw)));
+test("JSON integer lexical forms and dangerous object keys", () => {
+  assert.equal(
+    canonical(parseJson('{"x":1.0,"y":1e0}')).toString(),
+    '{"x":1,"y":1}',
+  );
+  const v = parseJson('{"__proto__":{"admin":true}}');
+  assert.equal({}.admin, undefined);
+  assert.equal(Object.hasOwn(v, "__proto__"), true);
+  assert.throws(
+    () =>
+      canonical({
+        get x() {
+          throw new Error("getter executed");
+        },
+      }),
+    /not_json/,
+  );
+  assert.throws(() => canonical(new Date()), /not_json/);
+});
+test("small-order, invalid, oversized keys and noncanonical signature encodings", () => {
+  for (const raw of [
+    Buffer.alloc(32),
+    Buffer.concat([Buffer.from([1]), Buffer.alloc(31)]),
+    Buffer.alloc(32, 255),
+  ])
+    assert.throws(() => publicKey(raw));
+  assert.throws(() => keyFromDid("did:key:z" + "1".repeat(1000)));
+  const v = read("vectors/task-acceptance/0.1/accepted.json").bundle.agreement;
+  v.signature = v.signature.slice(0, -3) + "x==";
+  assert.equal(verifySignature(v), false);
+});
+test("Python issues, TypeScript verifies; TypeScript issues, Python verifies", () => {
+  const python = process.env.PYTHON ?? "python3";
+  const p = spawnSync(python, ["examples/receipts/task.py"], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  assert.equal(p.status, 0, p.stderr);
+  const pv = JSON.parse(p.stdout);
+  assert.equal(verifyExchange(pv.bundle, ctx(pv.context)).accepted, true);
+  const n = spawnSync(process.execPath, ["examples/receipts/task.mjs"], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  assert.equal(n.status, 0, n.stderr);
+  const verify = spawnSync(
+    python,
+    [
+      "-c",
+      'import sys,json,base64; from sm_arp import verify_exchange; v=json.load(sys.stdin); c=v["context"]; c["artifacts"]={k:base64.b64decode(x) for k,x in c["artifacts"].items()}; r=verify_exchange(v["bundle"],**c); assert r.accepted,r',
+    ],
+    { cwd: root, input: n.stdout, encoding: "utf8" },
+  );
+  assert.equal(verify.status, 0, verify.stderr);
+});

@@ -1,0 +1,52 @@
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+const temp = mkdtempSync(join(tmpdir(), "sm-arp-package-"));
+function run(command, args, cwd) {
+  const r = spawnSync(command, args, { cwd, encoding: "utf8" });
+  if (r.status !== 0) throw new Error(r.stderr || r.stdout);
+  return r.stdout;
+}
+try {
+  const pkg = Object.values(JSON.parse(
+    run(
+      "npm",
+      ["pack", "--json", "--pack-destination", temp],
+      new URL("../", import.meta.url),
+    ),
+  ))[0];
+  writeFileSync(
+    join(temp, "package.json"),
+    JSON.stringify({ type: "module", private: true }),
+  );
+  run(
+    "npm",
+    ["install", "--ignore-scripts", "--no-audit", join(temp, pkg.filename)],
+    temp,
+  );
+  writeFileSync(
+    join(temp, "fixture.json"),
+    readFileSync(
+      new URL(
+        "../../../vectors/task-acceptance/0.1/accepted.json",
+        import.meta.url,
+      ),
+    ),
+  );
+  writeFileSync(
+    join(temp, "smoke.mjs"),
+    `import {verifyExchange} from '@stellarminds/sm-arp';
+import {readFileSync} from 'node:fs';
+const v=JSON.parse(readFileSync('fixture.json'));
+const c={...v.context,artifacts:new Map(Object.entries(v.context.artifacts).map(([k,v])=>[k,Buffer.from(v,'base64')]))};
+if(!verifyExchange(v.bundle,c).accepted) throw new Error('installed SDK failed');
+`,
+  );
+  run(process.execPath, ["smoke.mjs"], temp);
+  console.log(
+    "Installed npm package verified the Python exchange outside the checkout.",
+  );
+} finally {
+  rmSync(temp, { recursive: true, force: true });
+}
