@@ -1,0 +1,36 @@
+{
+  "format": "arp.implementation-capabilities/0.1",
+  "release_status": "candidate",
+  "packages": {
+    "python": {"name": "sm-arp", "version": "0.9.0rc1", "runtime": ">=3.11"},
+    "typescript": {"name": "@stellarminds/sm-arp", "version": "0.9.0-rc.1", "runtime": "node>=22"}
+  },
+  "wire": {"python": ["arp/0.1", "arp/0.2"], "typescript": ["arp/0.2"]},
+  "profiles": ["task-acceptance/0.1"],
+  "bundles": ["arp.task-exchange/0.1"],
+  "policies": ["artifact-and-criteria/0.1"],
+  "runner": "arp.interop-runner/0.1",
+  "foreign": {
+    "format": "agent-receipts", "versions": ["0.7.0"],
+    "checks": ["schema", "Ed25519", "full_receipt_reference", "caller_resolved_grant"],
+    "rejected_features": ["trusted_timestamp", "keyRotation", "delegation"],
+    "unverified_features": ["chain", "custody"],
+    "upstream": "https://github.com/agent-receipts/obsigna",
+    "upstream_commit": "ebe907259b19de0be688311a2e95cb77e1f23ae8"
+  },
+  "signature_verification": {
+    "python": {"classical": "Ed25519", "optional_extra": "pq", "pq_requires_issuer_bound_trust": true},
+    "typescript": {"classical": "Ed25519", "hybrid_receipts": "rejected", "pq_required": "rejected"}
+  },
+  "typescript_unsupported": ["arp/0.1", "reversals", "composition", "post_quantum", "sqlite_storage"],
+  "network": "none",
+  "trust_inputs": ["agreement_pin", "delivery_pin", "artifact_bytes", "held_grants", "held_revocations", "foreign_issuer_method_keys", "foreign_grant_resolver"],
+  "acceptance": {
+    "requires": ["verified_signatures", "authority_at_claimed_time", "provider_cosignature", "pinned_agreement_and_delivery", "artifact_bytes_match", "recipient_decision", "required_criteria_attested_pass", "no_supplied_dispute"],
+    "does_not_prove": ["real_world_completion", "criterion_execution", "complete_history", "global_nonrevocation", "independent_timestamp"]
+  },
+  "implementation_independence": {
+    "python_typescript": "same_maintainer",
+    "external_verifier_conformance": "not_established"
+  }
+}

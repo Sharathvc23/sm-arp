@@ -1,0 +1,73 @@
+{
+  "files": {
+    ".github/workflows/conformance.yml": "sha256:8a24636e18e608ce43c7422cd83af937d26437220b3f5ce647fd9f9902012504",
+    ".github/workflows/receipt-packages.yml": "sha256:3e90522b1b215206d9c5a08818fcf8998014fdb9baa85f1c7c05ed221b335541",
+    "conformance/artifact_manifest.py": "sha256:7dc82ecabf0a87995ba6361af4311a555b8d80373c0bc4f464f241d0be5dd38d",
+    "conformance/package_check.py": "sha256:ae1fa84f8f64178c8c8a5a2e52f7bfc785796fc125e5e5748dcc78a89ed794e6",
+    "conformance/release_manifest.py": "sha256:d9b546ecfe8f1a3336b06417f5c21b6e83b3fa1fb91ede283ebdda8616566e82",
+    "conformance/task_runner.py": "sha256:1de2acf4f6ec1abd1f16423a91aa38dfff0e9d9d405f95d85fd90a88fa20f9dd",
+    "interop/check.py": "sha256:9df7cf2258bc7a7e61b0cb960ced88ba5f0f249ecfcda69937531aeed2b09a63",
+    "interop/generate_vectors.py": "sha256:3a52d3b5b8d0034c2703f8a85616ca6cd7518d3f71a51c94c869966eb56dce14",
+    "interop/node-runner.mjs": "sha256:536ba7d17c0c6e0dd1d8963d88228063772d7c3f071d939512d368e795a8d46d",
+    "interop/runner.schema.json": "sha256:b94f12d2374485ccef0c58c4a44cb272fe103519926919869d01201758a174e4",
+    "interop/vectors.json": "sha256:594712f57c345d25fd216bc828ba9b1db2169f424bb845a13f1dfbfd42fdc77f",
+    "pyproject.toml": "sha256:a01c51dd401c37e54c6b6e7583183a128a37201f9253df9a6e952f625fe037ce",
+    "schema/arp/0.1/accessibility.schema.json": "sha256:6c4358774b284bdba391ee648b058e2dac7b6aa0a0cfa0ebc4749dbee38a3ef7",
+    "schema/arp/0.1/action.schema.json": "sha256:b5e1d014450ba28e096ce8f3246e186eb6a1a2dc13a53d8ebaea211c7ce854e5",
+    "schema/arp/0.1/common.schema.json": "sha256:c2d310d15b0a7027d44a197bf1754d682b302a89d9315f75a654124f65f20f7b",
+    "schema/arp/0.1/cosign.schema.json": "sha256:092c2926207cc1d7284481aaf377c845db679fded6cf2a63d8ac3bc532db6a63",
+    "schema/arp/0.1/evidence.schema.json": "sha256:d02f7ee7118e2a9c0aa87c9ab999b535ba7bf1086b06d35ec9b1441e36dd307b",
+    "schema/arp/0.1/jurisdiction.schema.json": "sha256:9bac6daafd2d21deb19c84a694e4dfdb438c74df61af9d3b03dca0510416e104",
+    "schema/arp/0.1/pq-signatures.schema.json": "sha256:2f6dbbbd0e18ff5e077cf4c8b0ac0c9ea17a5e916050f45056ccff4e68379ddb",
+    "schema/arp/0.1/receipt.schema.json": "sha256:aea9a451e355c45c2221d138900ac5fb709fda7ecb2463475762db7010116147",
+    "schema/arp/0.2/receipt.schema.json": "sha256:51238f8c5f06e0dc4566b456d04570a29d0f770fba55aaa594e51326565f5334",
+    "sdk/typescript/package-lock.json": "sha256:b72974fded1ead74c8e51b6af665bdf36ecb7c4498ba1c8b2cfe066de72c8a00",
+    "sdk/typescript/package.json": "sha256:df87962b83f9954104505b8f9cd149aa7b44e680f48ea51724c9c81493b452d7",
+    "sdk/typescript/src/crypto.ts": "sha256:c4f0953720a420c0fa5a922e8d825387cc4cda1ab18ffb16ee0696d4071d6d51",
+    "sdk/typescript/src/foreign.ts": "sha256:37f3ef16b5ca5c2a6495d85112a7a30648c32620a045a7b538752e38a237ff53",
+    "sdk/typescript/src/index.ts": "sha256:ff7a241048a3a430410d498888956cdb0d4596938b022dda0573e9a2352ad57c",
+    "sdk/typescript/src/json.ts": "sha256:5d3cc7dc987ce4363419b72061487b8411f4a135e1f69bbf1cb14a41ffee6950",
+    "sdk/typescript/src/receipt.ts": "sha256:50819e12131dc1b4200db236f4bf5ed77aaf548898d0a245b018264ccf9543ee",
+    "sdk/typescript/src/schema.ts": "sha256:31e9a943de79dd16856ab4930006650711f770d111a2beb165aa3c9c82648add",
+    "sdk/typescript/src/task.ts": "sha256:257633b0e2a607e4f463d345f90536505184d4468699cc90aab11aa7076b9c8a",
+    "sm_arp/__init__.py": "sha256:ee404ce9d87f90eb53a291a83e6726951e342b05203e96fc7f3ed57061ec528b",
+    "sm_arp/_shape.py": "sha256:35d0bcb297e82e9b021a4699c79025f6a5258694acb466ca682f4e8216753298",
+    "sm_arp/bounded_json.py": "sha256:182684b2a9be83772f5e33f6036567e72e4c177269a0c996e2714ea1c34610e8",
+    "sm_arp/cosign.py": "sha256:1651af4112a9a51e037c08893848ab9b2dc43a725e39273ab2f945bf4a27952d",
+    "sm_arp/identity.py": "sha256:c6deab023634a0b22f72b13fd24b0fca0df5d22d6ecad9a9d713e3431510fa10",
+    "sm_arp/interop/__init__.py": "sha256:01d16223cdc191c23367d80d6f492b07ab039e21e3dcca5d929c6e4ffc3bc666",
+    "sm_arp/interop/agent_receipts.py": "sha256:23e38a25361570e37a69af2b3b737414b75a01b0a23911d578a90143cd5342a9",
+    "sm_arp/pq.py": "sha256:4b6b53627d2b8197e62f604332e608457ae9b2685833baf0c407b533aedb3bee",
+    "sm_arp/receipts.py": "sha256:e6d13f0db5b0a8f324a1f165fd0a35e6c25fb408ee70a248aa3597254054ad80",
+    "sm_arp/schemas/agent-receipts-provenance.json": "sha256:a13ef8e1895f5bd0d3f142b7059097225324b2018e14e2660b35c27e6df24ab0",
+    "sm_arp/schemas/agent-receipts-upstream.json": "sha256:b98262466ce2e29716ef9627a91a0d0f2590f36fa90683a268375ee2ffb308c9",
+    "sm_arp/schemas/capabilities.json": "sha256:e6f31f61bb85560e90c047a28d1a5c778f7bd07b9045e9b62eb90d8a4f30f0f6",
+    "sm_arp/schemas/task-acceptance-0.1.json": "sha256:54d82f8703bca538adba0234489290839806e1548a873099d535c53480e9fdc8",
+    "sm_arp/store.py": "sha256:588f82bc255d5f89eae5675d180cca47fa07f012b20f3d1c9ae3a19518d37ef6",
+    "sm_arp/task_acceptance.py": "sha256:d6592b3502ee738b30bbb336f9a74664d0379b9c2ff5b36c3712ba03e276ad52",
+    "sm_arp/task_store.py": "sha256:01f3a2184b893faa592842d3dcf031f65a20ba9c4fa7218bb99f553003348b9e",
+    "sm_arp/vrp.py": "sha256:267596f18427550c275403c562b52da9ee0a33870f833fce464b087c1b3e4a6e",
+    "vectors/agent-receipts/0.7.0/upstream-python.json": "sha256:828c66822ed027a61337a22ab3e1bb8d75edd868e350939cd3d0a96a7a3c6b6d",
+    "vectors/task-acceptance/0.1/accepted.json": "sha256:ed3b32db0f26d7e18426da1d5c470db514da3ac1d6038363392c15ee665f4ad9",
+    "vectors/task-acceptance/0.1/bad-signature.json": "sha256:6d0dbdbe3687ec652ff95b6883e06f9125da6473911bdcbb089156feecb3d952",
+    "vectors/task-acceptance/0.1/delivered.json": "sha256:5e883fa3511a51c172ef3a2228429013c1fb3e738b50bbf4da11323ed3927f2f",
+    "vectors/task-acceptance/0.1/missing-artifact.json": "sha256:f03603af04ba9deb2360205e14d71d01f47af3f4f9e22f62ecb25c803a8fbe21"
+  },
+  "format": "arp.release-manifest/0.1",
+  "packages": {
+    "python": {
+      "name": "sm-arp",
+      "runtime": ">=3.11",
+      "version": "0.9.0rc1"
+    },
+    "typescript": {
+      "name": "@stellarminds/sm-arp",
+      "runtime": "node>=22",
+      "version": "0.9.0-rc.1"
+    }
+  },
+  "profiles": [
+    "task-acceptance/0.1"
+  ],
+  "runner": "arp.interop-runner/0.1"
+}

@@ -1,0 +1,75 @@
+"""Verify the built wheel in an isolated environment outside the source tree."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import subprocess
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("wheel", type=Path)
+    args = parser.parse_args()
+    manifest = json.loads((ROOT / "release/manifest.json").read_text())
+    with zipfile.ZipFile(args.wheel) as archive:
+        names = archive.namelist()
+        if any(
+            n.startswith(("sm_arp/tests/", "nanda/", "conformance/", "arp_cli/")) for n in names
+        ):
+            raise SystemExit("wheel contains development or unrelated packages")
+        for path, expected in manifest["files"].items():
+            if path.startswith("sm_arp/"):
+                actual = "sha256:" + hashlib.sha256(archive.read(path)).hexdigest()
+                if actual != expected:
+                    raise SystemExit(f"wheel content differs: {path}")
+        if "sm_arp/py.typed" not in names:
+            raise SystemExit("wheel is missing the typing marker")
+    with tempfile.TemporaryDirectory(prefix="sm-arp-wheel-") as folder:
+        temp = Path(folder)
+        subprocess.run([sys.executable, "-m", "venv", str(temp / "env")], check=True)
+        python = temp / "env/bin/python"
+        subprocess.run(
+            [
+                str(python),
+                "-m",
+                "pip",
+                "install",
+                "--quiet",
+                "--disable-pip-version-check",
+                str(args.wheel.resolve()),
+            ],
+            cwd=temp,
+            check=True,
+        )
+        vectors = [
+            json.loads(p.read_text())
+            for p in sorted((ROOT / "vectors/task-acceptance/0.1").glob("*.json"))
+        ]
+        (temp / "vectors.json").write_text(json.dumps(vectors))
+        script = """import base64, json
+from importlib.resources import files
+import sm_arp
+cap = json.loads(files("sm_arp").joinpath("schemas/capabilities.json").read_text())
+assert sm_arp.__version__ == cap["packages"]["python"]["version"]
+assert callable(sm_arp.TaskLog.decide)
+for v in json.load(open("vectors.json")):
+    c = v["context"]
+    c["artifacts"] = {k:base64.b64decode(x) for k,x in c.get("artifacts",{}).items()}
+    r = sm_arp.verify_exchange(v["bundle"], **c)
+    for k, expected in v["expected"].items():
+        assert getattr(r,k) == expected, (v["id"],r)
+print("Installed wheel verified all task vectors outside the checkout.")
+"""
+        subprocess.run([str(python), "-I", "-c", script], cwd=temp, check=True)
+
+
+if __name__ == "__main__":
+    main()
