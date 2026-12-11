@@ -132,8 +132,15 @@ the exchange with a signed log checkpoint and a monitored latest-bundle map.
 The monitor replays the submitted event log and checks its map projection.
 This supports a historical statement about the latest **registered** bundle
 at that checkpoint; a later registered dispute supersedes that view. It does
-not prove that every party submitted every record, that no other log has a
-newer record, or that the reference producer can operate at global scale.
+not prove that every party submitted every record or that no other log has a
+newer record.
+
+An experimental Python [evaluator attestation](spec/task-evaluation/0.1/spec.md)
+binds one criterion to a selected delivery, artifact digests, evaluator key,
+implementation and input commitments, and evidence references. A relying
+party pins the evaluator policy and supplies evidence bytes. This assurance
+is reported separately from recipient acceptance; an attested pass remains
+the evaluator's signed claim, not proof that its check was executed correctly.
 
 ## 8. Verifiable Reputation: From Receipts to Standing
 
@@ -168,7 +175,7 @@ Items deferred from v0.1, in rough priority order:
 3. **A normative reputation profile.** The model in §8 ships as the `sm_arp.vrp` library; promote it to a published profile spec alongside the receipt spec, with its own conformance vectors.
 4. **An ARP ↔ AAE binding** (§9, `spec.md` §16): whether a receipt names the sm-aae verdict that authorized its action, how the two signer identities are tied, and whether a shared checkpoint covers both. None of this exists yet.
 5. **Published-spec governance.** Maintain the canonical working draft in this repository and the public overview at `agencyreceipts.ai`; establish the planned conformance registry separately.
-6. **Independent task-profile validation.** Follow the [task scale roadmap](docs/task-scale-scope.md) from the experimental checkpoint proof through cross-language verification, evaluator evidence, privacy and measured deployments. Publish external conformance results before claiming independent adoption or real-world task assurance.
+6. **Independent task-profile validation.** Follow the [task assurance roadmap](docs/task-assurance-roadmap.md) from the experimental checkpoint proof through cross-language verification, evaluator evidence, privacy and external validation. Publish external conformance results before claiming independent adoption or real-world task assurance.
 
 ## 11. Related Packages
 

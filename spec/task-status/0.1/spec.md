@@ -102,4 +102,4 @@ to another log. The monitor verifies the event-to-map projection, not the
 signatures of every historical bundle. Key rotation, cross-checkpoint
 consistency, gossip and equivocation detection, durable storage, sharding,
 retention, privacy, service failure behavior and independent implementations
-remain [roadmap work](../../../docs/task-scale-scope.md).
+remain [roadmap work](../../../docs/task-assurance-roadmap.md).

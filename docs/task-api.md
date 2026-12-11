@@ -118,8 +118,23 @@ Without enough caller-trusted monitors, `accepted_as_of` is `None` even when the
 operator signature and inclusion paths verify. The caller supplies a trusted local
 time and freshness limit; the proof's timestamp is operator asserted. See the
 [experimental profile](../spec/task-status/0.1/spec.md) for the exact claim and
-limitations. This in-memory implementation is neither a durable transparency
-service nor a measured high-throughput system.
+limitations. This in-memory implementation does not persist its log.
+
+## Experimental evaluator attestation: Python
+
+`sm_arp.task_evaluator` offers `evaluator_policy_digest`, `issue_evaluation`,
+and `verify_evaluations`. The caller holds a policy that names permitted
+evaluator `did:key` values and implementation, input and environment digests
+for every agreement criterion. Pin its digest independently; pass it as
+`trusted_policy_digest` to verification. The evaluator signs one statement for
+one criterion and delivery. Supply artifact bytes and any separate evidence
+bytes when verifying.
+
+`EvaluatorAssurance.assurance` is `attested_pass`, `attested_fail`, `unknown`,
+or `invalid`. Inspect `criteria` for missing, stale or unavailable evidence and
+`exchange` for the separate recipient-acceptance result. An attested pass is
+an authenticated evaluator claim; the SDK does not run the evaluator. See the
+[profile](../spec/task-evaluation/0.1/spec.md) for wire fields and trust rules.
 
 ## Capability matrix
 
@@ -131,6 +146,7 @@ service nor a measured high-throughput system.
 | Injected Ed25519 signer | Yes | Yes |
 | SQLite task storage and durable decision helper | Yes | No |
 | Experimental registered-task status proof | In-memory reference | No |
+| Experimental criterion evaluator attestation | Yes | No |
 | Optional post-quantum verification | With `pq` extra and trust inputs | Hybrid receipts / PQ requirements rejected |
 | Base reversal verification | Yes, with originals | Unsupported |
 
