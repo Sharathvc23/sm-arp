@@ -15,6 +15,7 @@ from jsonschema import Draft202012Validator
 
 from .bounded_json import loads, snapshot
 from .identity import Identity
+from .interop.agent_receipts import GrantResolver, KeyBindings, reference, verify_external
 from .receipts import build_action, chain_link, issue_receipt, verify_freshness, verify_receipt
 from .vrp import is_corroborated
 
@@ -145,6 +146,7 @@ def record_delivery(
     agreement: dict[str, Any],
     *,
     artifacts: list[dict[str, Any]],
+    external_receipts: list[dict[str, str]] | None = None,
     revision: int = 1,
     previous_delivery: str | None = None,
     grant_id: str | None = None,
@@ -165,6 +167,8 @@ def record_delivery(
     }
     if previous_delivery is not None:
         value["previous_delivery"] = previous_delivery
+    if external_receipts:
+        value["external_receipts"] = snapshot(external_receipts)
     return _issue(
         issuer,
         a["provider_principal_did"],
@@ -259,6 +263,7 @@ def export_bundle(
     decisions: Sequence[dict[str, Any]] = (),
     disputes: Sequence[dict[str, Any]] = (),
     grants: Sequence[dict[str, Any]] = (),
+    foreign_receipts: Sequence[dict[str, Any]] = (),
 ) -> dict[str, Any]:
     return cast(
         dict[str, Any],
@@ -270,7 +275,9 @@ def export_bundle(
                 "decisions": list(decisions),
                 "disputes": list(disputes),
                 "grants": list(grants),
-            }
+                **({"foreign_receipts": list(foreign_receipts)} if foreign_receipts else {}),
+            },
+            allow_floats=True,
         ),
     )
 
@@ -304,6 +311,9 @@ def verify_exchange(
     grants: Mapping[str, dict[str, Any]] | None = None,
     revocations: Sequence[dict[str, Any]] = (),
     now: datetime | None = None,
+    foreign_keys: KeyBindings | None = None,
+    foreign_grant_resolver: GrantResolver | None = None,
+    require_foreign_authority: bool = False,
     **verification: Any,
 ) -> ExchangeResult:
     """Verify supplied evidence only; no network, key enrollment, or validator execution."""
@@ -317,17 +327,32 @@ def verify_exchange(
         "time": "live_window" if now is not None else "issuer_asserted",
     }
     try:
+        _need(isinstance(require_foreign_authority, bool), "invalid_foreign_policy")
         allowed = {"pq_policy", "pq_key_resolver", "pq_binding_store"}
         _need(not (verification.keys() - allowed), "unsupported_verification_option")
-        b = loads(bundle) if isinstance(bundle, str | bytes) else snapshot(bundle)
+        b = (
+            loads(bundle, allow_floats=True)
+            if isinstance(bundle, str | bytes)
+            else snapshot(bundle, allow_floats=True)
+        )
         _need(isinstance(b, dict), "invalid_bundle")
         _need(
-            set(b) == {"format", "agreement", "deliveries", "decisions", "disputes", "grants"},
+            set(b) - {"foreign_receipts"}
+            == {"format", "agreement", "deliveries", "decisions", "disputes", "grants"},
             "invalid_bundle",
         )
         _need(b["format"] == BUNDLE, "unsupported_bundle")
         for key in ("deliveries", "decisions", "disputes", "grants"):
             _need(isinstance(b[key], list) and len(b[key]) <= 64, "bundle_limit")
+        foreign = b.get("foreign_receipts", [])
+        _need(isinstance(foreign, list) and len(foreign) <= 64, "bundle_limit")
+        foreign_index: dict[str, Any] = {}
+        for entry in foreign:
+            ref = reference(entry)
+            _need(ref["digest"] not in foreign_index, "duplicate_foreign_receipt")
+            foreign_index[ref["digest"]] = entry
+        used_foreign: set[str] = set()
+        foreign_authority: list[str] = []
         held = dict(grants or {})
         seen_grants: set[str] = set()
         for grant in b["grants"]:
@@ -420,6 +445,27 @@ def verify_exchange(
                 rev not in by_revision or chain_link(by_revision[rev][0]) == h, "delivery_conflict"
             )
             by_revision[rev], by_hash[h] = (r, d), (r, d)
+            for ref in d.get("external_receipts", []):
+                _need(ref["digest"] in foreign_index, "foreign_evidence_missing")
+                external = verify_external(
+                    foreign_index[ref["digest"]],
+                    keys=foreign_keys or {},
+                    expected=ref,
+                    grant_resolver=foreign_grant_resolver,
+                    require_authority=require_foreign_authority,
+                )
+                _need(external.ok, "foreign_" + external.reason)
+                used_foreign.add(ref["digest"])
+                foreign_authority.append(external.authority)
+        _need(used_foreign == foreign_index.keys(), "unreferenced_foreign_receipt")
+        _need(not require_foreign_authority or bool(used_foreign), "foreign_evidence_required")
+        if used_foreign:
+            checks["foreign"] = "schema_and_signatures_verified"
+            checks["foreign_authority"] = (
+                "valid_at_claimed_time"
+                if all(x == "valid_at_claimed_time" for x in foreign_authority)
+                else "not_fully_checked"
+            )
         previous: str | None = None
         for rev in sorted(by_revision):
             r, d = by_revision[rev]

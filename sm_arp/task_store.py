@@ -13,7 +13,7 @@ from .task_acceptance import ExchangeResult, payload, verify_exchange
 
 class TaskLog(ReceiptLog):
     def record(self, bundle: dict[str, Any], **options: Any) -> ExchangeResult:
-        b = snapshot(bundle)
+        b = snapshot(bundle, allow_floats=True)
         result = verify_exchange(b, **options)
         if not result.ok or result.state == "untrusted":
             raise AppendRefused("malformed", result.reason)

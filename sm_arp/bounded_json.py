@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from typing import Any
 
 MAX_BYTES = 1_048_576
@@ -24,7 +25,7 @@ def _constant(value: str) -> Any:
     raise ValueError("non_finite_number")
 
 
-def snapshot(value: Any) -> Any:
+def snapshot(value: Any, *, allow_floats: bool = False) -> Any:
     """Copy a JSON value after bounding its size, depth, and numeric domain."""
     stack = [(value, 0)]
     nodes = 0
@@ -47,8 +48,8 @@ def snapshot(value: Any) -> Any:
             if abs(item) > MAX_SAFE_INTEGER:
                 raise ValueError("unsafe_integer")
         elif isinstance(item, float):
-            # Profile payloads use integers; foreign JSON has a separate parser.
-            raise ValueError("non_integer_number")
+            if not allow_floats or not math.isfinite(item):
+                raise ValueError("unsupported_number")
         elif isinstance(item, str):
             if len(item) > MAX_BYTES:
                 raise ValueError("json_limit")
@@ -63,7 +64,7 @@ def snapshot(value: Any) -> Any:
         raise ValueError("invalid_json") from exc
 
 
-def loads(raw: str | bytes) -> Any:
+def loads(raw: str | bytes, *, allow_floats: bool = False) -> Any:
     """Parse untrusted JSON without duplicate members or silent numeric coercion."""
     if isinstance(raw, bytes):
         if len(raw) > MAX_BYTES:
@@ -72,6 +73,9 @@ def loads(raw: str | bytes) -> Any:
     if len(raw) > MAX_BYTES:
         raise ValueError("json_limit")
     try:
-        return snapshot(json.loads(raw, object_pairs_hook=_pairs, parse_constant=_constant))
+        return snapshot(
+            json.loads(raw, object_pairs_hook=_pairs, parse_constant=_constant),
+            allow_floats=allow_floats,
+        )
     except (RecursionError, UnicodeError) as exc:
         raise ValueError("invalid_json") from exc

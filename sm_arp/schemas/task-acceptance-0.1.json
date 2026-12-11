@@ -243,6 +243,54 @@
           },
           "minItems": 1,
           "maxItems": 128
+        },
+        "external_receipts": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "format": {
+                "const": "agent-receipts"
+              },
+              "version": {
+                "const": "0.7.0"
+              },
+              "canonicalization": {
+                "const": "rfc8785/full-receipt"
+              },
+              "digest": {
+                "type": "string",
+                "pattern": "^sha256:[0-9a-f]{64}$",
+                "minLength": 71,
+                "maxLength": 71
+              },
+              "issuer": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              "receipt_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "relationship": {
+                "const": "supporting_evidence"
+              }
+            },
+            "required": [
+              "format",
+              "version",
+              "canonicalization",
+              "digest",
+              "issuer",
+              "receipt_id",
+              "relationship"
+            ]
+          }
         }
       },
       "required": [
