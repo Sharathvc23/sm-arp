@@ -96,10 +96,10 @@ the verifier. Applications define and retain the task/criterion source bytes.
 |---|---|
 | `ok=false`, `state=invalid` | A supplied record, binding or required check failed |
 | `ok=true`, `state=untrusted` | Valid supplied records, but the required caller pin is missing or mismatched |
-| `state=agreed` | Verified, pinned agreement with no delivery |
+| `state=agreed` | Verified, pinned agreement with no delivery and no dispute |
 | `state=delivered` | Selected delivery has no decision |
 | `state=accepted`, `partially_accepted`, `rejected` | Decision on the selected delivery |
-| `state=disputed` | A supplied party dispute overrides the decision state |
+| `state=disputed` | A supplied party dispute overrides every other state of a pinned exchange, including an agreement with no delivery (`reason=no_delivery`) |
 | `accepted=true` | Selected state is `accepted` and all selected artifact bytes match |
 
 `ok` is not permission to treat a task as accepted. Even `state=accepted` can have
@@ -109,6 +109,14 @@ Without `now`, timestamps are issuer assertions. With `now`, the verifier applie
 an inclusive ±300-second window to the selected decision, otherwise the selected
 delivery, otherwise the agreement. Historical inputs are not all required to fall
 inside that live window. Signed time ordering is checked in either mode.
+
+Every timestamp is an instant in years 0001–9999 in UTC. One whose offset carries
+it past either end is unparseable: on a record or grant it fails verification, and
+on a revocation it is treated as earlier, as rule 3 says. A carried grant that no
+record names is checked as a receipt only; its expiry is read when a record relies
+on it.
+
+`reason` is a short code. It never carries text from a parser or decoder.
 
 ## Caller responsibilities and bounds
 

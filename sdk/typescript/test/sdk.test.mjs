@@ -20,6 +20,8 @@ import {
   auditAndWitnessStatus,
   statusMerkleRoot,
   verifyStatusInclusion,
+  issueDispute,
+  issueReceipt,
 } from "../dist/index.js";
 import { keyFromDid, publicKey } from "../dist/crypto.js";
 const root = new URL("../../../", import.meta.url);
@@ -312,5 +314,99 @@ test("UTF-8 BOM and malformed byte sequences do not change the parser contract",
   assert.throws(() => parseJson(Buffer.from([239, 187, 191, 123, 125])));
   assert.throws(() =>
     parseJson(Buffer.from([123, 34, 120, 34, 58, 34, 192, 175, 34, 125])),
+  );
+});
+
+test("cases the Python and Node verifiers once answered differently", () => {
+  const path = "vectors/task-acceptance/0.1/accepted.json",
+    requester = new Identity(Buffer.alloc(32, "r")),
+    provider = new Identity(Buffer.alloc(32, "p")),
+    at = read(path).bundle.agreement.issued_at;
+  const resign = (r, id) =>
+    (r.signature = id.sign(canonicalReceipt(r)).toString("base64"));
+
+  // A post-quantum member is refused by presence, whatever its value.
+  for (const member of [null, 0, false, "", {}]) {
+    const v = read(path),
+      d = v.bundle.deliveries[0];
+    d.extensions["stellarminds.ai.hybrid_signatures"] = member;
+    resign(d, provider);
+    assert.equal(
+      verifyExchange(v.bundle, ctx(v.context)).reason,
+      "unsupported_pq",
+    );
+  }
+
+  // A dispute stands whether or not anything was delivered.
+  const open = read(path);
+  open.bundle.deliveries = [];
+  open.bundle.decisions = [];
+  const pin = { expected_agreement: open.context.expected_agreement };
+  assert.equal(verifyExchange(open.bundle, pin).state, "agreed");
+  open.bundle.disputes = [
+    issueDispute(provider, open.bundle.agreement, {
+      target: chainLink(open.bundle.agreement),
+      evidence_digests: [open.context.expected_agreement],
+      issued_at: at,
+    }),
+  ];
+  const disputed = verifyExchange(open.bundle, pin);
+  assert.deepEqual(
+    [disputed.ok, disputed.accepted, disputed.state, disputed.reason],
+    [true, false, "disputed", "no_delivery"],
+  );
+
+  // A carried grant nothing relies on is a well-formed receipt whatever its
+  // expiry says; the same text on a grant an action relies on authorizes nothing.
+  const spare = read(path);
+  spare.bundle.grants.push(
+    issueReceipt(provider, {
+      principal_did: provider.did,
+      issued_at: at,
+      action: {
+        category: "authority_granted",
+        human_summary: "A grant no record names.",
+        outcome: "completed",
+        machine_payload: {
+          granted_to_did: requester.did,
+          granted_scope: ["message_sent"],
+          grant_expires_at: "2027-02-29T00:00:00Z",
+        },
+      },
+    }),
+  );
+  assert.equal(verifyExchange(spare.bundle, ctx(spare.context)).accepted, true);
+  const relied = read(path),
+    grant = relied.bundle.grants[0];
+  grant.action.machine_payload.grant_expires_at = "2027-02-29T00:00:00Z";
+  resign(grant, requester);
+  assert.equal(
+    verifyExchange(relied.bundle, ctx(relied.context)).reason,
+    "receipt_authority_chain",
+  );
+
+  // A revocation whose time is past year 9999 in UTC cannot be read, so it
+  // counts as earlier than the action.
+  const revoked = read(path),
+    revocation = issueReceipt(requester, {
+      principal_did: requester.did,
+      issued_at: at,
+      action: {
+        category: "authority_revoked",
+        human_summary: "Withdraw task authority.",
+        outcome: "completed",
+        machine_payload: {
+          revokes_receipt_id: revoked.bundle.grants[0].receipt_id,
+        },
+      },
+    });
+  revocation.issued_at = "9999-12-31T23:59:59-01:00";
+  resign(revocation, requester);
+  assert.equal(
+    verifyExchange(revoked.bundle, {
+      ...ctx(revoked.context),
+      revocations: [revocation],
+    }).reason,
+    "receipt_authority_chain",
   );
 });

@@ -29,7 +29,11 @@ function execute(request) {
     c = { ...request.context };
   if (operation === "canonicalize")
     return { canonical: canonical(input, true).toString() };
-  if (operation === "receipt.hash") return { digest: chainLink(input) };
+  if (operation === "receipt.hash") {
+    if (!input || typeof input !== "object" || Array.isArray(input))
+      throw new Error("invalid_request");
+    return { digest: chainLink(input) };
+  }
   if (c.foreign_keys)
     c.foreign_keys = new Map(
       c.foreign_keys.map((x) => [
@@ -61,7 +65,11 @@ function execute(request) {
       ]),
     );
   if (c.grants) c.grants = new Map(Object.entries(c.grants));
-  if (c.now) c.now = new Date(c.now);
+  if (Object.hasOwn(c, "now")) {
+    if (typeof c.now !== "string" || Number.isNaN(Date.parse(c.now)))
+      throw new Error("invalid_request");
+    c.now = new Date(c.now);
+  }
   return verifyExchange(input, c);
 }
 let pending = Buffer.alloc(0);

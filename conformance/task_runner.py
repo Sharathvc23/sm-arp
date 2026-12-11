@@ -26,6 +26,8 @@ def execute(request: dict[str, Any]) -> dict[str, Any]:
     if operation == "canonicalize":
         return {"canonical": jcs.canonicalize(snapshot(value, allow_floats=True)).decode()}
     if operation == "receipt.hash":
+        if not isinstance(value, dict):
+            raise ValueError("invalid_request")
         return {"digest": chain_link(value)}
     if "foreign_keys" in context:
         context["foreign_keys"] = {

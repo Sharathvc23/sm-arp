@@ -3,7 +3,8 @@
 ## 0.9.0rc1 — task receipts and Node SDK candidate
 
 Source/build candidate; registry publication is a separate release step.
-Node package version: `0.9.0-rc.1`. Base `arp/0.1` and `arp/0.2` are unchanged.
+Node package version: `0.9.0-rc.1`. Base `arp/0.1` and `arp/0.2` are unchanged, except for
+the timestamp range under "Found by running the two SDKs against each other" below.
 
 - Add agreements, provider co-signatures, deliveries, decisions and disputes under
   `task-acceptance/0.1`; separate evidence validity from acceptance.
@@ -13,7 +14,7 @@ Node package version: `0.9.0-rc.1`. Base `arp/0.1` and `arp/0.2` are unchanged.
 - Add a standalone Node task SDK with packaged schemas and typed APIs.
 - Verify original Agent Receipts 0.7.0 evidence through full-receipt references,
   caller-bound keys and optional caller-resolved grants.
-- Add 91 shared interoperability vectors, 224 signed-body mutation cases, clean
+- Add 110 shared interoperability vectors, 224 signed-body mutation cases, clean
   wheel/npm installation checks and source/artifact manifests.
 - Reject invalid/null policy settings, invalid timestamp offsets, oversized JSON
   and supported revocation attacks consistently across the task implementations.
@@ -31,6 +32,80 @@ Node package version: `0.9.0-rc.1`. Base `arp/0.1` and `arp/0.2` are unchanged.
 Criteria remain attestations. Foreign timestamp/rotation/delegation evidence is
 unsupported; foreign chains/custody are unchecked. Node rejects PQ requirements,
 base reversals and `arp/0.1`. Independent external conformance is not established.
+
+### Found by running the two SDKs against each other
+
+More than 60,000 generated cases (validly signed task exchanges with one to three
+changes each, re-signed so the rules are reached, plus raw JSON for
+`canonicalize` and `receipt.hash`) went through `python -m conformance.task_runner`
+and `node interop/node-runner.mjs`, and the verdicts were compared. Canonical
+JSON agreed on every case. The differences below are fixed, each with a test and
+a vector under `cross-sdk/` in `interop/vectors.json`.
+
+- **A dispute filed before any delivery was dropped (both SDKs).** A pinned
+  agreement with a valid dispute and no delivery returned `state=agreed`. Rule 8 of
+  the profile says any supplied dispute makes the exchange `disputed`. It now
+  returns `state=disputed`, `reason=no_delivery`.
+- **Node accepted a record carrying a post-quantum member with a falsy value.**
+  `extensions["stellarminds.ai.hybrid_signatures"]` set to `null`, `0`, `false` or
+  `""` passed Node's check, which tested truthiness, while Python refused the
+  record at `pq_signature`. Node now refuses by presence (`unsupported_pq`).
+- **A timestamp past year 9999 or before year 0001 in UTC was read by Python and
+  refused by Node.** `9999-12-31T23:59:59-01:00` is year 10000 in UTC. Python
+  compared it as a far-future instant, so a grant with that expiry authorized and
+  a revocation with that `issued_at` revoked nothing; Node could not represent it,
+  refused the grant and treated the revocation as earlier. Both now refuse it:
+  `sm_arp.timestamps.rfc3339` raises `invalid_time`, and the base verifier's
+  parser returns no instant, so `verify_receipt` rejects such an `issued_at` at
+  `structure` and such a `grant_expires_at` at `authority_chain`. This is the one
+  change to base `arp/0.1` and `arp/0.2` verification in this release. No vector
+  was added to `vectors/arp/0.1/`, so the badge's `suite_digest` is unchanged.
+- **Node refused a carried grant that no record names when its expiry was not a
+  time.** Node asserted the schema's `format: date-time` on `grant_expires_at` for
+  every `authority_granted` receipt; Python reads the format as an annotation and
+  reads the expiry when an action relies on the grant. Node now does the same, so
+  `checkReceipt` and `verify_receipt` agree on a grant receipt. A grant with such
+  an expiry still authorizes nothing in either SDK.
+- **Reasons.** Python reported `malformed_exchange` for faults its own helpers
+  had named (`invalid_profile`, `category_mismatch`, `outcome_mismatch`,
+  `invalid_time`); it now reports the code, as Node does. In the other direction,
+  `verify_evaluations` and `verify_task_status` returned the text of any
+  `ValueError` as `reason`, including decoder messages that quote the input
+  (`'utf-8' codec can't decode byte 0xff ...`). A reason is now always a code;
+  anything else becomes `malformed_evaluation` or `malformed_status_proof`.
+- **The interop checker miscounted replies.** `interop/check.py` split runner
+  output with `str.splitlines`, which also breaks on U+2028, U+2029 and U+0085.
+  RFC 8785 leaves those unescaped and the Node runner prints them raw, so a
+  vector containing one would have failed as "expected N replies, got N+1". It
+  splits on the line feed only, and `canonical/line-separators` covers it.
+- **`receipt.hash` of something that is not a receipt.** The Python runner
+  answered `invalid_request` for most non-objects and the hash of `{}` for `[]`
+  and `""`; the Node runner hashed whatever it was given. Both now answer
+  `invalid_request`. The Node runner also answers `invalid_request` for a `now`
+  that is not a timestamp string, as the Python runner did.
+
+Found by reading, in the Python-only experimental modules:
+
+- **Detached signatures had sixteen accepted spellings.** Checkpoint, monitor and
+  evaluator signatures were decoded with a lenient base64 decoder. They now need
+  the canonical spelling, as a receipt's own signature has since 0.6.1. Before,
+  a respelled copy of a valid evaluator statement beside the original was reported
+  as `conflicting_evaluations`.
+- **The log could be its own monitor.** A caller that listed the log's key among
+  `trusted_monitors` got `coverage=monitored_task_bundles` from an attestation the
+  log signed itself. The log's key no longer counts toward the threshold.
+- **A signed `fail` was downgraded when its evidence was not supplied.** The
+  spec keeps assurance `unknown` for a `pass` whose evidence is unavailable; the
+  code did the same for a `fail`, so a failing evaluator that cited a log the
+  caller did not hold produced `unknown` where one that cited nothing produced
+  `attested_fail`. A signed `fail` now stands. Supplied evidence bytes that do
+  not match their digest are `invalid` even when other evidence is missing.
+
+Still different between the SDKs, by design: Node refuses `arp/0.1` grants, base
+reversals and any post-quantum member. Reasons for an invalid grant still differ
+in places (`receipt_authority_chain` in Python, `invalid_grant` or
+`receipt_structure` in Node); the interop contract pins `ok`, `accepted` and
+`state`, not `reason`.
 
 
 ## 0.8.0 — the library rejects every receipt the schemas reject
