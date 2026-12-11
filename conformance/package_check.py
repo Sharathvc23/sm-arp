@@ -58,16 +58,32 @@ def main() -> None:
         script = """import base64, json
 from importlib.resources import files
 import sm_arp
+from sm_arp.task_status import TaskStatusLog, audit_and_witness, verify_task_status
 cap = json.loads(files("sm_arp").joinpath("schemas/capabilities.json").read_text())
 assert sm_arp.__version__ == cap["packages"]["python"]["version"]
 assert callable(sm_arp.TaskLog.decide)
-for v in json.load(open("vectors.json")):
+vectors = json.load(open("vectors.json"))
+for v in vectors:
     c = v["context"]
     c["artifacts"] = {k:base64.b64decode(x) for k,x in c.get("artifacts",{}).items()}
     r = sm_arp.verify_exchange(v["bundle"], **c)
     for k, expected in v["expected"].items():
         assert getattr(r,k) == expected, (v["id"],r)
-print("Installed wheel verified all task vectors outside the checkout.")
+accepted = next(v for v in vectors if v["id"] == "accepted")
+log_key = sm_arp.Identity.from_seed(b"l" * 32)
+monitor_key = sm_arp.Identity.from_seed(b"m" * 32)
+log = TaskStatusLog(log_key)
+log.register_bundle(accepted["bundle"])
+proof = log.prove(accepted["context"]["expected_agreement"])
+proof["monitors"].append(audit_and_witness(
+    log.events(), proof["checkpoint"], trusted_log_did=log_key.did, monitor=monitor_key
+))
+status = verify_task_status(
+    accepted["bundle"], proof, **accepted["context"],
+    trusted_log_did=log_key.did, trusted_monitors=[monitor_key.did]
+)
+assert status.proof_valid and status.accepted_as_of is True, status
+print("Installed wheel verified task vectors and experimental status proof.")
 """
         subprocess.run([str(python), "-I", "-c", script], cwd=temp, check=True)
         subprocess.run(

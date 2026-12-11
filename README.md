@@ -47,8 +47,12 @@ Ed25519 signatures under a fixed classical policy. See the
 Start with the [runnable Python and Node examples](examples/README.md),
 [task contract](spec/task-acceptance/0.1/spec.md), [API reference](docs/task-api.md),
 [foreign adapter](docs/agent-receipts-interop.md) and [interoperability kit](interop/README.md).
-The [scale roadmap](docs/task-scale-scope.md) scopes checkpointed status, independent
-criterion evidence, privacy, and a reference service; those are proposed work.
+The experimental Python [task status proof](spec/task-status/0.1/spec.md) adds a
+signed checkpoint, latest registered task-bundle view, and monitor replay. It
+reports accepted status only as of that checkpoint and within registered bundles;
+it does not establish complete submission or production scale. The
+[scale roadmap](docs/task-scale-scope.md) covers independent criterion evidence,
+privacy, durable services, cross-language verification, and measured capacity.
 Python includes atomic `TaskLog` decision retries. Node does not implement SQLite
 storage, reversals or post-quantum verification. See the
 [capability matrix](docs/task-api.md#capability-matrix).

@@ -7,6 +7,7 @@
   },
   "wire": {"python": ["arp/0.1", "arp/0.2"], "typescript": ["arp/0.2"]},
   "profiles": ["task-acceptance/0.1"],
+  "experimental_profiles": {"python": ["task-status/0.1"], "typescript": []},
   "bundles": ["arp.task-exchange/0.1"],
   "policies": ["artifact-and-criteria/0.1"],
   "runner": "arp.interop-runner/0.1",

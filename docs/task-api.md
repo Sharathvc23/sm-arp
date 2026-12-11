@@ -100,6 +100,27 @@ pending bundle and decision content; competing changed decisions raise
 `AppendRefused` with reason `rewrite`. Conflicting supplied decisions are rejected.
 `decision_for(agreementHash, deliveryHash)` retrieves the held decision or `None`.
 
+## Experimental task status proof: Python
+
+`sm_arp.task_status.TaskStatusLog(signer)` is an in-memory reference producer.
+Call `register_bundle(bundle)` to append a validated exchange, then `prove(agreement_hash)`
+to get a signed checkpoint with event and latest-task map inclusion paths. A separate
+monitor can call `audit_and_witness(log.events(), proof["checkpoint"],
+trusted_log_did=..., monitor=...)` after replaying the complete presented event log.
+For subsequent checks, pass its held `previous_checkpoint=...` to detect
+rewritten history. Attach its attestation to `proof["monitors"]`.
+
+`verify_task_status(bundle, proof, expected_agreement=..., expected_delivery=...,
+artifacts=..., trusted_log_did=..., trusted_monitors=..., checked_at=...,
+max_checkpoint_age_seconds=...)` returns `TaskStatusResult`. Inspect `proof_valid`,
+`accepted_as_of`, `coverage`, `observed_as_of`, and the nested `exchange` result.
+Without enough caller-trusted monitors, `accepted_as_of` is `None` even when the
+operator signature and inclusion paths verify. The caller supplies a trusted local
+time and freshness limit; the proof's timestamp is operator asserted. See the
+[experimental profile](../spec/task-status/0.1/spec.md) for the exact claim and
+limitations. This in-memory implementation is neither a durable transparency
+service nor a measured high-throughput system.
+
 ## Capability matrix
 
 | Capability | Python | Node |
@@ -109,6 +130,7 @@ pending bundle and decision content; competing changed decisions raise
 | Task profile / foreign adapter | Yes | Yes |
 | Injected Ed25519 signer | Yes | Yes |
 | SQLite task storage and durable decision helper | Yes | No |
+| Experimental registered-task status proof | In-memory reference | No |
 | Optional post-quantum verification | With `pq` extra and trust inputs | Hybrid receipts / PQ requirements rejected |
 | Base reversal verification | Yes, with originals | Unsupported |
 
