@@ -25,6 +25,8 @@ Node package version: `0.9.0-rc.1`. Base `arp/0.1` and `arp/0.2` are unchanged.
   authenticated peer comparison and offline-verifiable fork evidence.
 - Add atomic signed registration acknowledgments and index-conflict challenges;
   feed silence remains unresolved without separate availability evidence.
+- Add private, immutable monitor publication exports with crash reconciliation,
+  offline verification and fork-evidence preservation for external operators.
 
 Criteria remain attestations. Foreign timestamp/rotation/delegation evidence is
 unsupported; foreign chains/custody are unchecked. Node rejects PQ requirements,

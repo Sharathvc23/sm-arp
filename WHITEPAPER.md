@@ -136,8 +136,10 @@ It also offers a [durable reference monitor](docs/task-status-monitor.md) that
 fetches checkpoint-pinned event pages, checks continuity and map projection,
 stores verified history before signing, and compares a separately held peer
 checkpoint. Signed registration acknowledgments make a conflicting event at a
-promised index demonstrable. Independent external operation and complete
-submission remain outside the current implementation.
+promised index demonstrable. The monitor can export signed checkpoint-attestation
+pairs and fork evidence to operator-controlled, immutable files, then reconcile
+them after a crash. Independent external operation and complete submission
+remain outside the current implementation.
 This supports a historical statement about the latest **registered** bundle
 at that checkpoint; a later registered dispute supersedes that view. It does
 not prove that every party submitted every record or that no other log has a

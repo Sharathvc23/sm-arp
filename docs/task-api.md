@@ -131,6 +131,13 @@ atomically records a bundle and signs an index/deadline promise;
 unresolved and invalid evidence. A conflict is independently checkable with
 `verify_status_conflict`.
 
+`publish_status_evidence(monitor, private_directory)` reconciles every stored
+checkpoint-attestation publication and fork artifact to immutable files.
+`verify_status_publication(value, trusted_log_did=...,
+trusted_monitor_did=...)` checks both signatures and their digest binding.
+The CLI exposes `--publish-dir`, `publish`, and `verify-publication`; it leaves
+delivery of the private export to the external operator.
+
 `verify_task_status(bundle, proof, expected_agreement=..., expected_delivery=...,
 artifacts=..., trusted_log_did=..., trusted_monitors=..., checked_at=...,
 max_checkpoint_age_seconds=...)` returns `TaskStatusResult`. Inspect `proof_valid`,
