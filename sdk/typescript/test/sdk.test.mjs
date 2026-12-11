@@ -16,6 +16,10 @@ import {
   evaluatorPolicyDigest,
   issueEvaluation,
   verifyEvaluations,
+  verifyTaskStatus,
+  auditAndWitnessStatus,
+  statusMerkleRoot,
+  verifyStatusInclusion,
 } from "../dist/index.js";
 import { keyFromDid, publicKey } from "../dist/crypto.js";
 const root = new URL("../../../", import.meta.url);
@@ -38,6 +42,107 @@ for (const name of readdirSync(new URL("vectors/task-acceptance/0.1/", root))) {
   });
 }
 const evaluatorVectors = read("vectors/task-evaluation/0.1/python-signed.json");
+const statusVectors = read("vectors/task-status/0.1/python-signed.json");
+const statusBundle = read("vectors/task-acceptance/0.1/accepted.json").bundle;
+for (const item of statusVectors.cases) {
+  test(`Python status vector: ${item.id}`, () => {
+    const result = verifyTaskStatus(item.bundle ?? statusBundle, item.proof, {
+      ...ctx(statusVectors.context),
+      trusted_log_did: item.trusted_log_did ?? statusVectors.log_id,
+      trusted_monitors: item.trusted_monitors ?? [statusVectors.monitor_id],
+      min_monitors: item.min_monitors ?? 1,
+      checked_at: new Date(statusVectors.checked_at),
+      max_checkpoint_age_seconds:
+        item.max_checkpoint_age_seconds ??
+        statusVectors.max_checkpoint_age_seconds,
+    });
+    for (const [key, value] of Object.entries(item.expected))
+      assert.deepEqual(result[key], value, key);
+    for (const [key, value] of Object.entries(item.expected_exchange))
+      assert.deepEqual(result.exchange[key], value, `exchange.${key}`);
+  });
+}
+test("Node monitor replays Python checkpoints and signs identical attestations", () => {
+  const options = {
+    trusted_log_did: statusVectors.log_id,
+    monitor: new Identity(Buffer.alloc(32, "m")),
+  };
+  assert.deepEqual(
+    auditAndWitnessStatus(
+      statusVectors.historical_events,
+      statusVectors.historical_checkpoint,
+      options,
+    ),
+    statusVectors.historical_monitor,
+  );
+  assert.deepEqual(
+    auditAndWitnessStatus(
+      statusVectors.current_events,
+      statusVectors.current_checkpoint,
+      {
+        ...options,
+        previous_checkpoint: statusVectors.historical_checkpoint,
+      },
+    ),
+    statusVectors.current_monitor,
+  );
+  assert.throws(
+    () => auditAndWitnessStatus([], statusVectors.current_checkpoint, options),
+    /incomplete_event_log/,
+  );
+  const tampered = structuredClone(statusVectors.current_events);
+  tampered[0].bundle_digest = "sha256:" + "0".repeat(64);
+  assert.throws(
+    () =>
+      auditAndWitnessStatus(
+        tampered,
+        statusVectors.current_checkpoint,
+        options,
+      ),
+    /checkpoint_projection_mismatch/,
+  );
+  assert.throws(
+    () =>
+      auditAndWitnessStatus(
+        statusVectors.rewritten_events,
+        statusVectors.rewritten_checkpoint,
+        {
+          ...options,
+          previous_checkpoint: statusVectors.historical_checkpoint,
+        },
+      ),
+    /inconsistent_history/,
+  );
+});
+test("Node verifies Python RFC 9162 inclusion paths", () => {
+  for (const item of statusVectors.merkle_cases) {
+    const value = Buffer.from(item.value, "base64");
+    assert.equal(
+      verifyStatusInclusion(value, item.index, item.size, item.path, item.root),
+      true,
+      `${item.size}/${item.index}`,
+    );
+    assert.equal(
+      "sha256:" +
+        statusMerkleRoot(
+          Array.from({ length: item.size }, (_, i) =>
+            Buffer.from(`status event ${i}`),
+          ),
+        ).toString("hex"),
+      item.root,
+    );
+    assert.equal(
+      verifyStatusInclusion(
+        Buffer.from("tampered"),
+        item.index,
+        item.size,
+        item.path,
+        item.root,
+      ),
+      false,
+    );
+  }
+});
 const evaluatorBundle = read(
   "vectors/task-acceptance/0.1/accepted.json",
 ).bundle;

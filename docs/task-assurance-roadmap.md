@@ -30,6 +30,11 @@ a named checkpoint without trusting the party that handed it the bundle.
 
 ## Workstream 1: checkpointed task status
 
+The experimental Python producer and Python/Node verifiers now share frozen
+positive and adversarial cases. Node can replay and attest the presented log;
+durable operation, independent monitors, and cross-deployment validation remain
+open.
+
 **Deliverable:** a versioned, detached status-proof profile and independent
 reference verifier. A proof names a task, a log or transparency service, its
 registration policy, a signed checkpoint, the records observed through that

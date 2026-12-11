@@ -31,6 +31,7 @@ def inventory() -> dict[str, Any]:
         "sm_arp/schemas/*.json",
         "vectors/task-acceptance/**/*.json",
         "vectors/task-evaluation/**/*.json",
+        "vectors/task-status/**/*.json",
         "vectors/agent-receipts/**/*.json",
         "sdk/typescript/src/*.ts",
         "sm_arp/*.py",
