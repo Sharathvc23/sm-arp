@@ -1,0 +1,695 @@
+{
+  "format": "arp.task-evaluation-vectors/0.1",
+  "bundle_ref": "task-acceptance/0.1/accepted",
+  "policy": {
+    "format": "arp.task-evaluator-policy/0.1",
+    "rules": {
+      "check-1": {
+        "evaluators": [
+          "did:key:z6MktsLs7ByDkjGWBmDQMgZin2gPpd2H4i8PWmz1qVua7dmq"
+        ],
+        "implementation_digest": "sha256:9bbd256d730f8c756c5243372b26f619d173fa2f6e68620ed6a6c7a81e10960b",
+        "input_digest": "sha256:c732a13ea71dccbb32afde765d9e893e75b2f57a1cf64da35527b651236af668",
+        "environment_digest": "sha256:6a129070f32f14d723ed25cb71a8b02a61c8e948f2592d13df3f7cba8fe656c1"
+      }
+    }
+  },
+  "trusted_policy_digest": "sha256:24e9ef8b0e8c5ec9438ee84257b2c5a3d07411aaf7bd5877666aa987fca31d73",
+  "context": {
+    "expected_agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+    "expected_delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+    "artifacts": {
+      "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886": "dmVyaWZpZWQgYXJ0aWZhY3QK"
+    }
+  },
+  "checked_at": "2026-12-11T01:01:00Z",
+  "max_age_seconds": 120,
+  "cases": [
+    {
+      "id": "pass",
+      "evaluations": [
+        {
+          "format": "arp.task-evaluation/0.1",
+          "policy_digest": "sha256:24e9ef8b0e8c5ec9438ee84257b2c5a3d07411aaf7bd5877666aa987fca31d73",
+          "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+          "delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+          "task_id": "task-1",
+          "criterion_id": "check-1",
+          "description_digest": "sha256:1ad7289d95ab6374001c575f89e4c52dec941c721813fa27a9d6bb7dca243fba",
+          "artifact_digests": [
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+          ],
+          "evaluator_did": "did:key:z6MktsLs7ByDkjGWBmDQMgZin2gPpd2H4i8PWmz1qVua7dmq",
+          "verifier": "human-review",
+          "verifier_version": "1",
+          "implementation_digest": "sha256:9bbd256d730f8c756c5243372b26f619d173fa2f6e68620ed6a6c7a81e10960b",
+          "input_digest": "sha256:c732a13ea71dccbb32afde765d9e893e75b2f57a1cf64da35527b651236af668",
+          "environment_digest": "sha256:6a129070f32f14d723ed25cb71a8b02a61c8e948f2592d13df3f7cba8fe656c1",
+          "result": "pass",
+          "evidence_digests": [
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+          ],
+          "observed_at": "2026-12-11T01:00:00Z",
+          "signature": "3rFMr3L5vmBdm2qp57YJ+557gVqaaGgMV0F7u67K3f2wjt/QbmXonJ86dsKwHa84dLn7TZMZn+gl2k7gaM9XCA=="
+        }
+      ],
+      "expected": {
+        "ok": true,
+        "assurance": "attested_pass",
+        "reason": "verified_evaluator_claims",
+        "criteria": {
+          "check-1": "attested_pass"
+        }
+      }
+    },
+    {
+      "id": "absent",
+      "evaluations": [],
+      "expected": {
+        "ok": true,
+        "assurance": "unknown",
+        "reason": "evaluator_evidence_incomplete",
+        "criteria": {
+          "check-1": "missing"
+        }
+      }
+    },
+    {
+      "id": "fail",
+      "evaluations": [
+        {
+          "format": "arp.task-evaluation/0.1",
+          "policy_digest": "sha256:24e9ef8b0e8c5ec9438ee84257b2c5a3d07411aaf7bd5877666aa987fca31d73",
+          "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+          "delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+          "task_id": "task-1",
+          "criterion_id": "check-1",
+          "description_digest": "sha256:1ad7289d95ab6374001c575f89e4c52dec941c721813fa27a9d6bb7dca243fba",
+          "artifact_digests": [
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+          ],
+          "evaluator_did": "did:key:z6MktsLs7ByDkjGWBmDQMgZin2gPpd2H4i8PWmz1qVua7dmq",
+          "verifier": "human-review",
+          "verifier_version": "1",
+          "implementation_digest": "sha256:9bbd256d730f8c756c5243372b26f619d173fa2f6e68620ed6a6c7a81e10960b",
+          "input_digest": "sha256:c732a13ea71dccbb32afde765d9e893e75b2f57a1cf64da35527b651236af668",
+          "environment_digest": "sha256:6a129070f32f14d723ed25cb71a8b02a61c8e948f2592d13df3f7cba8fe656c1",
+          "result": "fail",
+          "evidence_digests": [],
+          "observed_at": "2026-12-11T01:00:00Z",
+          "signature": "T4eSmuV2fycaxbNyZmpHqJTK3nB9h5DJx1vCNL6UinE5We3pBQQNpP+xlYgpk4fiAwhQJyfPkoKxon44mYWrAQ=="
+        }
+      ],
+      "expected": {
+        "ok": true,
+        "assurance": "attested_fail",
+        "reason": "evaluator_reported_fail",
+        "criteria": {
+          "check-1": "attested_fail"
+        }
+      }
+    },
+    {
+      "id": "not-checked",
+      "evaluations": [
+        {
+          "format": "arp.task-evaluation/0.1",
+          "policy_digest": "sha256:24e9ef8b0e8c5ec9438ee84257b2c5a3d07411aaf7bd5877666aa987fca31d73",
+          "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+          "delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+          "task_id": "task-1",
+          "criterion_id": "check-1",
+          "description_digest": "sha256:1ad7289d95ab6374001c575f89e4c52dec941c721813fa27a9d6bb7dca243fba",
+          "artifact_digests": [
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+          ],
+          "evaluator_did": "did:key:z6MktsLs7ByDkjGWBmDQMgZin2gPpd2H4i8PWmz1qVua7dmq",
+          "verifier": "human-review",
+          "verifier_version": "1",
+          "implementation_digest": "sha256:9bbd256d730f8c756c5243372b26f619d173fa2f6e68620ed6a6c7a81e10960b",
+          "input_digest": "sha256:c732a13ea71dccbb32afde765d9e893e75b2f57a1cf64da35527b651236af668",
+          "environment_digest": "sha256:6a129070f32f14d723ed25cb71a8b02a61c8e948f2592d13df3f7cba8fe656c1",
+          "result": "not_checked",
+          "evidence_digests": [],
+          "observed_at": "2026-12-11T01:00:00Z",
+          "signature": "u8w5H3RsvBsgtLLcGo4MM0rdTdFAqiFJ3/opiojsyqlFEKC8odxQ2pUvong5lqZQPf26YHle4Cf2ynKE+HWLDg=="
+        }
+      ],
+      "expected": {
+        "ok": true,
+        "assurance": "unknown",
+        "reason": "evaluator_evidence_incomplete",
+        "criteria": {
+          "check-1": "attested_not_checked"
+        }
+      }
+    },
+    {
+      "id": "missing-evidence",
+      "evaluations": [
+        {
+          "format": "arp.task-evaluation/0.1",
+          "policy_digest": "sha256:24e9ef8b0e8c5ec9438ee84257b2c5a3d07411aaf7bd5877666aa987fca31d73",
+          "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+          "delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+          "task_id": "task-1",
+          "criterion_id": "check-1",
+          "description_digest": "sha256:1ad7289d95ab6374001c575f89e4c52dec941c721813fa27a9d6bb7dca243fba",
+          "artifact_digests": [
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+          ],
+          "evaluator_did": "did:key:z6MktsLs7ByDkjGWBmDQMgZin2gPpd2H4i8PWmz1qVua7dmq",
+          "verifier": "human-review",
+          "verifier_version": "1",
+          "implementation_digest": "sha256:9bbd256d730f8c756c5243372b26f619d173fa2f6e68620ed6a6c7a81e10960b",
+          "input_digest": "sha256:c732a13ea71dccbb32afde765d9e893e75b2f57a1cf64da35527b651236af668",
+          "environment_digest": "sha256:6a129070f32f14d723ed25cb71a8b02a61c8e948f2592d13df3f7cba8fe656c1",
+          "result": "pass",
+          "evidence_digests": [
+            "sha256:ab1375cf0fe0c6023296e4d1e2f66040b68fe5a4e4c0bf9138f35f60fd41a009"
+          ],
+          "observed_at": "2026-12-11T01:00:00Z",
+          "signature": "LuFJkMMdFKp9sGZ2dv58LBYJJa7FS6OGbGpPfoBUBbqlDDM7hD/1wGC3d9UUoZPHY6pwbvs+MfLc6C51p3RLDg=="
+        }
+      ],
+      "expected": {
+        "ok": true,
+        "assurance": "unknown",
+        "reason": "evaluator_evidence_incomplete",
+        "criteria": {
+          "check-1": "evidence_unavailable"
+        }
+      }
+    },
+    {
+      "id": "tampered-result",
+      "evaluations": [
+        {
+          "format": "arp.task-evaluation/0.1",
+          "policy_digest": "sha256:24e9ef8b0e8c5ec9438ee84257b2c5a3d07411aaf7bd5877666aa987fca31d73",
+          "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+          "delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+          "task_id": "task-1",
+          "criterion_id": "check-1",
+          "description_digest": "sha256:1ad7289d95ab6374001c575f89e4c52dec941c721813fa27a9d6bb7dca243fba",
+          "artifact_digests": [
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+          ],
+          "evaluator_did": "did:key:z6MktsLs7ByDkjGWBmDQMgZin2gPpd2H4i8PWmz1qVua7dmq",
+          "verifier": "human-review",
+          "verifier_version": "1",
+          "implementation_digest": "sha256:9bbd256d730f8c756c5243372b26f619d173fa2f6e68620ed6a6c7a81e10960b",
+          "input_digest": "sha256:c732a13ea71dccbb32afde765d9e893e75b2f57a1cf64da35527b651236af668",
+          "environment_digest": "sha256:6a129070f32f14d723ed25cb71a8b02a61c8e948f2592d13df3f7cba8fe656c1",
+          "result": "fail",
+          "evidence_digests": [
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+          ],
+          "observed_at": "2026-12-11T01:00:00Z",
+          "signature": "3rFMr3L5vmBdm2qp57YJ+557gVqaaGgMV0F7u67K3f2wjt/QbmXonJ86dsKwHa84dLn7TZMZn+gl2k7gaM9XCA=="
+        }
+      ],
+      "expected": {
+        "ok": false,
+        "assurance": "invalid",
+        "reason": "invalid_evaluation_signature",
+        "criteria": {}
+      }
+    },
+    {
+      "id": "wrong-agreement",
+      "evaluations": [
+        {
+          "format": "arp.task-evaluation/0.1",
+          "policy_digest": "sha256:24e9ef8b0e8c5ec9438ee84257b2c5a3d07411aaf7bd5877666aa987fca31d73",
+          "agreement": "sha256:d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa",
+          "delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+          "task_id": "task-1",
+          "criterion_id": "check-1",
+          "description_digest": "sha256:1ad7289d95ab6374001c575f89e4c52dec941c721813fa27a9d6bb7dca243fba",
+          "artifact_digests": [
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+          ],
+          "evaluator_did": "did:key:z6MktsLs7ByDkjGWBmDQMgZin2gPpd2H4i8PWmz1qVua7dmq",
+          "verifier": "human-review",
+          "verifier_version": "1",
+          "implementation_digest": "sha256:9bbd256d730f8c756c5243372b26f619d173fa2f6e68620ed6a6c7a81e10960b",
+          "input_digest": "sha256:c732a13ea71dccbb32afde765d9e893e75b2f57a1cf64da35527b651236af668",
+          "environment_digest": "sha256:6a129070f32f14d723ed25cb71a8b02a61c8e948f2592d13df3f7cba8fe656c1",
+          "result": "pass",
+          "evidence_digests": [
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+          ],
+          "observed_at": "2026-12-11T01:00:00Z",
+          "signature": "uDYVcILVlPtq8b3sd93SK+D6AIhEV7vp8WWF+fzDYuKyD3wRFUChjGCQF9qzFNjKg/FYSCA3ocjZWNN5BhQPCg=="
+        }
+      ],
+      "expected": {
+        "ok": false,
+        "assurance": "invalid",
+        "reason": "evaluation_binding",
+        "criteria": {}
+      }
+    },
+    {
+      "id": "wrong-delivery",
+      "evaluations": [
+        {
+          "format": "arp.task-evaluation/0.1",
+          "policy_digest": "sha256:24e9ef8b0e8c5ec9438ee84257b2c5a3d07411aaf7bd5877666aa987fca31d73",
+          "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+          "delivery": "sha256:d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa",
+          "task_id": "task-1",
+          "criterion_id": "check-1",
+          "description_digest": "sha256:1ad7289d95ab6374001c575f89e4c52dec941c721813fa27a9d6bb7dca243fba",
+          "artifact_digests": [
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+          ],
+          "evaluator_did": "did:key:z6MktsLs7ByDkjGWBmDQMgZin2gPpd2H4i8PWmz1qVua7dmq",
+          "verifier": "human-review",
+          "verifier_version": "1",
+          "implementation_digest": "sha256:9bbd256d730f8c756c5243372b26f619d173fa2f6e68620ed6a6c7a81e10960b",
+          "input_digest": "sha256:c732a13ea71dccbb32afde765d9e893e75b2f57a1cf64da35527b651236af668",
+          "environment_digest": "sha256:6a129070f32f14d723ed25cb71a8b02a61c8e948f2592d13df3f7cba8fe656c1",
+          "result": "pass",
+          "evidence_digests": [
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+          ],
+          "observed_at": "2026-12-11T01:00:00Z",
+          "signature": "5/GoegTe8HdXrkgaup3P9KPji3LbRAciHpgChLfylHTHpZhzY842sqtxNFiNYgruLy0ZyIO9b0inuLjuc6rCBQ=="
+        }
+      ],
+      "expected": {
+        "ok": false,
+        "assurance": "invalid",
+        "reason": "evaluation_binding",
+        "criteria": {}
+      }
+    },
+    {
+      "id": "wrong-criterion-digest",
+      "evaluations": [
+        {
+          "format": "arp.task-evaluation/0.1",
+          "policy_digest": "sha256:24e9ef8b0e8c5ec9438ee84257b2c5a3d07411aaf7bd5877666aa987fca31d73",
+          "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+          "delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+          "task_id": "task-1",
+          "criterion_id": "check-1",
+          "description_digest": "sha256:d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa",
+          "artifact_digests": [
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+          ],
+          "evaluator_did": "did:key:z6MktsLs7ByDkjGWBmDQMgZin2gPpd2H4i8PWmz1qVua7dmq",
+          "verifier": "human-review",
+          "verifier_version": "1",
+          "implementation_digest": "sha256:9bbd256d730f8c756c5243372b26f619d173fa2f6e68620ed6a6c7a81e10960b",
+          "input_digest": "sha256:c732a13ea71dccbb32afde765d9e893e75b2f57a1cf64da35527b651236af668",
+          "environment_digest": "sha256:6a129070f32f14d723ed25cb71a8b02a61c8e948f2592d13df3f7cba8fe656c1",
+          "result": "pass",
+          "evidence_digests": [
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+          ],
+          "observed_at": "2026-12-11T01:00:00Z",
+          "signature": "A5KESpoSUCg3ZzoSz8T//J9Mjp/bslFo1ONsjnBn+jkd+lGWBXnFRt6NFreMumY487PLB8GpjyBsf8pNPmZOBg=="
+        }
+      ],
+      "expected": {
+        "ok": false,
+        "assurance": "invalid",
+        "reason": "evaluation_binding",
+        "criteria": {}
+      }
+    },
+    {
+      "id": "wrong-artifact",
+      "evaluations": [
+        {
+          "format": "arp.task-evaluation/0.1",
+          "policy_digest": "sha256:24e9ef8b0e8c5ec9438ee84257b2c5a3d07411aaf7bd5877666aa987fca31d73",
+          "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+          "delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+          "task_id": "task-1",
+          "criterion_id": "check-1",
+          "description_digest": "sha256:1ad7289d95ab6374001c575f89e4c52dec941c721813fa27a9d6bb7dca243fba",
+          "artifact_digests": [
+            "sha256:d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa"
+          ],
+          "evaluator_did": "did:key:z6MktsLs7ByDkjGWBmDQMgZin2gPpd2H4i8PWmz1qVua7dmq",
+          "verifier": "human-review",
+          "verifier_version": "1",
+          "implementation_digest": "sha256:9bbd256d730f8c756c5243372b26f619d173fa2f6e68620ed6a6c7a81e10960b",
+          "input_digest": "sha256:c732a13ea71dccbb32afde765d9e893e75b2f57a1cf64da35527b651236af668",
+          "environment_digest": "sha256:6a129070f32f14d723ed25cb71a8b02a61c8e948f2592d13df3f7cba8fe656c1",
+          "result": "pass",
+          "evidence_digests": [
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+          ],
+          "observed_at": "2026-12-11T01:00:00Z",
+          "signature": "vhuOkkmSpYhtrK3wvpAeB6OxknsfIcN7V4HbGKaZtEtylUGl5pgXG3UX+Gmk0qIorqJ3KThf+Y8K9By3j4FoAQ=="
+        }
+      ],
+      "expected": {
+        "ok": false,
+        "assurance": "invalid",
+        "reason": "evaluation_binding",
+        "criteria": {}
+      }
+    },
+    {
+      "id": "wrong-implementation",
+      "evaluations": [
+        {
+          "format": "arp.task-evaluation/0.1",
+          "policy_digest": "sha256:24e9ef8b0e8c5ec9438ee84257b2c5a3d07411aaf7bd5877666aa987fca31d73",
+          "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+          "delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+          "task_id": "task-1",
+          "criterion_id": "check-1",
+          "description_digest": "sha256:1ad7289d95ab6374001c575f89e4c52dec941c721813fa27a9d6bb7dca243fba",
+          "artifact_digests": [
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+          ],
+          "evaluator_did": "did:key:z6MktsLs7ByDkjGWBmDQMgZin2gPpd2H4i8PWmz1qVua7dmq",
+          "verifier": "human-review",
+          "verifier_version": "1",
+          "implementation_digest": "sha256:d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa",
+          "input_digest": "sha256:c732a13ea71dccbb32afde765d9e893e75b2f57a1cf64da35527b651236af668",
+          "environment_digest": "sha256:6a129070f32f14d723ed25cb71a8b02a61c8e948f2592d13df3f7cba8fe656c1",
+          "result": "pass",
+          "evidence_digests": [
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+          ],
+          "observed_at": "2026-12-11T01:00:00Z",
+          "signature": "eTv5Lc1PibLPFKjt+XCs+XpL2eI0aMpXximMkiSqrdP+UYQUJsDlGkd8OkNKyHh7eVcQke4/f3Sf5Pgg4rHGDg=="
+        }
+      ],
+      "expected": {
+        "ok": false,
+        "assurance": "invalid",
+        "reason": "evaluation_binding",
+        "criteria": {}
+      }
+    },
+    {
+      "id": "untrusted-evaluator",
+      "evaluations": [
+        {
+          "format": "arp.task-evaluation/0.1",
+          "policy_digest": "sha256:24e9ef8b0e8c5ec9438ee84257b2c5a3d07411aaf7bd5877666aa987fca31d73",
+          "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+          "delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+          "task_id": "task-1",
+          "criterion_id": "check-1",
+          "description_digest": "sha256:1ad7289d95ab6374001c575f89e4c52dec941c721813fa27a9d6bb7dca243fba",
+          "artifact_digests": [
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+          ],
+          "evaluator_did": "did:key:z6MkvV5Gfpz2BxpLKnB7Ry1oLm3UEpEE2Q8MxGhAuPeksQm9",
+          "verifier": "human-review",
+          "verifier_version": "1",
+          "implementation_digest": "sha256:9bbd256d730f8c756c5243372b26f619d173fa2f6e68620ed6a6c7a81e10960b",
+          "input_digest": "sha256:c732a13ea71dccbb32afde765d9e893e75b2f57a1cf64da35527b651236af668",
+          "environment_digest": "sha256:6a129070f32f14d723ed25cb71a8b02a61c8e948f2592d13df3f7cba8fe656c1",
+          "result": "pass",
+          "evidence_digests": [
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+          ],
+          "observed_at": "2026-12-11T01:00:00Z",
+          "signature": "FK7mzRpxkIPIVQvMTiL18KzVFtOPefPsAu94QwyM4rxQ1gNK74p+Roq0K9WhhPpsyXdpkK1cTqgOyym9m+g5Aw=="
+        }
+      ],
+      "expected": {
+        "ok": false,
+        "assurance": "invalid",
+        "reason": "untrusted_evaluator",
+        "criteria": {}
+      }
+    },
+    {
+      "id": "stale",
+      "evaluations": [
+        {
+          "format": "arp.task-evaluation/0.1",
+          "policy_digest": "sha256:24e9ef8b0e8c5ec9438ee84257b2c5a3d07411aaf7bd5877666aa987fca31d73",
+          "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+          "delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+          "task_id": "task-1",
+          "criterion_id": "check-1",
+          "description_digest": "sha256:1ad7289d95ab6374001c575f89e4c52dec941c721813fa27a9d6bb7dca243fba",
+          "artifact_digests": [
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+          ],
+          "evaluator_did": "did:key:z6MktsLs7ByDkjGWBmDQMgZin2gPpd2H4i8PWmz1qVua7dmq",
+          "verifier": "human-review",
+          "verifier_version": "1",
+          "implementation_digest": "sha256:9bbd256d730f8c756c5243372b26f619d173fa2f6e68620ed6a6c7a81e10960b",
+          "input_digest": "sha256:c732a13ea71dccbb32afde765d9e893e75b2f57a1cf64da35527b651236af668",
+          "environment_digest": "sha256:6a129070f32f14d723ed25cb71a8b02a61c8e948f2592d13df3f7cba8fe656c1",
+          "result": "pass",
+          "evidence_digests": [
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+          ],
+          "observed_at": "2026-12-11T01:00:00Z",
+          "signature": "3rFMr3L5vmBdm2qp57YJ+557gVqaaGgMV0F7u67K3f2wjt/QbmXonJ86dsKwHa84dLn7TZMZn+gl2k7gaM9XCA=="
+        }
+      ],
+      "max_age_seconds": 30,
+      "expected": {
+        "ok": true,
+        "assurance": "unknown",
+        "reason": "evaluator_evidence_incomplete",
+        "criteria": {
+          "check-1": "stale"
+        }
+      }
+    },
+    {
+      "id": "future",
+      "evaluations": [
+        {
+          "format": "arp.task-evaluation/0.1",
+          "policy_digest": "sha256:24e9ef8b0e8c5ec9438ee84257b2c5a3d07411aaf7bd5877666aa987fca31d73",
+          "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+          "delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+          "task_id": "task-1",
+          "criterion_id": "check-1",
+          "description_digest": "sha256:1ad7289d95ab6374001c575f89e4c52dec941c721813fa27a9d6bb7dca243fba",
+          "artifact_digests": [
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+          ],
+          "evaluator_did": "did:key:z6MktsLs7ByDkjGWBmDQMgZin2gPpd2H4i8PWmz1qVua7dmq",
+          "verifier": "human-review",
+          "verifier_version": "1",
+          "implementation_digest": "sha256:9bbd256d730f8c756c5243372b26f619d173fa2f6e68620ed6a6c7a81e10960b",
+          "input_digest": "sha256:c732a13ea71dccbb32afde765d9e893e75b2f57a1cf64da35527b651236af668",
+          "environment_digest": "sha256:6a129070f32f14d723ed25cb71a8b02a61c8e948f2592d13df3f7cba8fe656c1",
+          "result": "pass",
+          "evidence_digests": [
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+          ],
+          "observed_at": "2026-12-11T02:00:00Z",
+          "signature": "YAi/yg36RlpE4QgGvVOghivLngQBRO0tMNZnshfhpbltrcykFMIrZl7VaDnDGDn5kqACyD4kYOxA6h8Me26pBg=="
+        }
+      ],
+      "expected": {
+        "ok": false,
+        "assurance": "invalid",
+        "reason": "future_evaluation",
+        "criteria": {}
+      }
+    },
+    {
+      "id": "conflicting",
+      "evaluations": [
+        {
+          "format": "arp.task-evaluation/0.1",
+          "policy_digest": "sha256:24e9ef8b0e8c5ec9438ee84257b2c5a3d07411aaf7bd5877666aa987fca31d73",
+          "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+          "delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+          "task_id": "task-1",
+          "criterion_id": "check-1",
+          "description_digest": "sha256:1ad7289d95ab6374001c575f89e4c52dec941c721813fa27a9d6bb7dca243fba",
+          "artifact_digests": [
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+          ],
+          "evaluator_did": "did:key:z6MktsLs7ByDkjGWBmDQMgZin2gPpd2H4i8PWmz1qVua7dmq",
+          "verifier": "human-review",
+          "verifier_version": "1",
+          "implementation_digest": "sha256:9bbd256d730f8c756c5243372b26f619d173fa2f6e68620ed6a6c7a81e10960b",
+          "input_digest": "sha256:c732a13ea71dccbb32afde765d9e893e75b2f57a1cf64da35527b651236af668",
+          "environment_digest": "sha256:6a129070f32f14d723ed25cb71a8b02a61c8e948f2592d13df3f7cba8fe656c1",
+          "result": "pass",
+          "evidence_digests": [
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+          ],
+          "observed_at": "2026-12-11T01:00:00Z",
+          "signature": "3rFMr3L5vmBdm2qp57YJ+557gVqaaGgMV0F7u67K3f2wjt/QbmXonJ86dsKwHa84dLn7TZMZn+gl2k7gaM9XCA=="
+        },
+        {
+          "format": "arp.task-evaluation/0.1",
+          "policy_digest": "sha256:24e9ef8b0e8c5ec9438ee84257b2c5a3d07411aaf7bd5877666aa987fca31d73",
+          "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+          "delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+          "task_id": "task-1",
+          "criterion_id": "check-1",
+          "description_digest": "sha256:1ad7289d95ab6374001c575f89e4c52dec941c721813fa27a9d6bb7dca243fba",
+          "artifact_digests": [
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+          ],
+          "evaluator_did": "did:key:z6MktsLs7ByDkjGWBmDQMgZin2gPpd2H4i8PWmz1qVua7dmq",
+          "verifier": "human-review",
+          "verifier_version": "1",
+          "implementation_digest": "sha256:9bbd256d730f8c756c5243372b26f619d173fa2f6e68620ed6a6c7a81e10960b",
+          "input_digest": "sha256:c732a13ea71dccbb32afde765d9e893e75b2f57a1cf64da35527b651236af668",
+          "environment_digest": "sha256:6a129070f32f14d723ed25cb71a8b02a61c8e948f2592d13df3f7cba8fe656c1",
+          "result": "fail",
+          "evidence_digests": [],
+          "observed_at": "2026-12-11T01:00:00Z",
+          "signature": "T4eSmuV2fycaxbNyZmpHqJTK3nB9h5DJx1vCNL6UinE5We3pBQQNpP+xlYgpk4fiAwhQJyfPkoKxon44mYWrAQ=="
+        }
+      ],
+      "expected": {
+        "ok": false,
+        "assurance": "invalid",
+        "reason": "conflicting_evaluations",
+        "criteria": {}
+      }
+    },
+    {
+      "id": "duplicate",
+      "evaluations": [
+        {
+          "format": "arp.task-evaluation/0.1",
+          "policy_digest": "sha256:24e9ef8b0e8c5ec9438ee84257b2c5a3d07411aaf7bd5877666aa987fca31d73",
+          "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+          "delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+          "task_id": "task-1",
+          "criterion_id": "check-1",
+          "description_digest": "sha256:1ad7289d95ab6374001c575f89e4c52dec941c721813fa27a9d6bb7dca243fba",
+          "artifact_digests": [
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+          ],
+          "evaluator_did": "did:key:z6MktsLs7ByDkjGWBmDQMgZin2gPpd2H4i8PWmz1qVua7dmq",
+          "verifier": "human-review",
+          "verifier_version": "1",
+          "implementation_digest": "sha256:9bbd256d730f8c756c5243372b26f619d173fa2f6e68620ed6a6c7a81e10960b",
+          "input_digest": "sha256:c732a13ea71dccbb32afde765d9e893e75b2f57a1cf64da35527b651236af668",
+          "environment_digest": "sha256:6a129070f32f14d723ed25cb71a8b02a61c8e948f2592d13df3f7cba8fe656c1",
+          "result": "pass",
+          "evidence_digests": [
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+          ],
+          "observed_at": "2026-12-11T01:00:00Z",
+          "signature": "3rFMr3L5vmBdm2qp57YJ+557gVqaaGgMV0F7u67K3f2wjt/QbmXonJ86dsKwHa84dLn7TZMZn+gl2k7gaM9XCA=="
+        },
+        {
+          "format": "arp.task-evaluation/0.1",
+          "policy_digest": "sha256:24e9ef8b0e8c5ec9438ee84257b2c5a3d07411aaf7bd5877666aa987fca31d73",
+          "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+          "delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+          "task_id": "task-1",
+          "criterion_id": "check-1",
+          "description_digest": "sha256:1ad7289d95ab6374001c575f89e4c52dec941c721813fa27a9d6bb7dca243fba",
+          "artifact_digests": [
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+          ],
+          "evaluator_did": "did:key:z6MktsLs7ByDkjGWBmDQMgZin2gPpd2H4i8PWmz1qVua7dmq",
+          "verifier": "human-review",
+          "verifier_version": "1",
+          "implementation_digest": "sha256:9bbd256d730f8c756c5243372b26f619d173fa2f6e68620ed6a6c7a81e10960b",
+          "input_digest": "sha256:c732a13ea71dccbb32afde765d9e893e75b2f57a1cf64da35527b651236af668",
+          "environment_digest": "sha256:6a129070f32f14d723ed25cb71a8b02a61c8e948f2592d13df3f7cba8fe656c1",
+          "result": "pass",
+          "evidence_digests": [
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+          ],
+          "observed_at": "2026-12-11T01:00:00Z",
+          "signature": "3rFMr3L5vmBdm2qp57YJ+557gVqaaGgMV0F7u67K3f2wjt/QbmXonJ86dsKwHa84dLn7TZMZn+gl2k7gaM9XCA=="
+        }
+      ],
+      "expected": {
+        "ok": true,
+        "assurance": "attested_pass",
+        "reason": "verified_evaluator_claims",
+        "criteria": {
+          "check-1": "attested_pass"
+        }
+      }
+    },
+    {
+      "id": "wrong-evidence-bytes",
+      "evaluations": [
+        {
+          "format": "arp.task-evaluation/0.1",
+          "policy_digest": "sha256:24e9ef8b0e8c5ec9438ee84257b2c5a3d07411aaf7bd5877666aa987fca31d73",
+          "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+          "delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+          "task_id": "task-1",
+          "criterion_id": "check-1",
+          "description_digest": "sha256:1ad7289d95ab6374001c575f89e4c52dec941c721813fa27a9d6bb7dca243fba",
+          "artifact_digests": [
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+          ],
+          "evaluator_did": "did:key:z6MktsLs7ByDkjGWBmDQMgZin2gPpd2H4i8PWmz1qVua7dmq",
+          "verifier": "human-review",
+          "verifier_version": "1",
+          "implementation_digest": "sha256:9bbd256d730f8c756c5243372b26f619d173fa2f6e68620ed6a6c7a81e10960b",
+          "input_digest": "sha256:c732a13ea71dccbb32afde765d9e893e75b2f57a1cf64da35527b651236af668",
+          "environment_digest": "sha256:6a129070f32f14d723ed25cb71a8b02a61c8e948f2592d13df3f7cba8fe656c1",
+          "result": "pass",
+          "evidence_digests": [
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+          ],
+          "observed_at": "2026-12-11T01:00:00Z",
+          "signature": "3rFMr3L5vmBdm2qp57YJ+557gVqaaGgMV0F7u67K3f2wjt/QbmXonJ86dsKwHa84dLn7TZMZn+gl2k7gaM9XCA=="
+        }
+      ],
+      "evidence": {
+        "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886": "d3Jvbmc="
+      },
+      "expected": {
+        "ok": false,
+        "assurance": "invalid",
+        "reason": "evidence_digest_mismatch",
+        "criteria": {}
+      }
+    },
+    {
+      "id": "wrong-policy-pin",
+      "evaluations": [
+        {
+          "format": "arp.task-evaluation/0.1",
+          "policy_digest": "sha256:24e9ef8b0e8c5ec9438ee84257b2c5a3d07411aaf7bd5877666aa987fca31d73",
+          "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+          "delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+          "task_id": "task-1",
+          "criterion_id": "check-1",
+          "description_digest": "sha256:1ad7289d95ab6374001c575f89e4c52dec941c721813fa27a9d6bb7dca243fba",
+          "artifact_digests": [
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+          ],
+          "evaluator_did": "did:key:z6MktsLs7ByDkjGWBmDQMgZin2gPpd2H4i8PWmz1qVua7dmq",
+          "verifier": "human-review",
+          "verifier_version": "1",
+          "implementation_digest": "sha256:9bbd256d730f8c756c5243372b26f619d173fa2f6e68620ed6a6c7a81e10960b",
+          "input_digest": "sha256:c732a13ea71dccbb32afde765d9e893e75b2f57a1cf64da35527b651236af668",
+          "environment_digest": "sha256:6a129070f32f14d723ed25cb71a8b02a61c8e948f2592d13df3f7cba8fe656c1",
+          "result": "pass",
+          "evidence_digests": [
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+          ],
+          "observed_at": "2026-12-11T01:00:00Z",
+          "signature": "3rFMr3L5vmBdm2qp57YJ+557gVqaaGgMV0F7u67K3f2wjt/QbmXonJ86dsKwHa84dLn7TZMZn+gl2k7gaM9XCA=="
+        }
+      ],
+      "trusted_policy_digest": "sha256:ee917ca1afc265c915496f5835509f1b54a33a35d8b81b0e26fce146a446ffdf",
+      "expected": {
+        "ok": false,
+        "assurance": "invalid",
+        "reason": "policy_not_pinned",
+        "criteria": {}
+      }
+    }
+  ]
+}

@@ -21,6 +21,13 @@ The frozen corpus has 91 cases; the mutation corpus has 224 cases per implementa
 Expect zero failures. CI also rebuilds `vectors.json` with `generate_vectors.py`
 and checks for drift. Fixture signing seeds are public test data, never production keys.
 
+The experimental [evaluator corpus](../vectors/task-evaluation/0.1/python-signed.json)
+is separate from the runner contract. Regenerate it with
+`python -m interop.generate_evaluator_vectors`. Python tests check that the
+frozen file has not drifted; Node tests verify the Python-signed pass, failure,
+missing-evidence, stale, substitution and conflict cases. A deterministic Node
+issuance test must reproduce the Python-signed pass statement byte for byte.
+
 ## Implement a runner
 
 Read one UTF-8 JSON object per line on stdin and write exactly one JSON object per

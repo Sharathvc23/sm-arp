@@ -1,6 +1,6 @@
 # Task evaluation 0.1
 
-Status: experimental Python reference profile. This is a detached evaluator
+Status: experimental Python and Node reference profile. This is a detached evaluator
 attestation for one criterion of a [task-acceptance/0.1](../../task-acceptance/0.1/spec.md)
 exchange. It does not alter the recipient's signed decision or the meaning of
 `verify_exchange(...).accepted`.
@@ -70,3 +70,10 @@ does not fetch evidence or infer its quality. `observed_at` is signer asserted;
 the caller may supply a trusted local check time and maximum age. A statement
 claimed more than five minutes in the future is refused when a check time is
 supplied.
+
+The [shared evaluator vectors](../../../vectors/task-evaluation/0.1/python-signed.json)
+cover positive results, unavailable evidence, stale and future timestamps,
+substitution under valid evaluator signatures, a tampered signature, policy
+pinning, and conflicting claims. Python and Node verify the same cases; both
+SDKs are maintained in this repository, so this is format interoperability
+rather than independent external conformance.

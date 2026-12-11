@@ -120,7 +120,7 @@ time and freshness limit; the proof's timestamp is operator asserted. See the
 [experimental profile](../spec/task-status/0.1/spec.md) for the exact claim and
 limitations. This in-memory implementation does not persist its log.
 
-## Experimental evaluator attestation: Python
+## Experimental evaluator attestation: Python and Node
 
 `sm_arp.task_evaluator` offers `evaluator_policy_digest`, `issue_evaluation`,
 and `verify_evaluations`. The caller holds a policy that names permitted
@@ -136,6 +136,13 @@ or `invalid`. Inspect `criteria` for missing, stale or unavailable evidence and
 an authenticated evaluator claim; the SDK does not run the evaluator. See the
 [profile](../spec/task-evaluation/0.1/spec.md) for wire fields and trust rules.
 
+Node exports `evaluatorPolicyDigest`, `issueEvaluation`, and `verifyEvaluations`
+from the package root. `verifyEvaluations(bundle, statements, policy, options)`
+uses the same bindings and result fields. In `options`, artifact and evidence
+bytes are `ReadonlyMap<string, Uint8Array>`, `checked_at` is a valid `Date`,
+and the other context names match the Python verifier. The two SDKs verify the
+same [Python-signed evaluator cases](../vectors/task-evaluation/0.1/python-signed.json).
+
 ## Capability matrix
 
 | Capability | Python | Node |
@@ -146,7 +153,7 @@ an authenticated evaluator claim; the SDK does not run the evaluator. See the
 | Injected Ed25519 signer | Yes | Yes |
 | SQLite task storage and durable decision helper | Yes | No |
 | Experimental registered-task status proof | In-memory reference | No |
-| Experimental criterion evaluator attestation | Yes | No |
+| Experimental criterion evaluator attestation | Yes | Yes |
 | Optional post-quantum verification | With `pq` extra and trust inputs | Hybrid receipts / PQ requirements rejected |
 | Base reversal verification | Yes, with originals | Unsupported |
 

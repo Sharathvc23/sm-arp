@@ -70,9 +70,9 @@ view; the verifier reports `unknown` when coverage or freshness is insufficient.
 
 ## Workstream 2: criterion evaluator evidence
 
-The experimental Python [task-evaluation/0.1 profile](../spec/task-evaluation/0.1/spec.md)
-implements the signed claim and caller-pinned policy boundary. Independent
-implementations and external evaluator validation remain to be done.
+The experimental Python and Node [task-evaluation/0.1 profile](../spec/task-evaluation/0.1/spec.md)
+implements the signed claim and caller-pinned policy boundary. Both SDKs share
+frozen verification cases, but external evaluator validation remains to be done.
 
 **Deliverable:** a versioned evaluator-attestation profile, separate from the
 recipient's acceptance decision. A signed result binds the agreement, selected
