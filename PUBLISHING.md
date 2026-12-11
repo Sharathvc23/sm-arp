@@ -1,54 +1,73 @@
-# Publishing sm-arp to PyPI
+# Building and publishing receipt packages
 
-`sm-arp` publishes via **PyPI Trusted Publishing** — no API tokens. You tell PyPI
-once that this repo's `release.yml` workflow may publish; after that, pushing a
-version tag builds and uploads automatically.
+Current source candidates: Python `sm-arp 0.9.0rc1` and Node
+`@stellarminds/sm-arp 0.9.0-rc.1`. Merging code or building a candidate does not
+publish either package to a registry. Confirm registry availability separately.
 
-> Do this only when `sm-arp` is meant to be **public**. (It is private today.)
+## Candidate gates
 
-## One-time setup (≈5 minutes — this is the part only you can do)
-
-1. Create a PyPI account → https://pypi.org/account/register/ (enable 2FA).
-2. Go to **https://pypi.org/manage/account/publishing/** → "Add a pending
-   publisher" (use *pending*, because the `sm-arp` project doesn't exist on PyPI
-   yet — the first publish creates it).
-3. Fill the form with **exactly** these values:
-
-   | Field | Value |
-   |-------|-------|
-   | PyPI Project Name | `sm-arp` |
-   | Owner | `Sharathvc23` |
-   | Repository name | `sm-arp` |
-   | **Workflow name** | `release.yml`  ← just the filename |
-   | Environment name | *(leave blank)* |
-
-That's it. No secret is created or stored anywhere.
-
-## Releasing (every time, after setup)
+Keep the versions in `pyproject.toml`, the Node package/lockfile and
+`sm_arp/schemas/capabilities.json` aligned. After changing inventoried source,
+regenerate and review the machine-readable manifest:
 
 ```bash
-# bump version in pyproject.toml, commit, then:
-git tag v0.2.0
-git push origin v0.2.0
+python -m conformance.release_manifest --write
+python -m conformance.release_manifest
 ```
 
-Before tagging, check that every dependency of every extra installs from PyPI at
-the version `pyproject.toml` requires (for the `pq` extra: `pip install
-'sm-signing[pq]>=0.3.1'` in a clean environment). The release workflow does not
-install extras or run tests, so it will publish a release whose extra cannot be
-installed.
+Require successful `conformance` and `receipt-packages` workflows on the exact
+commit selected for release. They cover Python 3.11/3.12, Node 22/24, PQ-enabled
+Python tests, interoperability, signed-body mutations and clean package installs.
+The package workflow uploads candidate archives, `source-manifest.json` and
+`artifact-manifest.json` with the source commit and archive hashes. These are build
+provenance records, not a standards endorsement or independent security audit.
 
-The `release` workflow builds the sdist + wheel, runs `twine check`, and uploads
-to PyPI over OIDC. Watch it under the repo's **Actions** tab. Within a minute,
-`pip install sm-arp` works for everyone.
+Local packaging, from a checkout with Python build tools and Node dependencies installed:
 
-## Notes
+```bash
+python -m build --outdir dist
+python -m conformance.package_check dist/*.whl
+npm --prefix sdk/typescript ci --ignore-scripts
+node sdk/typescript/scripts/package-smoke.mjs
+npm pack ./sdk/typescript --pack-destination dist
+python -m conformance.artifact_manifest dist
+```
 
-- The tag (`v0.2.0`) and `version` in `pyproject.toml` should match.
-- A dry run anytime, no upload: `python -m build && python -m twine check dist/*`.
-- To test against TestPyPI first, add a pending publisher on
-  https://test.pypi.org and point the publish step at it with
-  `with: { repository-url: https://test.pypi.org/legacy/ }`.
-- Hardening (optional): set `environment: pypi` on the job + a matching
-  Environment name in the PyPI publisher, then require reviewers on that GitHub
-  environment so a human approves each release.
+Review the archive contents, licenses, source/schema hashes, version metadata and
+installation instructions before publication. Check that optional extras resolve
+from their intended registry, including `sm-signing[pq]>=0.3.1` for Python PQ use.
+
+## Python publication
+
+`.github/workflows/release.yml` publishes through PyPI Trusted Publishing (OIDC).
+The configured publisher must match owner `Sharathvc23`, repository `sm-arp`,
+workflow `release.yml` and its environment configuration. Do not assume an account
+or publisher configuration has been provisioned by the candidate build.
+
+The workflow runs on pushed `v*` tags and manual dispatch. A release tag must match
+`pyproject.toml` and point at the verified commit. Manual dispatch checks the input
+version and absence of an existing tag, publishes, then creates the tag.
+Its current input regex rejects PEP 440 spellings such as `0.9.0rc1`; the candidate
+therefore requires the tag-triggered path if explicitly approved for publication.
+
+The publishing workflow builds archives and runs `twine check`; it does not itself
+run the full candidate gates or compare tag text to package metadata. Verify those
+conditions before triggering it. No release tag or publication is created by the
+documentation-update workflow.
+
+## Node publication
+
+No npm publication workflow is configured. Confirm control of the package scope,
+registry credentials/provenance configuration, intended version and distribution
+tag before a separately authorized publication. A prerelease should use an
+explicit candidate distribution tag rather than silently replacing `latest`.
+Until publication is confirmed, give users source-build or candidate-archive
+instructions, not an install command claiming registry availability.
+
+## Contract versions and conformance claims
+
+SDK versions do not change signed wire versions automatically. Preserve existing
+vectors; introduce explicit profile/policy versions when semantics become
+incompatible. Record compatibility changes and limitations in the changelog and
+capability metadata. Task-kit results cover their tested surface; the
+[base ARP conformance process](spec/arp/0.1/conformance.md) remains separate.

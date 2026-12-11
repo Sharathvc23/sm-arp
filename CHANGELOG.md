@@ -1,5 +1,28 @@
 # Changelog — sm-arp
 
+## 0.9.0rc1 — task receipts and Node SDK candidate
+
+Source/build candidate; registry publication is a separate release step.
+Node package version: `0.9.0-rc.1`. Base `arp/0.1` and `arp/0.2` are unchanged.
+
+- Add agreements, provider co-signatures, deliveries, decisions and disputes under
+  `task-acceptance/0.1`; separate evidence validity from acceptance.
+- Verify artifact bytes, caller-held agreement/delivery hashes, direct authority,
+  signed time ordering, revision links and criterion-result consistency.
+- Add atomic Python `TaskLog` records and durable decision retries; expose signer injection.
+- Add a standalone Node task SDK with packaged schemas and typed APIs.
+- Verify original Agent Receipts 0.7.0 evidence through full-receipt references,
+  caller-bound keys and optional caller-resolved grants.
+- Add 91 shared interoperability vectors, 224 signed-body mutation cases, clean
+  wheel/npm installation checks and source/artifact manifests.
+- Reject invalid/null policy settings, invalid timestamp offsets, oversized JSON
+  and supported revocation attacks consistently across the task implementations.
+
+Criteria remain attestations. Foreign timestamp/rotation/delegation evidence is
+unsupported; foreign chains/custody are unchecked. Node rejects PQ requirements,
+base reversals and `arp/0.1`. Independent external conformance is not established.
+
+
 ## 0.8.0 — the library rejects every receipt the schemas reject
 
 ### Behaviour change: `verify_receipt` checks the shape of every member (spec §3)
