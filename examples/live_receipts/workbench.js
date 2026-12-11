@@ -54,6 +54,7 @@ function showEmpty() {
   $('selected-event').hidden = true;
   setText('event-count', '');
   setText('evidence-context', 'Select or run an exchange above');
+  $('result-placeholder').hidden = false;
   $('checks').replaceChildren();
   setText('raw-evidence', 'No run selected.');
   $('open-record').setAttribute('aria-disabled', 'true');
@@ -126,6 +127,7 @@ function render(current, origin) {
   $('selected-event').hidden = true;
   setText('event-count', '5 recorded steps');
   setText('evidence-context', `${current.case_label} · ${current.outcome}`);
+  $('result-placeholder').hidden = true;
   $('checks').replaceChildren();
   addCheck(`Signed exchange recorded: ${current.checks.exchange}.`);
   addCheck(accepted ? 'Inspector attested that the part matches.' : 'Inspector attested that the part does not match.');
