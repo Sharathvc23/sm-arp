@@ -238,6 +238,94 @@ def main() -> None:
         {"ok": True, "signature": "verified", "authority": "not_checked", "chain": "not_checked"},
     )
     for mutation in [
+        "fractional-revocation-payload",
+        "lowercase-future-revocation",
+        "honor-revocation",
+        "future-revocation",
+        "forged-revocation",
+        "fractional-grant-payload",
+    ]:
+        b, c = copy.deepcopy(base["bundle"]), copy.deepcopy(base["context"])
+        if mutation == "fractional-grant-payload":
+            b["grants"][0]["action"]["machine_payload"]["note_weight"] = 0.5
+            resign(b["grants"][0], REQUESTER)
+        else:
+            rev = {
+                "version": "arp/0.2",
+                "receipt_id": "00000000-0000-4000-8000-000000000001",
+                "issuer_did": REQUESTER.did,
+                "principal_did": REQUESTER.did,
+                "issued_at": "2026-12-10T00:00:00Z",
+                "action": {
+                    "category": "authority_revoked",
+                    "human_summary": "Revoke task grant.",
+                    "outcome": "completed",
+                    "machine_payload": {"revokes_receipt_id": b["grants"][0]["receipt_id"]},
+                },
+            }
+            if mutation == "fractional-revocation-payload":
+                rev["action"]["machine_payload"]["note_weight"] = 0.5
+            elif mutation == "lowercase-future-revocation":
+                rev["issued_at"] = "2026-12-12t00:00:00z"
+            elif mutation == "future-revocation":
+                rev["issued_at"] = "2026-12-12T00:00:00Z"
+            resign(rev, PROVIDER if mutation == "forged-revocation" else REQUESTER)
+            c["revocations"] = [rev]
+        accepted = mutation in (
+            "future-revocation",
+            "forged-revocation",
+            "fractional-grant-payload",
+        )
+        add("second-pass/" + mutation, "task.verify", b, c, {"ok": accepted, "accepted": accepted})
+    for mutation in [
+        "grant-in-future",
+        "decision-in-past",
+        "delivery-in-past",
+        "expiry-lowercase",
+        "null-foreign-policy",
+        "microsecond-expiry",
+    ]:
+        b, c = copy.deepcopy(base["bundle"]), copy.deepcopy(base["context"])
+        if mutation == "grant-in-future":
+            b["grants"][0]["issued_at"] = "2026-12-12T00:00:00Z"
+            resign(b["grants"][0], REQUESTER)
+        elif mutation == "decision-in-past":
+            b["decisions"][0]["issued_at"] = "2026-12-10T00:00:00Z"
+            resign(b["decisions"][0], REQUESTER)
+        elif mutation == "delivery-in-past":
+            d = b["deliveries"][0]
+            d["issued_at"] = "2026-12-10T00:00:00Z"
+            resign(d, PROVIDER)
+            c["expected_delivery"] = chain_link(d)
+            b["decisions"][0]["extensions"][EXTENSION]["delivery"] = chain_link(d)
+            resign(b["decisions"][0], REQUESTER)
+        elif mutation in ("expiry-lowercase", "microsecond-expiry"):
+            b["grants"][0]["action"]["machine_payload"]["grant_expires_at"] = (
+                "2027-01-01t00:00:00z"
+                if mutation == "expiry-lowercase"
+                else "2026-12-11T00:00:00.000001Z"
+            )
+            resign(b["grants"][0], REQUESTER)
+        elif mutation == "null-foreign-policy":
+            c["require_foreign_authority"] = None
+        add(
+            "second-pass/" + mutation,
+            "task.verify",
+            b,
+            c,
+            {"ok": mutation == "microsecond-expiry", "accepted": mutation == "microsecond-expiry"},
+        )
+    for mutation in ["invalid-offset", "null-authority", "null-skew"]:
+        r, c = copy.deepcopy(fr), {"foreign_keys": keys}
+        if mutation == "invalid-offset":
+            r["issuanceDate"] = "2026-12-11T00:00:00+01:60"
+            foreign_sign(r)
+        elif mutation == "null-authority":
+            c["require_authority"] = None
+        elif mutation == "null-skew":
+            c["clock_skew_ms"] = None
+        add("second-pass/" + mutation, "foreign.verify", r, c, {"ok": False})
+    for mutation in [
         "accepted",
         "delivered",
         "missing-key",

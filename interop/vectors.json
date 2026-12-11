@@ -6665,6 +6665,2270 @@
       }
     },
     {
+      "id": "second-pass/fractional-revocation-payload",
+      "request": {
+        "operation": "task.verify",
+        "input": {
+          "format": "arp.task-exchange/0.1",
+          "agreement": {
+            "version": "arp/0.2",
+            "receipt_id": "f82b49a7-22a1-4cd7-99ef-3a57b38d7d67",
+            "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+            "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+            "issued_at": "2026-12-11T00:00:00Z",
+            "action": {
+              "category": "commitment_entered",
+              "human_summary": "Agreed task acceptance criteria.",
+              "outcome": "completed",
+              "counterparty_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+              "granted_by_receipt_id": "342cbc16-dfbb-4045-b535-5e5014cfc0fd"
+            },
+            "extensions": {
+              "agencyreceipts.ai.task_acceptance": {
+                "profile": "task-acceptance/0.1",
+                "kind": "agreement",
+                "task_id": "task-1",
+                "task_digest": "sha256:0ebb429fa86d481c2630fac53db1c91cffed5d4d41d1021c179444eb67e7ee0b",
+                "requester_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                "requester_principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                "provider_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+                "provider_principal_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+                "decision_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                "criteria": [
+                  {
+                    "id": "check-1",
+                    "description_digest": "sha256:1ad7289d95ab6374001c575f89e4c52dec941c721813fa27a9d6bb7dca243fba",
+                    "verifier": "human-review",
+                    "verifier_version": "1",
+                    "required": true
+                  }
+                ],
+                "criteria_digest": "sha256:44a72edf05f1a273dc6c280c5963bf77519c3afa00636b9988a52f0563a512e5",
+                "policy": "artifact-and-criteria/0.1"
+              }
+            },
+            "signature": "31zpjCqsS7hT7CWRc/Lr5PCXMcMPF51Sjvl2l5u+9wb3aoEu/101qe63x3NdCVtiwaJk+lU0tIG0AUSmsm6LBw==",
+            "evidence": {
+              "witness_signatures": [
+                {
+                  "witness_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+                  "signature": "z27lcyzbBygQFmr675UQlKeNfO4VUU5AVVdWtyd4mMK70Fak/x7Hmc2HIVGi+g2r9pk9RQ1sFjV3rd6cNon3BA=="
+                }
+              ]
+            }
+          },
+          "deliveries": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "05f9f6d1-d06e-43b5-99e3-fc82efe574e4",
+              "issuer_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+              "principal_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+              "issued_at": "2026-12-11T00:00:00Z",
+              "action": {
+                "category": "commitment_fulfilled",
+                "human_summary": "Delivered task artifacts.",
+                "outcome": "completed",
+                "counterparty_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX"
+              },
+              "extensions": {
+                "agencyreceipts.ai.task_acceptance": {
+                  "profile": "task-acceptance/0.1",
+                  "kind": "delivery",
+                  "task_id": "task-1",
+                  "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+                  "criteria_digest": "sha256:44a72edf05f1a273dc6c280c5963bf77519c3afa00636b9988a52f0563a512e5",
+                  "revision": 1,
+                  "artifacts": [
+                    {
+                      "id": "output",
+                      "digest": "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886",
+                      "size": 18,
+                      "media_type": "text/plain"
+                    }
+                  ]
+                }
+              },
+              "signature": "W26su20OTw2jZWl99shYsgeD4bByCCOvZc2Sai367OujkRfj1xmH7F5DtCpVdHi2v27AOhWyMGwrbnoF3ivIDQ=="
+            }
+          ],
+          "decisions": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "9f27ed47-c9f8-47c8-b698-77354555a4a4",
+              "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "issued_at": "2026-12-11T00:00:00Z",
+              "action": {
+                "category": "attestation_issued",
+                "human_summary": "Recorded a task acceptance decision.",
+                "outcome": "completed",
+                "counterparty_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv"
+              },
+              "extensions": {
+                "agencyreceipts.ai.task_acceptance": {
+                  "profile": "task-acceptance/0.1",
+                  "kind": "decision",
+                  "task_id": "task-1",
+                  "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+                  "delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+                  "decision": "accepted",
+                  "results": [
+                    {
+                      "criterion_id": "check-1",
+                      "status": "pass",
+                      "evidence_digests": [
+                        "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+                      ]
+                    }
+                  ],
+                  "accepted_artifacts": [
+                    "output"
+                  ]
+                }
+              },
+              "signature": "SgyuIqpIOWgq1vKRNFYw5S/Ox3cgCpQGL02hZWO2tXXuLLDrKLS2Uw0Bzq2sjtycqX5UoYkaFJdVcB0LSDkYAg=="
+            }
+          ],
+          "disputes": [],
+          "grants": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "342cbc16-dfbb-4045-b535-5e5014cfc0fd",
+              "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "issued_at": "2026-12-11T00:00:00Z",
+              "action": {
+                "category": "authority_granted",
+                "human_summary": "Grant task authority.",
+                "outcome": "completed",
+                "machine_payload": {
+                  "granted_to_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                  "granted_scope": [
+                    "commitment_entered",
+                    "attestation_issued"
+                  ],
+                  "grant_expires_at": "2027-01-01T00:00:00Z"
+                }
+              },
+              "signature": "Q5kyiW7W05oNHWiRCjmpCHeL5LLr0Aic+en07RR28K5R9MCrZbN6pZcffWOn4D6EIBCmKlRtsl5wH++LhxokCg=="
+            }
+          ]
+        },
+        "context": {
+          "expected_agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+          "expected_delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+          "artifacts": {
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886": "dmVyaWZpZWQgYXJ0aWZhY3QK"
+          },
+          "revocations": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "00000000-0000-4000-8000-000000000001",
+              "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "issued_at": "2026-12-10T00:00:00Z",
+              "action": {
+                "category": "authority_revoked",
+                "human_summary": "Revoke task grant.",
+                "outcome": "completed",
+                "machine_payload": {
+                  "revokes_receipt_id": "342cbc16-dfbb-4045-b535-5e5014cfc0fd",
+                  "note_weight": 0.5
+                }
+              },
+              "signature": "zvTfvMYB2R+x+R2DGYVQ605v2DaLXNE5LE5Che/fgSA/y4dFZrqTKYKnncXPleuKpAgzX3enAlFsRqgJ3GFiDA=="
+            }
+          ]
+        }
+      },
+      "expected": {
+        "result": {
+          "ok": false,
+          "accepted": false
+        }
+      }
+    },
+    {
+      "id": "second-pass/lowercase-future-revocation",
+      "request": {
+        "operation": "task.verify",
+        "input": {
+          "format": "arp.task-exchange/0.1",
+          "agreement": {
+            "version": "arp/0.2",
+            "receipt_id": "f82b49a7-22a1-4cd7-99ef-3a57b38d7d67",
+            "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+            "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+            "issued_at": "2026-12-11T00:00:00Z",
+            "action": {
+              "category": "commitment_entered",
+              "human_summary": "Agreed task acceptance criteria.",
+              "outcome": "completed",
+              "counterparty_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+              "granted_by_receipt_id": "342cbc16-dfbb-4045-b535-5e5014cfc0fd"
+            },
+            "extensions": {
+              "agencyreceipts.ai.task_acceptance": {
+                "profile": "task-acceptance/0.1",
+                "kind": "agreement",
+                "task_id": "task-1",
+                "task_digest": "sha256:0ebb429fa86d481c2630fac53db1c91cffed5d4d41d1021c179444eb67e7ee0b",
+                "requester_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                "requester_principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                "provider_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+                "provider_principal_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+                "decision_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                "criteria": [
+                  {
+                    "id": "check-1",
+                    "description_digest": "sha256:1ad7289d95ab6374001c575f89e4c52dec941c721813fa27a9d6bb7dca243fba",
+                    "verifier": "human-review",
+                    "verifier_version": "1",
+                    "required": true
+                  }
+                ],
+                "criteria_digest": "sha256:44a72edf05f1a273dc6c280c5963bf77519c3afa00636b9988a52f0563a512e5",
+                "policy": "artifact-and-criteria/0.1"
+              }
+            },
+            "signature": "31zpjCqsS7hT7CWRc/Lr5PCXMcMPF51Sjvl2l5u+9wb3aoEu/101qe63x3NdCVtiwaJk+lU0tIG0AUSmsm6LBw==",
+            "evidence": {
+              "witness_signatures": [
+                {
+                  "witness_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+                  "signature": "z27lcyzbBygQFmr675UQlKeNfO4VUU5AVVdWtyd4mMK70Fak/x7Hmc2HIVGi+g2r9pk9RQ1sFjV3rd6cNon3BA=="
+                }
+              ]
+            }
+          },
+          "deliveries": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "05f9f6d1-d06e-43b5-99e3-fc82efe574e4",
+              "issuer_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+              "principal_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+              "issued_at": "2026-12-11T00:00:00Z",
+              "action": {
+                "category": "commitment_fulfilled",
+                "human_summary": "Delivered task artifacts.",
+                "outcome": "completed",
+                "counterparty_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX"
+              },
+              "extensions": {
+                "agencyreceipts.ai.task_acceptance": {
+                  "profile": "task-acceptance/0.1",
+                  "kind": "delivery",
+                  "task_id": "task-1",
+                  "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+                  "criteria_digest": "sha256:44a72edf05f1a273dc6c280c5963bf77519c3afa00636b9988a52f0563a512e5",
+                  "revision": 1,
+                  "artifacts": [
+                    {
+                      "id": "output",
+                      "digest": "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886",
+                      "size": 18,
+                      "media_type": "text/plain"
+                    }
+                  ]
+                }
+              },
+              "signature": "W26su20OTw2jZWl99shYsgeD4bByCCOvZc2Sai367OujkRfj1xmH7F5DtCpVdHi2v27AOhWyMGwrbnoF3ivIDQ=="
+            }
+          ],
+          "decisions": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "9f27ed47-c9f8-47c8-b698-77354555a4a4",
+              "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "issued_at": "2026-12-11T00:00:00Z",
+              "action": {
+                "category": "attestation_issued",
+                "human_summary": "Recorded a task acceptance decision.",
+                "outcome": "completed",
+                "counterparty_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv"
+              },
+              "extensions": {
+                "agencyreceipts.ai.task_acceptance": {
+                  "profile": "task-acceptance/0.1",
+                  "kind": "decision",
+                  "task_id": "task-1",
+                  "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+                  "delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+                  "decision": "accepted",
+                  "results": [
+                    {
+                      "criterion_id": "check-1",
+                      "status": "pass",
+                      "evidence_digests": [
+                        "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+                      ]
+                    }
+                  ],
+                  "accepted_artifacts": [
+                    "output"
+                  ]
+                }
+              },
+              "signature": "SgyuIqpIOWgq1vKRNFYw5S/Ox3cgCpQGL02hZWO2tXXuLLDrKLS2Uw0Bzq2sjtycqX5UoYkaFJdVcB0LSDkYAg=="
+            }
+          ],
+          "disputes": [],
+          "grants": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "342cbc16-dfbb-4045-b535-5e5014cfc0fd",
+              "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "issued_at": "2026-12-11T00:00:00Z",
+              "action": {
+                "category": "authority_granted",
+                "human_summary": "Grant task authority.",
+                "outcome": "completed",
+                "machine_payload": {
+                  "granted_to_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                  "granted_scope": [
+                    "commitment_entered",
+                    "attestation_issued"
+                  ],
+                  "grant_expires_at": "2027-01-01T00:00:00Z"
+                }
+              },
+              "signature": "Q5kyiW7W05oNHWiRCjmpCHeL5LLr0Aic+en07RR28K5R9MCrZbN6pZcffWOn4D6EIBCmKlRtsl5wH++LhxokCg=="
+            }
+          ]
+        },
+        "context": {
+          "expected_agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+          "expected_delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+          "artifacts": {
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886": "dmVyaWZpZWQgYXJ0aWZhY3QK"
+          },
+          "revocations": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "00000000-0000-4000-8000-000000000001",
+              "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "issued_at": "2026-12-12t00:00:00z",
+              "action": {
+                "category": "authority_revoked",
+                "human_summary": "Revoke task grant.",
+                "outcome": "completed",
+                "machine_payload": {
+                  "revokes_receipt_id": "342cbc16-dfbb-4045-b535-5e5014cfc0fd"
+                }
+              },
+              "signature": "Bi/VJDaaO/J6dNX+aKjHNXvgUi3zRhzeGkS0kppyctpw2bs79Bc+NkMurt6f2FtC+Gmm8QtAH7axAB9ZgtV3Aw=="
+            }
+          ]
+        }
+      },
+      "expected": {
+        "result": {
+          "ok": false,
+          "accepted": false
+        }
+      }
+    },
+    {
+      "id": "second-pass/honor-revocation",
+      "request": {
+        "operation": "task.verify",
+        "input": {
+          "format": "arp.task-exchange/0.1",
+          "agreement": {
+            "version": "arp/0.2",
+            "receipt_id": "f82b49a7-22a1-4cd7-99ef-3a57b38d7d67",
+            "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+            "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+            "issued_at": "2026-12-11T00:00:00Z",
+            "action": {
+              "category": "commitment_entered",
+              "human_summary": "Agreed task acceptance criteria.",
+              "outcome": "completed",
+              "counterparty_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+              "granted_by_receipt_id": "342cbc16-dfbb-4045-b535-5e5014cfc0fd"
+            },
+            "extensions": {
+              "agencyreceipts.ai.task_acceptance": {
+                "profile": "task-acceptance/0.1",
+                "kind": "agreement",
+                "task_id": "task-1",
+                "task_digest": "sha256:0ebb429fa86d481c2630fac53db1c91cffed5d4d41d1021c179444eb67e7ee0b",
+                "requester_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                "requester_principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                "provider_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+                "provider_principal_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+                "decision_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                "criteria": [
+                  {
+                    "id": "check-1",
+                    "description_digest": "sha256:1ad7289d95ab6374001c575f89e4c52dec941c721813fa27a9d6bb7dca243fba",
+                    "verifier": "human-review",
+                    "verifier_version": "1",
+                    "required": true
+                  }
+                ],
+                "criteria_digest": "sha256:44a72edf05f1a273dc6c280c5963bf77519c3afa00636b9988a52f0563a512e5",
+                "policy": "artifact-and-criteria/0.1"
+              }
+            },
+            "signature": "31zpjCqsS7hT7CWRc/Lr5PCXMcMPF51Sjvl2l5u+9wb3aoEu/101qe63x3NdCVtiwaJk+lU0tIG0AUSmsm6LBw==",
+            "evidence": {
+              "witness_signatures": [
+                {
+                  "witness_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+                  "signature": "z27lcyzbBygQFmr675UQlKeNfO4VUU5AVVdWtyd4mMK70Fak/x7Hmc2HIVGi+g2r9pk9RQ1sFjV3rd6cNon3BA=="
+                }
+              ]
+            }
+          },
+          "deliveries": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "05f9f6d1-d06e-43b5-99e3-fc82efe574e4",
+              "issuer_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+              "principal_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+              "issued_at": "2026-12-11T00:00:00Z",
+              "action": {
+                "category": "commitment_fulfilled",
+                "human_summary": "Delivered task artifacts.",
+                "outcome": "completed",
+                "counterparty_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX"
+              },
+              "extensions": {
+                "agencyreceipts.ai.task_acceptance": {
+                  "profile": "task-acceptance/0.1",
+                  "kind": "delivery",
+                  "task_id": "task-1",
+                  "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+                  "criteria_digest": "sha256:44a72edf05f1a273dc6c280c5963bf77519c3afa00636b9988a52f0563a512e5",
+                  "revision": 1,
+                  "artifacts": [
+                    {
+                      "id": "output",
+                      "digest": "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886",
+                      "size": 18,
+                      "media_type": "text/plain"
+                    }
+                  ]
+                }
+              },
+              "signature": "W26su20OTw2jZWl99shYsgeD4bByCCOvZc2Sai367OujkRfj1xmH7F5DtCpVdHi2v27AOhWyMGwrbnoF3ivIDQ=="
+            }
+          ],
+          "decisions": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "9f27ed47-c9f8-47c8-b698-77354555a4a4",
+              "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "issued_at": "2026-12-11T00:00:00Z",
+              "action": {
+                "category": "attestation_issued",
+                "human_summary": "Recorded a task acceptance decision.",
+                "outcome": "completed",
+                "counterparty_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv"
+              },
+              "extensions": {
+                "agencyreceipts.ai.task_acceptance": {
+                  "profile": "task-acceptance/0.1",
+                  "kind": "decision",
+                  "task_id": "task-1",
+                  "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+                  "delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+                  "decision": "accepted",
+                  "results": [
+                    {
+                      "criterion_id": "check-1",
+                      "status": "pass",
+                      "evidence_digests": [
+                        "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+                      ]
+                    }
+                  ],
+                  "accepted_artifacts": [
+                    "output"
+                  ]
+                }
+              },
+              "signature": "SgyuIqpIOWgq1vKRNFYw5S/Ox3cgCpQGL02hZWO2tXXuLLDrKLS2Uw0Bzq2sjtycqX5UoYkaFJdVcB0LSDkYAg=="
+            }
+          ],
+          "disputes": [],
+          "grants": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "342cbc16-dfbb-4045-b535-5e5014cfc0fd",
+              "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "issued_at": "2026-12-11T00:00:00Z",
+              "action": {
+                "category": "authority_granted",
+                "human_summary": "Grant task authority.",
+                "outcome": "completed",
+                "machine_payload": {
+                  "granted_to_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                  "granted_scope": [
+                    "commitment_entered",
+                    "attestation_issued"
+                  ],
+                  "grant_expires_at": "2027-01-01T00:00:00Z"
+                }
+              },
+              "signature": "Q5kyiW7W05oNHWiRCjmpCHeL5LLr0Aic+en07RR28K5R9MCrZbN6pZcffWOn4D6EIBCmKlRtsl5wH++LhxokCg=="
+            }
+          ]
+        },
+        "context": {
+          "expected_agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+          "expected_delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+          "artifacts": {
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886": "dmVyaWZpZWQgYXJ0aWZhY3QK"
+          },
+          "revocations": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "00000000-0000-4000-8000-000000000001",
+              "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "issued_at": "2026-12-10T00:00:00Z",
+              "action": {
+                "category": "authority_revoked",
+                "human_summary": "Revoke task grant.",
+                "outcome": "completed",
+                "machine_payload": {
+                  "revokes_receipt_id": "342cbc16-dfbb-4045-b535-5e5014cfc0fd"
+                }
+              },
+              "signature": "xlngpnF+uwJE8E+LLyjfUhno6WCI0NhuiJ+GRkVGWbcm75HS05RlxLaIKO0qQzjXI1kjil5rB3yfQO4MFCJvAg=="
+            }
+          ]
+        }
+      },
+      "expected": {
+        "result": {
+          "ok": false,
+          "accepted": false
+        }
+      }
+    },
+    {
+      "id": "second-pass/future-revocation",
+      "request": {
+        "operation": "task.verify",
+        "input": {
+          "format": "arp.task-exchange/0.1",
+          "agreement": {
+            "version": "arp/0.2",
+            "receipt_id": "f82b49a7-22a1-4cd7-99ef-3a57b38d7d67",
+            "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+            "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+            "issued_at": "2026-12-11T00:00:00Z",
+            "action": {
+              "category": "commitment_entered",
+              "human_summary": "Agreed task acceptance criteria.",
+              "outcome": "completed",
+              "counterparty_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+              "granted_by_receipt_id": "342cbc16-dfbb-4045-b535-5e5014cfc0fd"
+            },
+            "extensions": {
+              "agencyreceipts.ai.task_acceptance": {
+                "profile": "task-acceptance/0.1",
+                "kind": "agreement",
+                "task_id": "task-1",
+                "task_digest": "sha256:0ebb429fa86d481c2630fac53db1c91cffed5d4d41d1021c179444eb67e7ee0b",
+                "requester_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                "requester_principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                "provider_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+                "provider_principal_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+                "decision_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                "criteria": [
+                  {
+                    "id": "check-1",
+                    "description_digest": "sha256:1ad7289d95ab6374001c575f89e4c52dec941c721813fa27a9d6bb7dca243fba",
+                    "verifier": "human-review",
+                    "verifier_version": "1",
+                    "required": true
+                  }
+                ],
+                "criteria_digest": "sha256:44a72edf05f1a273dc6c280c5963bf77519c3afa00636b9988a52f0563a512e5",
+                "policy": "artifact-and-criteria/0.1"
+              }
+            },
+            "signature": "31zpjCqsS7hT7CWRc/Lr5PCXMcMPF51Sjvl2l5u+9wb3aoEu/101qe63x3NdCVtiwaJk+lU0tIG0AUSmsm6LBw==",
+            "evidence": {
+              "witness_signatures": [
+                {
+                  "witness_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+                  "signature": "z27lcyzbBygQFmr675UQlKeNfO4VUU5AVVdWtyd4mMK70Fak/x7Hmc2HIVGi+g2r9pk9RQ1sFjV3rd6cNon3BA=="
+                }
+              ]
+            }
+          },
+          "deliveries": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "05f9f6d1-d06e-43b5-99e3-fc82efe574e4",
+              "issuer_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+              "principal_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+              "issued_at": "2026-12-11T00:00:00Z",
+              "action": {
+                "category": "commitment_fulfilled",
+                "human_summary": "Delivered task artifacts.",
+                "outcome": "completed",
+                "counterparty_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX"
+              },
+              "extensions": {
+                "agencyreceipts.ai.task_acceptance": {
+                  "profile": "task-acceptance/0.1",
+                  "kind": "delivery",
+                  "task_id": "task-1",
+                  "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+                  "criteria_digest": "sha256:44a72edf05f1a273dc6c280c5963bf77519c3afa00636b9988a52f0563a512e5",
+                  "revision": 1,
+                  "artifacts": [
+                    {
+                      "id": "output",
+                      "digest": "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886",
+                      "size": 18,
+                      "media_type": "text/plain"
+                    }
+                  ]
+                }
+              },
+              "signature": "W26su20OTw2jZWl99shYsgeD4bByCCOvZc2Sai367OujkRfj1xmH7F5DtCpVdHi2v27AOhWyMGwrbnoF3ivIDQ=="
+            }
+          ],
+          "decisions": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "9f27ed47-c9f8-47c8-b698-77354555a4a4",
+              "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "issued_at": "2026-12-11T00:00:00Z",
+              "action": {
+                "category": "attestation_issued",
+                "human_summary": "Recorded a task acceptance decision.",
+                "outcome": "completed",
+                "counterparty_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv"
+              },
+              "extensions": {
+                "agencyreceipts.ai.task_acceptance": {
+                  "profile": "task-acceptance/0.1",
+                  "kind": "decision",
+                  "task_id": "task-1",
+                  "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+                  "delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+                  "decision": "accepted",
+                  "results": [
+                    {
+                      "criterion_id": "check-1",
+                      "status": "pass",
+                      "evidence_digests": [
+                        "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+                      ]
+                    }
+                  ],
+                  "accepted_artifacts": [
+                    "output"
+                  ]
+                }
+              },
+              "signature": "SgyuIqpIOWgq1vKRNFYw5S/Ox3cgCpQGL02hZWO2tXXuLLDrKLS2Uw0Bzq2sjtycqX5UoYkaFJdVcB0LSDkYAg=="
+            }
+          ],
+          "disputes": [],
+          "grants": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "342cbc16-dfbb-4045-b535-5e5014cfc0fd",
+              "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "issued_at": "2026-12-11T00:00:00Z",
+              "action": {
+                "category": "authority_granted",
+                "human_summary": "Grant task authority.",
+                "outcome": "completed",
+                "machine_payload": {
+                  "granted_to_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                  "granted_scope": [
+                    "commitment_entered",
+                    "attestation_issued"
+                  ],
+                  "grant_expires_at": "2027-01-01T00:00:00Z"
+                }
+              },
+              "signature": "Q5kyiW7W05oNHWiRCjmpCHeL5LLr0Aic+en07RR28K5R9MCrZbN6pZcffWOn4D6EIBCmKlRtsl5wH++LhxokCg=="
+            }
+          ]
+        },
+        "context": {
+          "expected_agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+          "expected_delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+          "artifacts": {
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886": "dmVyaWZpZWQgYXJ0aWZhY3QK"
+          },
+          "revocations": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "00000000-0000-4000-8000-000000000001",
+              "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "issued_at": "2026-12-12T00:00:00Z",
+              "action": {
+                "category": "authority_revoked",
+                "human_summary": "Revoke task grant.",
+                "outcome": "completed",
+                "machine_payload": {
+                  "revokes_receipt_id": "342cbc16-dfbb-4045-b535-5e5014cfc0fd"
+                }
+              },
+              "signature": "3r0L+25QI/mxVP88rpkvpX+xnEvY99yBi6fN3o9tZCdzpLvzQ6BSgvfrIABURRJwi+4kcQogTqcSLfv+tfwjDg=="
+            }
+          ]
+        }
+      },
+      "expected": {
+        "result": {
+          "ok": true,
+          "accepted": true
+        }
+      }
+    },
+    {
+      "id": "second-pass/forged-revocation",
+      "request": {
+        "operation": "task.verify",
+        "input": {
+          "format": "arp.task-exchange/0.1",
+          "agreement": {
+            "version": "arp/0.2",
+            "receipt_id": "f82b49a7-22a1-4cd7-99ef-3a57b38d7d67",
+            "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+            "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+            "issued_at": "2026-12-11T00:00:00Z",
+            "action": {
+              "category": "commitment_entered",
+              "human_summary": "Agreed task acceptance criteria.",
+              "outcome": "completed",
+              "counterparty_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+              "granted_by_receipt_id": "342cbc16-dfbb-4045-b535-5e5014cfc0fd"
+            },
+            "extensions": {
+              "agencyreceipts.ai.task_acceptance": {
+                "profile": "task-acceptance/0.1",
+                "kind": "agreement",
+                "task_id": "task-1",
+                "task_digest": "sha256:0ebb429fa86d481c2630fac53db1c91cffed5d4d41d1021c179444eb67e7ee0b",
+                "requester_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                "requester_principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                "provider_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+                "provider_principal_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+                "decision_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                "criteria": [
+                  {
+                    "id": "check-1",
+                    "description_digest": "sha256:1ad7289d95ab6374001c575f89e4c52dec941c721813fa27a9d6bb7dca243fba",
+                    "verifier": "human-review",
+                    "verifier_version": "1",
+                    "required": true
+                  }
+                ],
+                "criteria_digest": "sha256:44a72edf05f1a273dc6c280c5963bf77519c3afa00636b9988a52f0563a512e5",
+                "policy": "artifact-and-criteria/0.1"
+              }
+            },
+            "signature": "31zpjCqsS7hT7CWRc/Lr5PCXMcMPF51Sjvl2l5u+9wb3aoEu/101qe63x3NdCVtiwaJk+lU0tIG0AUSmsm6LBw==",
+            "evidence": {
+              "witness_signatures": [
+                {
+                  "witness_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+                  "signature": "z27lcyzbBygQFmr675UQlKeNfO4VUU5AVVdWtyd4mMK70Fak/x7Hmc2HIVGi+g2r9pk9RQ1sFjV3rd6cNon3BA=="
+                }
+              ]
+            }
+          },
+          "deliveries": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "05f9f6d1-d06e-43b5-99e3-fc82efe574e4",
+              "issuer_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+              "principal_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+              "issued_at": "2026-12-11T00:00:00Z",
+              "action": {
+                "category": "commitment_fulfilled",
+                "human_summary": "Delivered task artifacts.",
+                "outcome": "completed",
+                "counterparty_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX"
+              },
+              "extensions": {
+                "agencyreceipts.ai.task_acceptance": {
+                  "profile": "task-acceptance/0.1",
+                  "kind": "delivery",
+                  "task_id": "task-1",
+                  "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+                  "criteria_digest": "sha256:44a72edf05f1a273dc6c280c5963bf77519c3afa00636b9988a52f0563a512e5",
+                  "revision": 1,
+                  "artifacts": [
+                    {
+                      "id": "output",
+                      "digest": "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886",
+                      "size": 18,
+                      "media_type": "text/plain"
+                    }
+                  ]
+                }
+              },
+              "signature": "W26su20OTw2jZWl99shYsgeD4bByCCOvZc2Sai367OujkRfj1xmH7F5DtCpVdHi2v27AOhWyMGwrbnoF3ivIDQ=="
+            }
+          ],
+          "decisions": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "9f27ed47-c9f8-47c8-b698-77354555a4a4",
+              "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "issued_at": "2026-12-11T00:00:00Z",
+              "action": {
+                "category": "attestation_issued",
+                "human_summary": "Recorded a task acceptance decision.",
+                "outcome": "completed",
+                "counterparty_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv"
+              },
+              "extensions": {
+                "agencyreceipts.ai.task_acceptance": {
+                  "profile": "task-acceptance/0.1",
+                  "kind": "decision",
+                  "task_id": "task-1",
+                  "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+                  "delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+                  "decision": "accepted",
+                  "results": [
+                    {
+                      "criterion_id": "check-1",
+                      "status": "pass",
+                      "evidence_digests": [
+                        "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+                      ]
+                    }
+                  ],
+                  "accepted_artifacts": [
+                    "output"
+                  ]
+                }
+              },
+              "signature": "SgyuIqpIOWgq1vKRNFYw5S/Ox3cgCpQGL02hZWO2tXXuLLDrKLS2Uw0Bzq2sjtycqX5UoYkaFJdVcB0LSDkYAg=="
+            }
+          ],
+          "disputes": [],
+          "grants": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "342cbc16-dfbb-4045-b535-5e5014cfc0fd",
+              "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "issued_at": "2026-12-11T00:00:00Z",
+              "action": {
+                "category": "authority_granted",
+                "human_summary": "Grant task authority.",
+                "outcome": "completed",
+                "machine_payload": {
+                  "granted_to_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                  "granted_scope": [
+                    "commitment_entered",
+                    "attestation_issued"
+                  ],
+                  "grant_expires_at": "2027-01-01T00:00:00Z"
+                }
+              },
+              "signature": "Q5kyiW7W05oNHWiRCjmpCHeL5LLr0Aic+en07RR28K5R9MCrZbN6pZcffWOn4D6EIBCmKlRtsl5wH++LhxokCg=="
+            }
+          ]
+        },
+        "context": {
+          "expected_agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+          "expected_delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+          "artifacts": {
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886": "dmVyaWZpZWQgYXJ0aWZhY3QK"
+          },
+          "revocations": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "00000000-0000-4000-8000-000000000001",
+              "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "issued_at": "2026-12-10T00:00:00Z",
+              "action": {
+                "category": "authority_revoked",
+                "human_summary": "Revoke task grant.",
+                "outcome": "completed",
+                "machine_payload": {
+                  "revokes_receipt_id": "342cbc16-dfbb-4045-b535-5e5014cfc0fd"
+                }
+              },
+              "signature": "AxRBxuAlY9ljlzGi14OaRTyRUXEHXu7PV83zzz9u0ClUeUj2h4tTYN0izLHJaVrcz84cd2UkEvZ6kFLk/q8bDA=="
+            }
+          ]
+        }
+      },
+      "expected": {
+        "result": {
+          "ok": true,
+          "accepted": true
+        }
+      }
+    },
+    {
+      "id": "second-pass/fractional-grant-payload",
+      "request": {
+        "operation": "task.verify",
+        "input": {
+          "format": "arp.task-exchange/0.1",
+          "agreement": {
+            "version": "arp/0.2",
+            "receipt_id": "f82b49a7-22a1-4cd7-99ef-3a57b38d7d67",
+            "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+            "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+            "issued_at": "2026-12-11T00:00:00Z",
+            "action": {
+              "category": "commitment_entered",
+              "human_summary": "Agreed task acceptance criteria.",
+              "outcome": "completed",
+              "counterparty_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+              "granted_by_receipt_id": "342cbc16-dfbb-4045-b535-5e5014cfc0fd"
+            },
+            "extensions": {
+              "agencyreceipts.ai.task_acceptance": {
+                "profile": "task-acceptance/0.1",
+                "kind": "agreement",
+                "task_id": "task-1",
+                "task_digest": "sha256:0ebb429fa86d481c2630fac53db1c91cffed5d4d41d1021c179444eb67e7ee0b",
+                "requester_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                "requester_principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                "provider_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+                "provider_principal_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+                "decision_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                "criteria": [
+                  {
+                    "id": "check-1",
+                    "description_digest": "sha256:1ad7289d95ab6374001c575f89e4c52dec941c721813fa27a9d6bb7dca243fba",
+                    "verifier": "human-review",
+                    "verifier_version": "1",
+                    "required": true
+                  }
+                ],
+                "criteria_digest": "sha256:44a72edf05f1a273dc6c280c5963bf77519c3afa00636b9988a52f0563a512e5",
+                "policy": "artifact-and-criteria/0.1"
+              }
+            },
+            "signature": "31zpjCqsS7hT7CWRc/Lr5PCXMcMPF51Sjvl2l5u+9wb3aoEu/101qe63x3NdCVtiwaJk+lU0tIG0AUSmsm6LBw==",
+            "evidence": {
+              "witness_signatures": [
+                {
+                  "witness_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+                  "signature": "z27lcyzbBygQFmr675UQlKeNfO4VUU5AVVdWtyd4mMK70Fak/x7Hmc2HIVGi+g2r9pk9RQ1sFjV3rd6cNon3BA=="
+                }
+              ]
+            }
+          },
+          "deliveries": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "05f9f6d1-d06e-43b5-99e3-fc82efe574e4",
+              "issuer_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+              "principal_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+              "issued_at": "2026-12-11T00:00:00Z",
+              "action": {
+                "category": "commitment_fulfilled",
+                "human_summary": "Delivered task artifacts.",
+                "outcome": "completed",
+                "counterparty_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX"
+              },
+              "extensions": {
+                "agencyreceipts.ai.task_acceptance": {
+                  "profile": "task-acceptance/0.1",
+                  "kind": "delivery",
+                  "task_id": "task-1",
+                  "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+                  "criteria_digest": "sha256:44a72edf05f1a273dc6c280c5963bf77519c3afa00636b9988a52f0563a512e5",
+                  "revision": 1,
+                  "artifacts": [
+                    {
+                      "id": "output",
+                      "digest": "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886",
+                      "size": 18,
+                      "media_type": "text/plain"
+                    }
+                  ]
+                }
+              },
+              "signature": "W26su20OTw2jZWl99shYsgeD4bByCCOvZc2Sai367OujkRfj1xmH7F5DtCpVdHi2v27AOhWyMGwrbnoF3ivIDQ=="
+            }
+          ],
+          "decisions": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "9f27ed47-c9f8-47c8-b698-77354555a4a4",
+              "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "issued_at": "2026-12-11T00:00:00Z",
+              "action": {
+                "category": "attestation_issued",
+                "human_summary": "Recorded a task acceptance decision.",
+                "outcome": "completed",
+                "counterparty_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv"
+              },
+              "extensions": {
+                "agencyreceipts.ai.task_acceptance": {
+                  "profile": "task-acceptance/0.1",
+                  "kind": "decision",
+                  "task_id": "task-1",
+                  "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+                  "delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+                  "decision": "accepted",
+                  "results": [
+                    {
+                      "criterion_id": "check-1",
+                      "status": "pass",
+                      "evidence_digests": [
+                        "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+                      ]
+                    }
+                  ],
+                  "accepted_artifacts": [
+                    "output"
+                  ]
+                }
+              },
+              "signature": "SgyuIqpIOWgq1vKRNFYw5S/Ox3cgCpQGL02hZWO2tXXuLLDrKLS2Uw0Bzq2sjtycqX5UoYkaFJdVcB0LSDkYAg=="
+            }
+          ],
+          "disputes": [],
+          "grants": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "342cbc16-dfbb-4045-b535-5e5014cfc0fd",
+              "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "issued_at": "2026-12-11T00:00:00Z",
+              "action": {
+                "category": "authority_granted",
+                "human_summary": "Grant task authority.",
+                "outcome": "completed",
+                "machine_payload": {
+                  "granted_to_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                  "granted_scope": [
+                    "commitment_entered",
+                    "attestation_issued"
+                  ],
+                  "grant_expires_at": "2027-01-01T00:00:00Z",
+                  "note_weight": 0.5
+                }
+              },
+              "signature": "8Dj5Hfja0YcTZ01vSZrLiinJFqbtRbe2Y/CFi7T/Fy0umMha7kYcg49ZhKIrubdMrGF00A3u+B0jk6juzJ7QBg=="
+            }
+          ]
+        },
+        "context": {
+          "expected_agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+          "expected_delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+          "artifacts": {
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886": "dmVyaWZpZWQgYXJ0aWZhY3QK"
+          }
+        }
+      },
+      "expected": {
+        "result": {
+          "ok": true,
+          "accepted": true
+        }
+      }
+    },
+    {
+      "id": "second-pass/grant-in-future",
+      "request": {
+        "operation": "task.verify",
+        "input": {
+          "format": "arp.task-exchange/0.1",
+          "agreement": {
+            "version": "arp/0.2",
+            "receipt_id": "f82b49a7-22a1-4cd7-99ef-3a57b38d7d67",
+            "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+            "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+            "issued_at": "2026-12-11T00:00:00Z",
+            "action": {
+              "category": "commitment_entered",
+              "human_summary": "Agreed task acceptance criteria.",
+              "outcome": "completed",
+              "counterparty_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+              "granted_by_receipt_id": "342cbc16-dfbb-4045-b535-5e5014cfc0fd"
+            },
+            "extensions": {
+              "agencyreceipts.ai.task_acceptance": {
+                "profile": "task-acceptance/0.1",
+                "kind": "agreement",
+                "task_id": "task-1",
+                "task_digest": "sha256:0ebb429fa86d481c2630fac53db1c91cffed5d4d41d1021c179444eb67e7ee0b",
+                "requester_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                "requester_principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                "provider_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+                "provider_principal_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+                "decision_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                "criteria": [
+                  {
+                    "id": "check-1",
+                    "description_digest": "sha256:1ad7289d95ab6374001c575f89e4c52dec941c721813fa27a9d6bb7dca243fba",
+                    "verifier": "human-review",
+                    "verifier_version": "1",
+                    "required": true
+                  }
+                ],
+                "criteria_digest": "sha256:44a72edf05f1a273dc6c280c5963bf77519c3afa00636b9988a52f0563a512e5",
+                "policy": "artifact-and-criteria/0.1"
+              }
+            },
+            "signature": "31zpjCqsS7hT7CWRc/Lr5PCXMcMPF51Sjvl2l5u+9wb3aoEu/101qe63x3NdCVtiwaJk+lU0tIG0AUSmsm6LBw==",
+            "evidence": {
+              "witness_signatures": [
+                {
+                  "witness_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+                  "signature": "z27lcyzbBygQFmr675UQlKeNfO4VUU5AVVdWtyd4mMK70Fak/x7Hmc2HIVGi+g2r9pk9RQ1sFjV3rd6cNon3BA=="
+                }
+              ]
+            }
+          },
+          "deliveries": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "05f9f6d1-d06e-43b5-99e3-fc82efe574e4",
+              "issuer_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+              "principal_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+              "issued_at": "2026-12-11T00:00:00Z",
+              "action": {
+                "category": "commitment_fulfilled",
+                "human_summary": "Delivered task artifacts.",
+                "outcome": "completed",
+                "counterparty_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX"
+              },
+              "extensions": {
+                "agencyreceipts.ai.task_acceptance": {
+                  "profile": "task-acceptance/0.1",
+                  "kind": "delivery",
+                  "task_id": "task-1",
+                  "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+                  "criteria_digest": "sha256:44a72edf05f1a273dc6c280c5963bf77519c3afa00636b9988a52f0563a512e5",
+                  "revision": 1,
+                  "artifacts": [
+                    {
+                      "id": "output",
+                      "digest": "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886",
+                      "size": 18,
+                      "media_type": "text/plain"
+                    }
+                  ]
+                }
+              },
+              "signature": "W26su20OTw2jZWl99shYsgeD4bByCCOvZc2Sai367OujkRfj1xmH7F5DtCpVdHi2v27AOhWyMGwrbnoF3ivIDQ=="
+            }
+          ],
+          "decisions": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "9f27ed47-c9f8-47c8-b698-77354555a4a4",
+              "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "issued_at": "2026-12-11T00:00:00Z",
+              "action": {
+                "category": "attestation_issued",
+                "human_summary": "Recorded a task acceptance decision.",
+                "outcome": "completed",
+                "counterparty_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv"
+              },
+              "extensions": {
+                "agencyreceipts.ai.task_acceptance": {
+                  "profile": "task-acceptance/0.1",
+                  "kind": "decision",
+                  "task_id": "task-1",
+                  "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+                  "delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+                  "decision": "accepted",
+                  "results": [
+                    {
+                      "criterion_id": "check-1",
+                      "status": "pass",
+                      "evidence_digests": [
+                        "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+                      ]
+                    }
+                  ],
+                  "accepted_artifacts": [
+                    "output"
+                  ]
+                }
+              },
+              "signature": "SgyuIqpIOWgq1vKRNFYw5S/Ox3cgCpQGL02hZWO2tXXuLLDrKLS2Uw0Bzq2sjtycqX5UoYkaFJdVcB0LSDkYAg=="
+            }
+          ],
+          "disputes": [],
+          "grants": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "342cbc16-dfbb-4045-b535-5e5014cfc0fd",
+              "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "issued_at": "2026-12-12T00:00:00Z",
+              "action": {
+                "category": "authority_granted",
+                "human_summary": "Grant task authority.",
+                "outcome": "completed",
+                "machine_payload": {
+                  "granted_to_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                  "granted_scope": [
+                    "commitment_entered",
+                    "attestation_issued"
+                  ],
+                  "grant_expires_at": "2027-01-01T00:00:00Z"
+                }
+              },
+              "signature": "WJ9zA6tHQjHVZauB76bGz/iS2joQDEyD5Tc10NnRs3cqwk+2JbnPJqGuX5+EWaLMO0IphAx1mLc6pM3uP4/9Cw=="
+            }
+          ]
+        },
+        "context": {
+          "expected_agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+          "expected_delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+          "artifacts": {
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886": "dmVyaWZpZWQgYXJ0aWZhY3QK"
+          }
+        }
+      },
+      "expected": {
+        "result": {
+          "ok": false,
+          "accepted": false
+        }
+      }
+    },
+    {
+      "id": "second-pass/decision-in-past",
+      "request": {
+        "operation": "task.verify",
+        "input": {
+          "format": "arp.task-exchange/0.1",
+          "agreement": {
+            "version": "arp/0.2",
+            "receipt_id": "f82b49a7-22a1-4cd7-99ef-3a57b38d7d67",
+            "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+            "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+            "issued_at": "2026-12-11T00:00:00Z",
+            "action": {
+              "category": "commitment_entered",
+              "human_summary": "Agreed task acceptance criteria.",
+              "outcome": "completed",
+              "counterparty_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+              "granted_by_receipt_id": "342cbc16-dfbb-4045-b535-5e5014cfc0fd"
+            },
+            "extensions": {
+              "agencyreceipts.ai.task_acceptance": {
+                "profile": "task-acceptance/0.1",
+                "kind": "agreement",
+                "task_id": "task-1",
+                "task_digest": "sha256:0ebb429fa86d481c2630fac53db1c91cffed5d4d41d1021c179444eb67e7ee0b",
+                "requester_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                "requester_principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                "provider_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+                "provider_principal_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+                "decision_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                "criteria": [
+                  {
+                    "id": "check-1",
+                    "description_digest": "sha256:1ad7289d95ab6374001c575f89e4c52dec941c721813fa27a9d6bb7dca243fba",
+                    "verifier": "human-review",
+                    "verifier_version": "1",
+                    "required": true
+                  }
+                ],
+                "criteria_digest": "sha256:44a72edf05f1a273dc6c280c5963bf77519c3afa00636b9988a52f0563a512e5",
+                "policy": "artifact-and-criteria/0.1"
+              }
+            },
+            "signature": "31zpjCqsS7hT7CWRc/Lr5PCXMcMPF51Sjvl2l5u+9wb3aoEu/101qe63x3NdCVtiwaJk+lU0tIG0AUSmsm6LBw==",
+            "evidence": {
+              "witness_signatures": [
+                {
+                  "witness_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+                  "signature": "z27lcyzbBygQFmr675UQlKeNfO4VUU5AVVdWtyd4mMK70Fak/x7Hmc2HIVGi+g2r9pk9RQ1sFjV3rd6cNon3BA=="
+                }
+              ]
+            }
+          },
+          "deliveries": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "05f9f6d1-d06e-43b5-99e3-fc82efe574e4",
+              "issuer_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+              "principal_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+              "issued_at": "2026-12-11T00:00:00Z",
+              "action": {
+                "category": "commitment_fulfilled",
+                "human_summary": "Delivered task artifacts.",
+                "outcome": "completed",
+                "counterparty_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX"
+              },
+              "extensions": {
+                "agencyreceipts.ai.task_acceptance": {
+                  "profile": "task-acceptance/0.1",
+                  "kind": "delivery",
+                  "task_id": "task-1",
+                  "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+                  "criteria_digest": "sha256:44a72edf05f1a273dc6c280c5963bf77519c3afa00636b9988a52f0563a512e5",
+                  "revision": 1,
+                  "artifacts": [
+                    {
+                      "id": "output",
+                      "digest": "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886",
+                      "size": 18,
+                      "media_type": "text/plain"
+                    }
+                  ]
+                }
+              },
+              "signature": "W26su20OTw2jZWl99shYsgeD4bByCCOvZc2Sai367OujkRfj1xmH7F5DtCpVdHi2v27AOhWyMGwrbnoF3ivIDQ=="
+            }
+          ],
+          "decisions": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "9f27ed47-c9f8-47c8-b698-77354555a4a4",
+              "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "issued_at": "2026-12-10T00:00:00Z",
+              "action": {
+                "category": "attestation_issued",
+                "human_summary": "Recorded a task acceptance decision.",
+                "outcome": "completed",
+                "counterparty_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv"
+              },
+              "extensions": {
+                "agencyreceipts.ai.task_acceptance": {
+                  "profile": "task-acceptance/0.1",
+                  "kind": "decision",
+                  "task_id": "task-1",
+                  "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+                  "delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+                  "decision": "accepted",
+                  "results": [
+                    {
+                      "criterion_id": "check-1",
+                      "status": "pass",
+                      "evidence_digests": [
+                        "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+                      ]
+                    }
+                  ],
+                  "accepted_artifacts": [
+                    "output"
+                  ]
+                }
+              },
+              "signature": "BWe9dyL01Cx39xCfxgbubIUuCkcznrHOJ8PS7osZn6Ze9UbodCMuvXCXQsIDRFPz9h8X3Rqj/CmM4NV/g/fCDQ=="
+            }
+          ],
+          "disputes": [],
+          "grants": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "342cbc16-dfbb-4045-b535-5e5014cfc0fd",
+              "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "issued_at": "2026-12-11T00:00:00Z",
+              "action": {
+                "category": "authority_granted",
+                "human_summary": "Grant task authority.",
+                "outcome": "completed",
+                "machine_payload": {
+                  "granted_to_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                  "granted_scope": [
+                    "commitment_entered",
+                    "attestation_issued"
+                  ],
+                  "grant_expires_at": "2027-01-01T00:00:00Z"
+                }
+              },
+              "signature": "Q5kyiW7W05oNHWiRCjmpCHeL5LLr0Aic+en07RR28K5R9MCrZbN6pZcffWOn4D6EIBCmKlRtsl5wH++LhxokCg=="
+            }
+          ]
+        },
+        "context": {
+          "expected_agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+          "expected_delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+          "artifacts": {
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886": "dmVyaWZpZWQgYXJ0aWZhY3QK"
+          }
+        }
+      },
+      "expected": {
+        "result": {
+          "ok": false,
+          "accepted": false
+        }
+      }
+    },
+    {
+      "id": "second-pass/delivery-in-past",
+      "request": {
+        "operation": "task.verify",
+        "input": {
+          "format": "arp.task-exchange/0.1",
+          "agreement": {
+            "version": "arp/0.2",
+            "receipt_id": "f82b49a7-22a1-4cd7-99ef-3a57b38d7d67",
+            "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+            "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+            "issued_at": "2026-12-11T00:00:00Z",
+            "action": {
+              "category": "commitment_entered",
+              "human_summary": "Agreed task acceptance criteria.",
+              "outcome": "completed",
+              "counterparty_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+              "granted_by_receipt_id": "342cbc16-dfbb-4045-b535-5e5014cfc0fd"
+            },
+            "extensions": {
+              "agencyreceipts.ai.task_acceptance": {
+                "profile": "task-acceptance/0.1",
+                "kind": "agreement",
+                "task_id": "task-1",
+                "task_digest": "sha256:0ebb429fa86d481c2630fac53db1c91cffed5d4d41d1021c179444eb67e7ee0b",
+                "requester_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                "requester_principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                "provider_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+                "provider_principal_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+                "decision_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                "criteria": [
+                  {
+                    "id": "check-1",
+                    "description_digest": "sha256:1ad7289d95ab6374001c575f89e4c52dec941c721813fa27a9d6bb7dca243fba",
+                    "verifier": "human-review",
+                    "verifier_version": "1",
+                    "required": true
+                  }
+                ],
+                "criteria_digest": "sha256:44a72edf05f1a273dc6c280c5963bf77519c3afa00636b9988a52f0563a512e5",
+                "policy": "artifact-and-criteria/0.1"
+              }
+            },
+            "signature": "31zpjCqsS7hT7CWRc/Lr5PCXMcMPF51Sjvl2l5u+9wb3aoEu/101qe63x3NdCVtiwaJk+lU0tIG0AUSmsm6LBw==",
+            "evidence": {
+              "witness_signatures": [
+                {
+                  "witness_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+                  "signature": "z27lcyzbBygQFmr675UQlKeNfO4VUU5AVVdWtyd4mMK70Fak/x7Hmc2HIVGi+g2r9pk9RQ1sFjV3rd6cNon3BA=="
+                }
+              ]
+            }
+          },
+          "deliveries": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "05f9f6d1-d06e-43b5-99e3-fc82efe574e4",
+              "issuer_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+              "principal_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+              "issued_at": "2026-12-10T00:00:00Z",
+              "action": {
+                "category": "commitment_fulfilled",
+                "human_summary": "Delivered task artifacts.",
+                "outcome": "completed",
+                "counterparty_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX"
+              },
+              "extensions": {
+                "agencyreceipts.ai.task_acceptance": {
+                  "profile": "task-acceptance/0.1",
+                  "kind": "delivery",
+                  "task_id": "task-1",
+                  "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+                  "criteria_digest": "sha256:44a72edf05f1a273dc6c280c5963bf77519c3afa00636b9988a52f0563a512e5",
+                  "revision": 1,
+                  "artifacts": [
+                    {
+                      "id": "output",
+                      "digest": "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886",
+                      "size": 18,
+                      "media_type": "text/plain"
+                    }
+                  ]
+                }
+              },
+              "signature": "l61suVeApaDdGCKuBSz7NofDjgGcy+YsMVDjMmf6eFQ62rfH+2OVf/5Bnpp0CgBCReSGUjuNA7wakDPTXL5ZBQ=="
+            }
+          ],
+          "decisions": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "9f27ed47-c9f8-47c8-b698-77354555a4a4",
+              "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "issued_at": "2026-12-11T00:00:00Z",
+              "action": {
+                "category": "attestation_issued",
+                "human_summary": "Recorded a task acceptance decision.",
+                "outcome": "completed",
+                "counterparty_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv"
+              },
+              "extensions": {
+                "agencyreceipts.ai.task_acceptance": {
+                  "profile": "task-acceptance/0.1",
+                  "kind": "decision",
+                  "task_id": "task-1",
+                  "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+                  "delivery": "sha256:5504fe00bd807c4e98092b17e380fef841d6f1d033083fcc7b10349f77767f40",
+                  "decision": "accepted",
+                  "results": [
+                    {
+                      "criterion_id": "check-1",
+                      "status": "pass",
+                      "evidence_digests": [
+                        "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+                      ]
+                    }
+                  ],
+                  "accepted_artifacts": [
+                    "output"
+                  ]
+                }
+              },
+              "signature": "wP1crhHBWhNhfDdcG+76eVTCVCw3nu96zH+93wDMcpFp9hhgzAdnjfjiwcc/05XPo7DFu57jdGqp39zqQYDsBg=="
+            }
+          ],
+          "disputes": [],
+          "grants": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "342cbc16-dfbb-4045-b535-5e5014cfc0fd",
+              "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "issued_at": "2026-12-11T00:00:00Z",
+              "action": {
+                "category": "authority_granted",
+                "human_summary": "Grant task authority.",
+                "outcome": "completed",
+                "machine_payload": {
+                  "granted_to_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                  "granted_scope": [
+                    "commitment_entered",
+                    "attestation_issued"
+                  ],
+                  "grant_expires_at": "2027-01-01T00:00:00Z"
+                }
+              },
+              "signature": "Q5kyiW7W05oNHWiRCjmpCHeL5LLr0Aic+en07RR28K5R9MCrZbN6pZcffWOn4D6EIBCmKlRtsl5wH++LhxokCg=="
+            }
+          ]
+        },
+        "context": {
+          "expected_agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+          "expected_delivery": "sha256:5504fe00bd807c4e98092b17e380fef841d6f1d033083fcc7b10349f77767f40",
+          "artifacts": {
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886": "dmVyaWZpZWQgYXJ0aWZhY3QK"
+          }
+        }
+      },
+      "expected": {
+        "result": {
+          "ok": false,
+          "accepted": false
+        }
+      }
+    },
+    {
+      "id": "second-pass/expiry-lowercase",
+      "request": {
+        "operation": "task.verify",
+        "input": {
+          "format": "arp.task-exchange/0.1",
+          "agreement": {
+            "version": "arp/0.2",
+            "receipt_id": "f82b49a7-22a1-4cd7-99ef-3a57b38d7d67",
+            "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+            "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+            "issued_at": "2026-12-11T00:00:00Z",
+            "action": {
+              "category": "commitment_entered",
+              "human_summary": "Agreed task acceptance criteria.",
+              "outcome": "completed",
+              "counterparty_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+              "granted_by_receipt_id": "342cbc16-dfbb-4045-b535-5e5014cfc0fd"
+            },
+            "extensions": {
+              "agencyreceipts.ai.task_acceptance": {
+                "profile": "task-acceptance/0.1",
+                "kind": "agreement",
+                "task_id": "task-1",
+                "task_digest": "sha256:0ebb429fa86d481c2630fac53db1c91cffed5d4d41d1021c179444eb67e7ee0b",
+                "requester_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                "requester_principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                "provider_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+                "provider_principal_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+                "decision_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                "criteria": [
+                  {
+                    "id": "check-1",
+                    "description_digest": "sha256:1ad7289d95ab6374001c575f89e4c52dec941c721813fa27a9d6bb7dca243fba",
+                    "verifier": "human-review",
+                    "verifier_version": "1",
+                    "required": true
+                  }
+                ],
+                "criteria_digest": "sha256:44a72edf05f1a273dc6c280c5963bf77519c3afa00636b9988a52f0563a512e5",
+                "policy": "artifact-and-criteria/0.1"
+              }
+            },
+            "signature": "31zpjCqsS7hT7CWRc/Lr5PCXMcMPF51Sjvl2l5u+9wb3aoEu/101qe63x3NdCVtiwaJk+lU0tIG0AUSmsm6LBw==",
+            "evidence": {
+              "witness_signatures": [
+                {
+                  "witness_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+                  "signature": "z27lcyzbBygQFmr675UQlKeNfO4VUU5AVVdWtyd4mMK70Fak/x7Hmc2HIVGi+g2r9pk9RQ1sFjV3rd6cNon3BA=="
+                }
+              ]
+            }
+          },
+          "deliveries": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "05f9f6d1-d06e-43b5-99e3-fc82efe574e4",
+              "issuer_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+              "principal_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+              "issued_at": "2026-12-11T00:00:00Z",
+              "action": {
+                "category": "commitment_fulfilled",
+                "human_summary": "Delivered task artifacts.",
+                "outcome": "completed",
+                "counterparty_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX"
+              },
+              "extensions": {
+                "agencyreceipts.ai.task_acceptance": {
+                  "profile": "task-acceptance/0.1",
+                  "kind": "delivery",
+                  "task_id": "task-1",
+                  "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+                  "criteria_digest": "sha256:44a72edf05f1a273dc6c280c5963bf77519c3afa00636b9988a52f0563a512e5",
+                  "revision": 1,
+                  "artifacts": [
+                    {
+                      "id": "output",
+                      "digest": "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886",
+                      "size": 18,
+                      "media_type": "text/plain"
+                    }
+                  ]
+                }
+              },
+              "signature": "W26su20OTw2jZWl99shYsgeD4bByCCOvZc2Sai367OujkRfj1xmH7F5DtCpVdHi2v27AOhWyMGwrbnoF3ivIDQ=="
+            }
+          ],
+          "decisions": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "9f27ed47-c9f8-47c8-b698-77354555a4a4",
+              "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "issued_at": "2026-12-11T00:00:00Z",
+              "action": {
+                "category": "attestation_issued",
+                "human_summary": "Recorded a task acceptance decision.",
+                "outcome": "completed",
+                "counterparty_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv"
+              },
+              "extensions": {
+                "agencyreceipts.ai.task_acceptance": {
+                  "profile": "task-acceptance/0.1",
+                  "kind": "decision",
+                  "task_id": "task-1",
+                  "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+                  "delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+                  "decision": "accepted",
+                  "results": [
+                    {
+                      "criterion_id": "check-1",
+                      "status": "pass",
+                      "evidence_digests": [
+                        "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+                      ]
+                    }
+                  ],
+                  "accepted_artifacts": [
+                    "output"
+                  ]
+                }
+              },
+              "signature": "SgyuIqpIOWgq1vKRNFYw5S/Ox3cgCpQGL02hZWO2tXXuLLDrKLS2Uw0Bzq2sjtycqX5UoYkaFJdVcB0LSDkYAg=="
+            }
+          ],
+          "disputes": [],
+          "grants": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "342cbc16-dfbb-4045-b535-5e5014cfc0fd",
+              "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "issued_at": "2026-12-11T00:00:00Z",
+              "action": {
+                "category": "authority_granted",
+                "human_summary": "Grant task authority.",
+                "outcome": "completed",
+                "machine_payload": {
+                  "granted_to_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                  "granted_scope": [
+                    "commitment_entered",
+                    "attestation_issued"
+                  ],
+                  "grant_expires_at": "2027-01-01t00:00:00z"
+                }
+              },
+              "signature": "EoeNa0w3MUDEPGXNVTMOqDKKYeuG/0u8EfRt8JB35PwegSe0rtl1Q9KvW0zuYh6ikRk3XGpBeF5N898ww+NxAA=="
+            }
+          ]
+        },
+        "context": {
+          "expected_agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+          "expected_delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+          "artifacts": {
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886": "dmVyaWZpZWQgYXJ0aWZhY3QK"
+          }
+        }
+      },
+      "expected": {
+        "result": {
+          "ok": false,
+          "accepted": false
+        }
+      }
+    },
+    {
+      "id": "second-pass/null-foreign-policy",
+      "request": {
+        "operation": "task.verify",
+        "input": {
+          "format": "arp.task-exchange/0.1",
+          "agreement": {
+            "version": "arp/0.2",
+            "receipt_id": "f82b49a7-22a1-4cd7-99ef-3a57b38d7d67",
+            "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+            "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+            "issued_at": "2026-12-11T00:00:00Z",
+            "action": {
+              "category": "commitment_entered",
+              "human_summary": "Agreed task acceptance criteria.",
+              "outcome": "completed",
+              "counterparty_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+              "granted_by_receipt_id": "342cbc16-dfbb-4045-b535-5e5014cfc0fd"
+            },
+            "extensions": {
+              "agencyreceipts.ai.task_acceptance": {
+                "profile": "task-acceptance/0.1",
+                "kind": "agreement",
+                "task_id": "task-1",
+                "task_digest": "sha256:0ebb429fa86d481c2630fac53db1c91cffed5d4d41d1021c179444eb67e7ee0b",
+                "requester_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                "requester_principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                "provider_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+                "provider_principal_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+                "decision_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                "criteria": [
+                  {
+                    "id": "check-1",
+                    "description_digest": "sha256:1ad7289d95ab6374001c575f89e4c52dec941c721813fa27a9d6bb7dca243fba",
+                    "verifier": "human-review",
+                    "verifier_version": "1",
+                    "required": true
+                  }
+                ],
+                "criteria_digest": "sha256:44a72edf05f1a273dc6c280c5963bf77519c3afa00636b9988a52f0563a512e5",
+                "policy": "artifact-and-criteria/0.1"
+              }
+            },
+            "signature": "31zpjCqsS7hT7CWRc/Lr5PCXMcMPF51Sjvl2l5u+9wb3aoEu/101qe63x3NdCVtiwaJk+lU0tIG0AUSmsm6LBw==",
+            "evidence": {
+              "witness_signatures": [
+                {
+                  "witness_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+                  "signature": "z27lcyzbBygQFmr675UQlKeNfO4VUU5AVVdWtyd4mMK70Fak/x7Hmc2HIVGi+g2r9pk9RQ1sFjV3rd6cNon3BA=="
+                }
+              ]
+            }
+          },
+          "deliveries": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "05f9f6d1-d06e-43b5-99e3-fc82efe574e4",
+              "issuer_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+              "principal_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+              "issued_at": "2026-12-11T00:00:00Z",
+              "action": {
+                "category": "commitment_fulfilled",
+                "human_summary": "Delivered task artifacts.",
+                "outcome": "completed",
+                "counterparty_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX"
+              },
+              "extensions": {
+                "agencyreceipts.ai.task_acceptance": {
+                  "profile": "task-acceptance/0.1",
+                  "kind": "delivery",
+                  "task_id": "task-1",
+                  "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+                  "criteria_digest": "sha256:44a72edf05f1a273dc6c280c5963bf77519c3afa00636b9988a52f0563a512e5",
+                  "revision": 1,
+                  "artifacts": [
+                    {
+                      "id": "output",
+                      "digest": "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886",
+                      "size": 18,
+                      "media_type": "text/plain"
+                    }
+                  ]
+                }
+              },
+              "signature": "W26su20OTw2jZWl99shYsgeD4bByCCOvZc2Sai367OujkRfj1xmH7F5DtCpVdHi2v27AOhWyMGwrbnoF3ivIDQ=="
+            }
+          ],
+          "decisions": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "9f27ed47-c9f8-47c8-b698-77354555a4a4",
+              "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "issued_at": "2026-12-11T00:00:00Z",
+              "action": {
+                "category": "attestation_issued",
+                "human_summary": "Recorded a task acceptance decision.",
+                "outcome": "completed",
+                "counterparty_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv"
+              },
+              "extensions": {
+                "agencyreceipts.ai.task_acceptance": {
+                  "profile": "task-acceptance/0.1",
+                  "kind": "decision",
+                  "task_id": "task-1",
+                  "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+                  "delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+                  "decision": "accepted",
+                  "results": [
+                    {
+                      "criterion_id": "check-1",
+                      "status": "pass",
+                      "evidence_digests": [
+                        "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+                      ]
+                    }
+                  ],
+                  "accepted_artifacts": [
+                    "output"
+                  ]
+                }
+              },
+              "signature": "SgyuIqpIOWgq1vKRNFYw5S/Ox3cgCpQGL02hZWO2tXXuLLDrKLS2Uw0Bzq2sjtycqX5UoYkaFJdVcB0LSDkYAg=="
+            }
+          ],
+          "disputes": [],
+          "grants": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "342cbc16-dfbb-4045-b535-5e5014cfc0fd",
+              "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "issued_at": "2026-12-11T00:00:00Z",
+              "action": {
+                "category": "authority_granted",
+                "human_summary": "Grant task authority.",
+                "outcome": "completed",
+                "machine_payload": {
+                  "granted_to_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                  "granted_scope": [
+                    "commitment_entered",
+                    "attestation_issued"
+                  ],
+                  "grant_expires_at": "2027-01-01T00:00:00Z"
+                }
+              },
+              "signature": "Q5kyiW7W05oNHWiRCjmpCHeL5LLr0Aic+en07RR28K5R9MCrZbN6pZcffWOn4D6EIBCmKlRtsl5wH++LhxokCg=="
+            }
+          ]
+        },
+        "context": {
+          "expected_agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+          "expected_delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+          "artifacts": {
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886": "dmVyaWZpZWQgYXJ0aWZhY3QK"
+          },
+          "require_foreign_authority": null
+        }
+      },
+      "expected": {
+        "result": {
+          "ok": false,
+          "accepted": false
+        }
+      }
+    },
+    {
+      "id": "second-pass/microsecond-expiry",
+      "request": {
+        "operation": "task.verify",
+        "input": {
+          "format": "arp.task-exchange/0.1",
+          "agreement": {
+            "version": "arp/0.2",
+            "receipt_id": "f82b49a7-22a1-4cd7-99ef-3a57b38d7d67",
+            "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+            "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+            "issued_at": "2026-12-11T00:00:00Z",
+            "action": {
+              "category": "commitment_entered",
+              "human_summary": "Agreed task acceptance criteria.",
+              "outcome": "completed",
+              "counterparty_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+              "granted_by_receipt_id": "342cbc16-dfbb-4045-b535-5e5014cfc0fd"
+            },
+            "extensions": {
+              "agencyreceipts.ai.task_acceptance": {
+                "profile": "task-acceptance/0.1",
+                "kind": "agreement",
+                "task_id": "task-1",
+                "task_digest": "sha256:0ebb429fa86d481c2630fac53db1c91cffed5d4d41d1021c179444eb67e7ee0b",
+                "requester_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                "requester_principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                "provider_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+                "provider_principal_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+                "decision_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                "criteria": [
+                  {
+                    "id": "check-1",
+                    "description_digest": "sha256:1ad7289d95ab6374001c575f89e4c52dec941c721813fa27a9d6bb7dca243fba",
+                    "verifier": "human-review",
+                    "verifier_version": "1",
+                    "required": true
+                  }
+                ],
+                "criteria_digest": "sha256:44a72edf05f1a273dc6c280c5963bf77519c3afa00636b9988a52f0563a512e5",
+                "policy": "artifact-and-criteria/0.1"
+              }
+            },
+            "signature": "31zpjCqsS7hT7CWRc/Lr5PCXMcMPF51Sjvl2l5u+9wb3aoEu/101qe63x3NdCVtiwaJk+lU0tIG0AUSmsm6LBw==",
+            "evidence": {
+              "witness_signatures": [
+                {
+                  "witness_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+                  "signature": "z27lcyzbBygQFmr675UQlKeNfO4VUU5AVVdWtyd4mMK70Fak/x7Hmc2HIVGi+g2r9pk9RQ1sFjV3rd6cNon3BA=="
+                }
+              ]
+            }
+          },
+          "deliveries": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "05f9f6d1-d06e-43b5-99e3-fc82efe574e4",
+              "issuer_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+              "principal_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv",
+              "issued_at": "2026-12-11T00:00:00Z",
+              "action": {
+                "category": "commitment_fulfilled",
+                "human_summary": "Delivered task artifacts.",
+                "outcome": "completed",
+                "counterparty_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX"
+              },
+              "extensions": {
+                "agencyreceipts.ai.task_acceptance": {
+                  "profile": "task-acceptance/0.1",
+                  "kind": "delivery",
+                  "task_id": "task-1",
+                  "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+                  "criteria_digest": "sha256:44a72edf05f1a273dc6c280c5963bf77519c3afa00636b9988a52f0563a512e5",
+                  "revision": 1,
+                  "artifacts": [
+                    {
+                      "id": "output",
+                      "digest": "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886",
+                      "size": 18,
+                      "media_type": "text/plain"
+                    }
+                  ]
+                }
+              },
+              "signature": "W26su20OTw2jZWl99shYsgeD4bByCCOvZc2Sai367OujkRfj1xmH7F5DtCpVdHi2v27AOhWyMGwrbnoF3ivIDQ=="
+            }
+          ],
+          "decisions": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "9f27ed47-c9f8-47c8-b698-77354555a4a4",
+              "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "issued_at": "2026-12-11T00:00:00Z",
+              "action": {
+                "category": "attestation_issued",
+                "human_summary": "Recorded a task acceptance decision.",
+                "outcome": "completed",
+                "counterparty_did": "did:key:z6Mkg9LoYg8rg7tcGRCPJ2jpQEZ4R3p394L2CjadyMjj58qv"
+              },
+              "extensions": {
+                "agencyreceipts.ai.task_acceptance": {
+                  "profile": "task-acceptance/0.1",
+                  "kind": "decision",
+                  "task_id": "task-1",
+                  "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+                  "delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+                  "decision": "accepted",
+                  "results": [
+                    {
+                      "criterion_id": "check-1",
+                      "status": "pass",
+                      "evidence_digests": [
+                        "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886"
+                      ]
+                    }
+                  ],
+                  "accepted_artifacts": [
+                    "output"
+                  ]
+                }
+              },
+              "signature": "SgyuIqpIOWgq1vKRNFYw5S/Ox3cgCpQGL02hZWO2tXXuLLDrKLS2Uw0Bzq2sjtycqX5UoYkaFJdVcB0LSDkYAg=="
+            }
+          ],
+          "disputes": [],
+          "grants": [
+            {
+              "version": "arp/0.2",
+              "receipt_id": "342cbc16-dfbb-4045-b535-5e5014cfc0fd",
+              "issuer_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "principal_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+              "issued_at": "2026-12-11T00:00:00Z",
+              "action": {
+                "category": "authority_granted",
+                "human_summary": "Grant task authority.",
+                "outcome": "completed",
+                "machine_payload": {
+                  "granted_to_did": "did:key:z6Mkkc24aWH6Lrj4bqjG3q41v3Smcw9DdhMz4NgdrJ7iw4sX",
+                  "granted_scope": [
+                    "commitment_entered",
+                    "attestation_issued"
+                  ],
+                  "grant_expires_at": "2026-12-11T00:00:00.000001Z"
+                }
+              },
+              "signature": "HOycDVfvXVQNDnYEZueviIOrQJ9ayzTJZQf1LECBxkFQ69YGExqFq+we9Zg491mcwz4rliIXkVmQoBhxKop6AQ=="
+            }
+          ]
+        },
+        "context": {
+          "expected_agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+          "expected_delivery": "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+          "artifacts": {
+            "sha256:b968f651d921bbdd1a3765457ef6ecaaf1cb0e2b0e525f1d92731d3f2e6bc886": "dmVyaWZpZWQgYXJ0aWZhY3QK"
+          }
+        }
+      },
+      "expected": {
+        "result": {
+          "ok": true,
+          "accepted": true
+        }
+      }
+    },
+    {
+      "id": "second-pass/invalid-offset",
+      "request": {
+        "operation": "foreign.verify",
+        "input": {
+          "@context": [
+            "https://www.w3.org/ns/credentials/v2",
+            "https://agentreceipts.ai/context/v4"
+          ],
+          "id": "urn:receipt:550e8400-e29b-41d4-a716-446655440000",
+          "type": [
+            "VerifiableCredential",
+            "AgentReceipt"
+          ],
+          "version": "0.7.0",
+          "issuer": {
+            "id": "did:agent:fixture-provider",
+            "type": "AIAgent"
+          },
+          "issuanceDate": "2026-12-11T00:00:00+01:60",
+          "credentialSubject": {
+            "principal": {
+              "id": "did:user:fixture-owner"
+            },
+            "action": {
+              "id": "act_7f3a1b2c-d4e5-46f7-a8b9-c0d1e2f3a4b5",
+              "type": "filesystem.file.read",
+              "risk_level": "low",
+              "timestamp": "2026-12-11T00:00:00.000Z"
+            },
+            "outcome": {
+              "status": "success"
+            },
+            "chain": {
+              "sequence": 1,
+              "chain_id": "fixture-chain",
+              "previous_receipt_hash": null
+            }
+          },
+          "proof": {
+            "type": "Ed25519Signature2020",
+            "created": "2026-12-11T00:00:00.000Z",
+            "verificationMethod": "did:agent:fixture-provider#key-1",
+            "proofPurpose": "assertionMethod",
+            "proofValue": "u1bxG9YofkrWwZNprLtLAf62nFIrUP9OBRlgIGtvFgZNL4jSHd9bGfH4QWgXI23l-if2SxJy9QGl8IumNb4mEDA"
+          }
+        },
+        "context": {
+          "foreign_keys": [
+            {
+              "issuer": "did:agent:fixture-provider",
+              "method": "did:agent:fixture-provider#key-1",
+              "key": "NLTZBDFWy23PC+sKKUm3VZyUDSvLbb6MU6mzAnjjp0Y="
+            }
+          ]
+        }
+      },
+      "expected": {
+        "result": {
+          "ok": false
+        }
+      }
+    },
+    {
+      "id": "second-pass/null-authority",
+      "request": {
+        "operation": "foreign.verify",
+        "input": {
+          "@context": [
+            "https://www.w3.org/ns/credentials/v2",
+            "https://agentreceipts.ai/context/v4"
+          ],
+          "id": "urn:receipt:550e8400-e29b-41d4-a716-446655440000",
+          "type": [
+            "VerifiableCredential",
+            "AgentReceipt"
+          ],
+          "version": "0.7.0",
+          "issuer": {
+            "id": "did:agent:fixture-provider",
+            "type": "AIAgent"
+          },
+          "issuanceDate": "2026-12-11T00:00:00.000Z",
+          "credentialSubject": {
+            "principal": {
+              "id": "did:user:fixture-owner"
+            },
+            "action": {
+              "id": "act_7f3a1b2c-d4e5-46f7-a8b9-c0d1e2f3a4b5",
+              "type": "filesystem.file.read",
+              "risk_level": "low",
+              "timestamp": "2026-12-11T00:00:00.000Z"
+            },
+            "outcome": {
+              "status": "success"
+            },
+            "chain": {
+              "sequence": 1,
+              "chain_id": "fixture-chain",
+              "previous_receipt_hash": null
+            }
+          },
+          "proof": {
+            "type": "Ed25519Signature2020",
+            "created": "2026-12-11T00:00:00.000Z",
+            "verificationMethod": "did:agent:fixture-provider#key-1",
+            "proofPurpose": "assertionMethod",
+            "proofValue": "u9uw_pHDOdmzWiCE5e_3YHDDin2FvHWwSLTFNu6VH8bBABwGbl5cXdrfDO6iIFl44vHJahXu0tfv7iJiDffnrCQ"
+          }
+        },
+        "context": {
+          "foreign_keys": [
+            {
+              "issuer": "did:agent:fixture-provider",
+              "method": "did:agent:fixture-provider#key-1",
+              "key": "NLTZBDFWy23PC+sKKUm3VZyUDSvLbb6MU6mzAnjjp0Y="
+            }
+          ],
+          "require_authority": null
+        }
+      },
+      "expected": {
+        "result": {
+          "ok": false
+        }
+      }
+    },
+    {
+      "id": "second-pass/null-skew",
+      "request": {
+        "operation": "foreign.verify",
+        "input": {
+          "@context": [
+            "https://www.w3.org/ns/credentials/v2",
+            "https://agentreceipts.ai/context/v4"
+          ],
+          "id": "urn:receipt:550e8400-e29b-41d4-a716-446655440000",
+          "type": [
+            "VerifiableCredential",
+            "AgentReceipt"
+          ],
+          "version": "0.7.0",
+          "issuer": {
+            "id": "did:agent:fixture-provider",
+            "type": "AIAgent"
+          },
+          "issuanceDate": "2026-12-11T00:00:00.000Z",
+          "credentialSubject": {
+            "principal": {
+              "id": "did:user:fixture-owner"
+            },
+            "action": {
+              "id": "act_7f3a1b2c-d4e5-46f7-a8b9-c0d1e2f3a4b5",
+              "type": "filesystem.file.read",
+              "risk_level": "low",
+              "timestamp": "2026-12-11T00:00:00.000Z"
+            },
+            "outcome": {
+              "status": "success"
+            },
+            "chain": {
+              "sequence": 1,
+              "chain_id": "fixture-chain",
+              "previous_receipt_hash": null
+            }
+          },
+          "proof": {
+            "type": "Ed25519Signature2020",
+            "created": "2026-12-11T00:00:00.000Z",
+            "verificationMethod": "did:agent:fixture-provider#key-1",
+            "proofPurpose": "assertionMethod",
+            "proofValue": "u9uw_pHDOdmzWiCE5e_3YHDDin2FvHWwSLTFNu6VH8bBABwGbl5cXdrfDO6iIFl44vHJahXu0tfv7iJiDffnrCQ"
+          }
+        },
+        "context": {
+          "foreign_keys": [
+            {
+              "issuer": "did:agent:fixture-provider",
+              "method": "did:agent:fixture-provider#key-1",
+              "key": "NLTZBDFWy23PC+sKKUm3VZyUDSvLbb6MU6mzAnjjp0Y="
+            }
+          ],
+          "clock_skew_ms": null
+        }
+      },
+      "expected": {
+        "result": {
+          "ok": false
+        }
+      }
+    },
+    {
       "id": "linked-foreign/accepted",
       "request": {
         "operation": "task.verify",

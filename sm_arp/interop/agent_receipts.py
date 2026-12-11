@@ -19,6 +19,7 @@ from jsonschema import Draft202012Validator, FormatChecker
 
 from ..bounded_json import loads, snapshot
 from ..identity import ed25519_key_problem
+from ..timestamps import rfc3339
 
 FORMAT = "agent-receipts"
 VERSION = "0.7.0"
@@ -28,13 +29,7 @@ KeyBindings = Mapping[tuple[str, str], bytes]
 
 
 def _time(value: Any) -> int:
-    if not isinstance(value, str) or not re.fullmatch(
-        r"[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}"
-        r"(?:\.[0-9]+)?(?:[Zz]|[+-][0-9]{2}:[0-9]{2})",
-        value,
-    ):
-        raise ValueError("invalid_time")
-    dt = datetime.fromisoformat(value.upper().replace("Z", "+00:00"))
+    dt = rfc3339(value, allow_lowercase=True)
     delta = dt.astimezone(UTC) - datetime(1970, 1, 1, tzinfo=UTC)
     return delta.days * 86_400_000 + delta.seconds * 1000 + delta.microseconds // 1000
 

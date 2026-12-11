@@ -7,7 +7,7 @@ import {
   verifyBytes,
 } from "./crypto.js";
 import { need, snapshot } from "./json.js";
-import { receiptSchema, instant } from "./schema.js";
+import { receiptSchema, instant, arpTime } from "./schema.js";
 export type Receipt = {
   version: string;
   receipt_id: string;
@@ -76,7 +76,7 @@ export function issueReceipt(signer: Signer, options: IssueOptions): Receipt {
     version: "arp/0.2",
     receipt_id: randomUUID(),
     issued_at: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
-    ...snapshot(options),
+    ...snapshot(options, true),
     issuer_did: signer.did,
     signature: "",
   };
@@ -115,7 +115,7 @@ export function checkAuthority(
     "receipt_authority_chain",
   );
   need(
-    instant(mp.grant_expires_at) > instant(r.issued_at),
+    arpTime(mp.grant_expires_at) > arpTime(r.issued_at),
     "receipt_authority_chain",
   );
   for (const rev of revocations) {
@@ -128,7 +128,7 @@ export function checkAuthority(
       continue;
     let before = true;
     try {
-      before = instant(rev.issued_at) < instant(r.issued_at);
+      before = arpTime(rev.issued_at) < arpTime(r.issued_at);
     } catch {
       /* unknown time withdraws authority */
     }

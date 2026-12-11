@@ -103,13 +103,13 @@ export function canonicalReceipt(
   receipt: any,
   includeSignature = false,
 ): Buffer {
-  const r = snapshot(receipt);
+  const r = snapshot(receipt, true);
   if (r.evidence && Object.hasOwn(r.evidence, "witness_signatures")) {
     delete r.evidence.witness_signatures;
     if (!Object.keys(r.evidence).length) delete r.evidence;
   }
   if (!includeSignature) delete r.signature;
-  return canonical(r);
+  return canonical(r, true);
 }
 export function chainLink(receipt: any): string {
   return digest(canonicalReceipt(receipt, true));

@@ -56,6 +56,8 @@ jobs:
         working-directory: sdk/typescript
       - run: python interop/check.py -- python -m conformance.task_runner
       - run: python interop/check.py -- node interop/node-runner.mjs
+      - run: python interop/adversarial.py -- python -m conformance.task_runner
+      - run: python interop/adversarial.py -- node interop/node-runner.mjs
       - run: python interop/generate_vectors.py && git diff --exit-code -- interop/vectors.json
       - run: node scripts/package-smoke.mjs
         working-directory: sdk/typescript

@@ -8,7 +8,7 @@ import {
   checkAuthority,
   corroborated,
 } from "./receipt.js";
-import { profileSchema, instant } from "./schema.js";
+import { profileSchema, instant, arpTime } from "./schema.js";
 import {
   ForeignReference,
   GrantResolver,
@@ -341,7 +341,9 @@ export function verifyExchange(
       "unsupported_verification_option",
     );
     need(
-      typeof (options.require_foreign_authority ?? false) === "boolean",
+      typeof (options.require_foreign_authority === undefined
+        ? false
+        : options.require_foreign_authority) === "boolean",
       "invalid_foreign_policy",
     );
     need(
@@ -408,6 +410,12 @@ export function verifyExchange(
       payload(r);
       checkReceipt(r);
       checkAuthority(r, held, options.revocations);
+      const gid = r.action.granted_by_receipt_id;
+      if (gid)
+        need(
+          arpTime(held.get(gid)!.issued_at) <= arpTime(r.issued_at),
+          "grant_time_order",
+        );
       const key = JSON.stringify([r.issuer_did, r.receipt_id]),
         h = chainLink(r);
       need(!ids.has(key) || ids.get(key) === h, "receipt_conflict");
@@ -457,6 +465,10 @@ export function verifyExchange(
           r.principal_did === a.provider_principal_did &&
           r.action.counterparty_did === a.requester_did,
         "delivery_parties",
+      );
+      need(
+        arpTime(r.issued_at) >= arpTime(b.agreement.issued_at),
+        "delivery_time_order",
       );
       need(
         deadline === null || instant(r.issued_at) <= deadline,
@@ -526,6 +538,10 @@ export function verifyExchange(
           r.action.counterparty_did === a.provider_did,
         "decision_parties",
       );
+      need(
+        arpTime(r.issued_at) >= arpTime(hashes.get(d.delivery)![0].issued_at),
+        "decision_time_order",
+      );
       const linked = hashes.get(d.delivery)![1],
         artIds = new Set(linked.artifacts.map((f: Artifact) => f.id)),
         artHashes = new Set(linked.artifacts.map((f: Artifact) => f.digest)),
@@ -576,6 +592,12 @@ export function verifyExchange(
       ...hashes.keys(),
       ...[...decisions.values()].map(([r]) => chainLink(r)),
     ]);
+    const targetTimes = new Map(
+      [b.agreement, ...b.deliveries, ...b.decisions].map((r) => [
+        chainLink(r),
+        arpTime(r.issued_at),
+      ]),
+    );
     for (const r of b.disputes) {
       const d = payload(r);
       need(
@@ -584,6 +606,10 @@ export function verifyExchange(
           d.task_id === a.task_id &&
           targets.has(d.target),
         "dispute_binding",
+      );
+      need(
+        arpTime(r.issued_at) >= targetTimes.get(d.target)!,
+        "dispute_time_order",
       );
       need(
         r.issuer_did === a.requester_did

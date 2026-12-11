@@ -1,0 +1,37 @@
+name: receipt-packages
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: sdk/typescript/package-lock.json
+      - run: pip install build .
+      - run: python -m conformance.release_manifest
+      - run: python -m build --outdir dist
+      - run: python -m conformance.package_check dist/*.whl
+      - run: npm ci --ignore-scripts
+        working-directory: sdk/typescript
+      - run: node scripts/package-smoke.mjs
+        working-directory: sdk/typescript
+      - run: npm pack --pack-destination ../../dist
+        working-directory: sdk/typescript
+      - run: python -m conformance.artifact_manifest dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: receipt-candidate-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
