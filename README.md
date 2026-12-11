@@ -3,9 +3,8 @@
 The portable, cryptographically signed receipt format AI agents emit when
 they act on behalf of humans. Runtime-agnostic, vendor-neutral, MIT-licensed.
 
-ARP sits above the tool-integration and agent-to-agent transport protocols
-— the **human ↔ agent accountability layer** those protocols deliberately
-do not address.
+Record an agreement, bind delivered artifacts to its criteria, and retain the
+recipient’s signed acceptance, rejection or dispute. Verification runs offline.
 
 ## Status
 
@@ -16,12 +15,35 @@ do not address.
 - **[spec/arp/0.1/pq-signatures.md](./spec/arp/0.1/pq-signatures.md)** — optional extension: a post-quantum (ML-DSA, FIPS 204) signature next to the Ed25519 one. The wire version stays `arp/0.1`.
 - **[THREATMODEL.md](./THREATMODEL.md)** — what a receipt does and does not prove, threats A1–A11, the delegation/transparency trust-rung roadmap, and a verifier checklist.
 
+## Task receipts: 0.9.0 candidates
+
+Python `sm-arp 0.9.0rc1` and Node `@stellarminds/sm-arp 0.9.0-rc.1` add
+`task-acceptance/0.1` over `arp/0.2`. These are source/build candidates; this section
+does not announce registry publication. Package and wire versions are separate.
+
+- **Agreement:** bind the task, parties and criteria; obtain the provider's co-signature.
+- **Delivery:** bind artifact bytes and delivery revisions to that agreement.
+- **Decision:** record the recipient or agreed assessor's acceptance, partial acceptance or rejection.
+- **Evidence:** attach original Agent Receipts 0.7.0 evidence through a verified reference.
+- **Verification:** supply trusted agreement/delivery hashes, artifact bytes and authority context.
+
+`verify_exchange(...).ok` reports validity of supplied evidence. Check `.accepted`
+for acceptance with matching artifact bytes. Criterion results are attestations;
+the verifier does not execute the criteria or prove real-world completion.
+
+Start with the [runnable Python and Node examples](examples/README.md),
+[task contract](spec/task-acceptance/0.1/spec.md), [API reference](docs/task-api.md),
+[foreign adapter](docs/agent-receipts-interop.md) and [interoperability kit](interop/README.md).
+Python includes atomic `TaskLog` decision retries. Node does not implement SQLite
+storage, reversals or post-quantum verification. See the
+[capability matrix](docs/task-api.md#capability-matrix).
+
 ## Use it as a library
 
-ARP ships one canonical Python implementation, `sm_arp`, so every runtime
-imports the *same* build/sign/verify/store code instead of vendoring its own — the
-receipt envelope cannot drift between them. The library needs only the three
-small runtime dependencies declared in `pyproject.toml`.
+The Python library `sm_arp` provides the base build/sign/verify/store API below.
+Its runtime dependencies are declared in `pyproject.toml`. The Node task SDK is
+tested against shared vectors and fresh exchanges from Python; its supported
+surface is listed separately in the capability matrix.
 
 ```python
 from sm_arp import Identity, build_action, issue_receipt, verify_receipt, IssuerLog
@@ -36,8 +58,9 @@ assert verify_receipt(r).ok  # structure (§3) → issuer signature (§6.3); not
 IssuerLog("log.sqlite").append(r)  # SQLite Issuer Log; refuses rewrites, forks and gaps
 ```
 
-`verify_receipt(r)` on its own checks **structure and signature only**. The other
-stages are opt-in, because each needs context the receipt does not carry:
+`verify_receipt(r)` checks structure and issuer signature. Mandatory `arp/0.2`
+authority rules also apply: a high-stakes action is rejected without its grant.
+Additional checks require caller-supplied context:
 
 ```python
 from datetime import UTC, datetime

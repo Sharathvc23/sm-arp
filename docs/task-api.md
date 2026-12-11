@@ -1,0 +1,118 @@
+# Task receipt API
+
+Candidate versions: Python `sm-arp 0.9.0rc1`; Node
+`@stellarminds/sm-arp 0.9.0-rc.1`. Use the
+[checkout examples](../examples/README.md) until registry publication is confirmed.
+
+## Builders
+
+Python functions below are exported from `sm_arp`; Node functions from the npm
+package root. Builders return signed receipt objects. They validate structure and
+roles; use the exchange verifier before relying on the complete evidence.
+
+| Python | Node | Inputs beyond signer |
+|---|---|---|
+| `create_agreement` | `createAgreement` | `principal_did`, `provider_did`, `provider_principal_did`, `task_id`, `task_digest`, `criteria`, `grant_id`; optional `decision_did`, `deadline` |
+| `record_delivery` | `recordDelivery` | Agreement; `artifacts`; optional `revision` (default 1), `previous_delivery`, `external_receipts` |
+| `issue_decision` | `issueDecision` | Agreement, delivery; `decision`, `results`, `accepted_artifacts` |
+| `issue_dispute` | `issueDispute` | Agreement; `target`, `evidence_digests` |
+| `export_bundle` | `exportBundle` | Agreement; optional `deliveries`, `decisions`, `disputes`, `grants`, `foreign_receipts` |
+| `artifact` | `artifact` | Artifact ID, raw bytes, media type → metadata with size and SHA-256 |
+| `criteria_digest` | `criteriaDigest` | Criteria array → SHA-256 of canonical JSON |
+| `chain_link` | `chainLink` | Signed ARP receipt → stable reference excluding detached witnesses |
+| `digest` | `digest` | Raw bytes → `sha256:<hex>` |
+
+Python builders use keyword arguments. Node uses an options object after positional
+signer/agreement/delivery arguments. Common issuance options are `grant_id`,
+`previous_receipt_hash`, `issued_at`; Node also exposes `receipt_id` on task builders.
+`decision_did` defaults to the requester. Builders require a grant when signer and
+principal differ; agreement issuance always requires one.
+
+Criterion: `{id, description_digest, verifier, verifier_version, required}`.
+Result: `{criterion_id, status, evidence_digests}`, where status is
+`pass`, `fail` or `not_checked`. Decision values are `accepted`,
+`partially_accepted`, `rejected`. See the [profile](../spec/task-acceptance/0.1/spec.md)
+for binding and evidence requirements.
+
+Python `Signer` exposes a `did` property and `sign(bytes) -> bytes`; Node exposes
+`did` and synchronous `sign(Uint8Array) -> Uint8Array`. `Identity` supplies an
+Ed25519 implementation. Production key custody remains the application's concern.
+
+## Provider confirmation
+
+Python: call `witness_receipt(agreement, provider, confirm=..., grants=...)`, check
+its `ok` and `witness`, then call `attach_witness(agreement, witness)` and check the
+return value. The confirmation callback must reflect the provider's actual decision.
+
+Node: `witnessReceipt(provider, agreement, grantsArray, revocationsArray)` returns
+a new receipt carrying the witness. Calling it is the application's confirmation
+step. Existing witness evidence is preserved. Both paths authenticate the receipt
+and check applicable grants before producing a witness.
+
+## Exchange verification
+
+`verify_exchange(bundle, **context)` / `verifyExchange(bundle, context)` accepts a
+bundle object or bounded JSON text/bytes. No artifacts, keys or grants are fetched.
+
+| Context | Python | Node |
+|---|---|---|
+| `expected_agreement`, `expected_delivery` | Caller-held chain-link strings | Same |
+| `artifacts` | Mapping of digest to `bytes` | `ReadonlyMap<string, Uint8Array>` |
+| `grants` | Mapping of receipt ID to signed grant | `ReadonlyMap<string, Receipt>` |
+| `revocations` | Reusable sequence of signed withdrawals | Array of signed withdrawals |
+| `now` | Timezone-aware `datetime` | Valid `Date` |
+| `foreign_keys` | Mapping keyed by `(issuer, method)` | Map keyed by `keyBinding(issuer, method)` |
+| `foreign_grant_resolver` | Trusted synchronous callback | Trusted synchronous callback |
+| `require_foreign_authority` | Boolean, default `False` | Boolean, default `false` |
+| `pq_policy`, `pq_key_resolver`, `pq_binding_store` | Optional Python PQ controls | Unsupported; rejected |
+
+Python returns frozen `ExchangeResult`; Node returns an object with the same fields:
+`ok`, `accepted`, `state`, `reason`, `checks`, `agreement`, `delivery`.
+`checks` separates signatures, authority, artifacts, criteria, policy, revocations
+and time; foreign checks appear when foreign evidence is used. Criterion success
+is reported as `attested`, not executed.
+
+Typical reasons include `agreement_not_pinned`, `delivery_not_pinned`,
+`agreement_unconfirmed`, `delivery_binding`, `decision_conflict`, `grant_time_order`,
+`delivery_time_order`, `decision_time_order`, `receipt_freshness`,
+`foreign_evidence_missing` and `unsupported_verification_option`. Python can report
+`receipt_<stage>` for base-verifier failures. Malformed-input reason details can
+differ between SDKs; use structured status fields, not exception-text parsing.
+
+Invalid evidence returns `ok=false`; builder misuse raises an exception. Do not
+weaken policy through unknown options, alternate profile versions or tolerant mode.
+
+## Durable decisions: Python
+
+`TaskLog(path).record(bundle, **verification)` verifies and atomically stores task
+records and their conflict keys. It refuses invalid/unpinned exchanges and rewrites.
+A valid pending, rejected or artifact-incomplete exchange may be stored; storage
+does not imply acceptance. It does not store artifact bytes or automatically add
+previously stored grants, foreign evidence or disputes to a later verification.
+Retain complete exchange bundles and application evidence separately.
+
+`TaskLog.decide(signer, bundle, delivery=hash, decision=..., results=...,
+accepted_artifacts=..., verification=context, **issuance)` creates or returns one
+durable decision. Both trusted pins must be in `verification`. Retry with the same
+pending bundle and decision content; competing changed decisions raise
+`AppendRefused` with reason `rewrite`. Conflicting supplied decisions are rejected.
+`decision_for(agreementHash, deliveryHash)` retrieves the held decision or `None`.
+
+## Capability matrix
+
+| Capability | Python | Node |
+|---|---|---|
+| Runtime | Python ≥3.11 | Node ≥22 |
+| Base wire versions | ARP 0.1 and 0.2 | ARP 0.2 task SDK |
+| Task profile / foreign adapter | Yes | Yes |
+| Injected Ed25519 signer | Yes | Yes |
+| SQLite task storage and durable decision helper | Yes | No |
+| Optional post-quantum verification | With `pq` extra and trust inputs | Hybrid receipts / PQ requirements rejected |
+| Base reversal verification | Yes, with originals | Unsupported |
+
+For cross-SDK exchanges, issue carried grants as `arp/0.2`. Python can also use
+qualifying `arp/0.1` grants; Node rejects that wire version.
+
+The Node SDK does not claim full Python-library parity or base-ARP badge coverage.
+[Capability metadata](../sm_arp/schemas/capabilities.json) records the candidate's
+supported contracts and unchecked assurances.
