@@ -68,7 +68,7 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://labs.stellarminds.ai/arp"
+Homepage = "https://agencyreceipts.ai"
 Repository = "https://github.com/Sharathvc23/sm-arp"
 
 # The published wheel ships ONLY the consumable library (`sm_arp`). The conformance

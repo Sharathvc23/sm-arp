@@ -47,7 +47,7 @@ A project **MAY** claim "conformant ARP v0.1 implementation" if:
 The claim is reputational: a project that publicly asserts conformance and is
 shown to fail the suite is noted on the spec's bug tracker.
 
-A formal conformance program runs at **labs.stellarminds.ai/conformance**. Per
+A formal conformance program is planned at **labs.stellarminds.ai/conformance**. Per
 [`conformance.md`](./conformance.md), a conformant runtime ships a signed
 [`sm-conformance`](https://github.com/Sharathvc23/sm-conformance) badge, and
 registry admission requires lab re-run, counter-signature, or attested CI —
@@ -56,13 +56,13 @@ a self-signed badge alone is not sufficient.
 ## 3. Path to a published standard
 
 ARP is **published-spec-first**: this MIT-licensed repository is the canonical
-source of truth, and `labs.stellarminds.ai/arp` resolves to it. No external
+source of truth, with a public overview at [agencyreceipts.ai]. No external
 standards-body submission is planned for v0.1.
 
 | Stage | Milestone |
 |---|---|
 | **Working draft** (now) | v0.1 spec + schemas + 41 receipt vectors + conformance harness |
-| **Public publication** | `labs.stellarminds.ai/arp` resolves here; the conformance registry accepts external submissions |
+| **Public publication** | A dedicated spec site resolves here; the conformance registry accepts external submissions |
 | **Adoption** | Independent agent runtimes implement ARP, pass the conformance program, appear in the registry |
 
 Why published-spec-first rather than submission to an external standards body for
@@ -74,10 +74,9 @@ adoption, not via blessing.
 ## 4. Trademark and the conformance Mark
 
 "ARP", "Agency Receipt Protocol", and the conformance program's badge graphic are
-**Stellarminds-controlled** marks. The mark-use policy is published at
-`labs.stellarminds.ai/conformance/mark-policy` and is enforced by the conformance
-registry — runtimes that pass the program receive the right to display the mark;
-runtimes that have not been admitted (or whose badge has been revoked) may not.
+**Stellarminds-controlled** marks. A mark-use policy and registry enforcement are
+planned. Passing the local suite or producing a self-signed badge does not grant
+certification or a right to display a conformance mark.
 
 The wire identifier `arp/X.Y` is purely a string and not a trademark claim —
 implementations producing receipts with this version field are simply
@@ -105,4 +104,4 @@ the subject, under a 90-day coordinated-disclosure default.
 - **Legal interpretation of jurisdictional fields.** The spec defines the data
   structure; legal interpretation is for downstream tools and counsel.
 
-[labs.stellarminds.ai/arp]: https://labs.stellarminds.ai/arp
+[agencyreceipts.ai]: https://agencyreceipts.ai

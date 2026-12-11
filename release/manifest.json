@@ -12,7 +12,7 @@
     "interop/node-runner.mjs": "sha256:536ba7d17c0c6e0dd1d8963d88228063772d7c3f071d939512d368e795a8d46d",
     "interop/runner.schema.json": "sha256:b94f12d2374485ccef0c58c4a44cb272fe103519926919869d01201758a174e4",
     "interop/vectors.json": "sha256:8e2780c2dfd0fe40e0e56222c9f201b8c78f2e33d298a788d99a60f58c4301b5",
-    "pyproject.toml": "sha256:6e4159a19afb840aae809f4ca63d297119ee0dfdea57373595b6f2f8b552ac9b",
+    "pyproject.toml": "sha256:ef75deaf4a5dff166e3fba0399aca6a92adfdff91d3461f7bb8c84fd100c1f66",
     "schema/arp/0.1/accessibility.schema.json": "sha256:6c4358774b284bdba391ee648b058e2dac7b6aa0a0cfa0ebc4749dbee38a3ef7",
     "schema/arp/0.1/action.schema.json": "sha256:b5e1d014450ba28e096ce8f3246e186eb6a1a2dc13a53d8ebaea211c7ce854e5",
     "schema/arp/0.1/common.schema.json": "sha256:c2d310d15b0a7027d44a197bf1754d682b302a89d9315f75a654124f65f20f7b",
