@@ -58,6 +58,17 @@ const read = (name: string) =>
   JSON.parse(
     readFileSync(new URL(`../schemas/${name}`, import.meta.url), "utf8"),
   );
+// The base receipt schema marks a grant's `grant_expires_at` with
+// `format: date-time`. The reference verifier reads that as an annotation: a
+// grant is a well-formed receipt whatever the text, and the authority check
+// refuses it when an action relies on it. Asserting the format here would make
+// this SDK refuse receipts the reference verifier accepts.
+const base = new Ajv2020({
+  strict: false,
+  allErrors: false,
+  ownProperties: true,
+  validateFormats: false,
+});
 for (const name of [
   "common",
   "action",
@@ -65,8 +76,8 @@ for (const name of [
   "jurisdiction",
   "accessibility",
 ])
-  ajv.addSchema(read(`arp/0.1/${name}.schema.json`));
-export const receiptSchema = ajv.compile<any>(
+  base.addSchema(read(`arp/0.1/${name}.schema.json`));
+export const receiptSchema = base.compile<any>(
   read("arp/0.2/receipt.schema.json"),
 );
 export const profileSchema = ajv.compile<any>(

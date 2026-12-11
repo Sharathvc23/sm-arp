@@ -22,9 +22,9 @@ from cryptography.exceptions import InvalidSignature
 from .bounded_json import loads, snapshot
 from .identity import Signer, pubkey_from_did
 from .interop.agent_receipts import GrantResolver, KeyBindings
-from .receipts import chain_link, now_iso
+from .receipts import _b64decode_canonical, chain_link, now_iso
 from .task_acceptance import ExchangeResult, verify_exchange
-from .timestamps import rfc3339
+from .timestamps import reason_code, rfc3339
 
 CHECKPOINT_FORMAT = "arp.task-status-checkpoint/0.1"
 PROOF_FORMAT = "arp.task-status-proof/0.1"
@@ -157,7 +157,8 @@ def _verify_signed(value: Any, expected_did: str, domain: bytes) -> bool:
         encoded = value["signature"]
         if not isinstance(encoded, str):
             return False
-        signature = base64.b64decode(encoded, validate=True)
+        # One accepted spelling per signature, as for a receipt's own signature.
+        signature = _b64decode_canonical(encoded)
         if len(signature) != 64:
             return False
         pubkey_from_did(expected_did).verify(signature, _signed_body(value, domain))
@@ -526,7 +527,8 @@ def verify_task_status(
             ):
                 raise ValueError("invalid_monitor")
             seen.add(did)
-        count = len(seen & trusted)
+        # The log cannot be its own monitor, even if a caller lists its key as one.
+        count = len((seen & trusted) - {trusted_log_did})
         if count < min_monitors:
             return TaskStatusResult(
                 True,
@@ -551,5 +553,5 @@ def verify_task_status(
             base,
         )
     except (ValueError, TypeError, KeyError, OverflowError, RecursionError) as exc:
-        reason = str(exc) if isinstance(exc, ValueError) else "malformed_status_proof"
+        reason = reason_code(exc, "malformed_status_proof")
         return TaskStatusResult(False, None, "unknown", reason, "none", None, None, 0, base)

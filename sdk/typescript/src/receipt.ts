@@ -6,7 +6,7 @@ import {
   keyFromDid,
   verifyBytes,
 } from "./crypto.js";
-import { need, snapshot } from "./json.js";
+import { Invalid, need, snapshot } from "./json.js";
 import { receiptSchema, instant, arpTime } from "./schema.js";
 export type Receipt = {
   version: string;
@@ -64,7 +64,15 @@ export function checkReceipt(r: Receipt): void {
     "unsupported_reversal",
   );
   // Hybrid receipts require the Python PQ verifier until this SDK has a PQ backend.
-  need(!r.extensions?.["stellarminds.ai.hybrid_signatures"], "unsupported_pq");
+  // Presence decides, not truthiness: `null`, `0`, `false` and `""` are still a
+  // post-quantum member this SDK cannot judge.
+  need(
+    !(
+      r.extensions &&
+      Object.hasOwn(r.extensions, "stellarminds.ai.hybrid_signatures")
+    ),
+    "unsupported_pq",
+  );
   need(verifySignature(r), "receipt_signature");
   if (["authority_granted", "authority_revoked"].includes(r.action.category))
     need(r.issuer_did === r.principal_did, "receipt_authority_chain");
@@ -114,10 +122,13 @@ export function checkAuthority(
       mp.granted_scope.includes("*"),
     "receipt_authority_chain",
   );
-  need(
-    arpTime(mp.grant_expires_at) > arpTime(r.issued_at),
-    "receipt_authority_chain",
-  );
+  let expires: bigint;
+  try {
+    expires = arpTime(mp.grant_expires_at);
+  } catch {
+    throw new Invalid("receipt_authority_chain");
+  }
+  need(expires > arpTime(r.issued_at), "receipt_authority_chain");
   for (const rev of revocations) {
     if (
       rev?.issuer_did !== g.principal_did ||

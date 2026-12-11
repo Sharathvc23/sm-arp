@@ -3,8 +3,37 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
+
+
+def in_utc_range(value: datetime) -> bool:
+    """Whether an aware ``datetime`` is still in years 0001-9999 once moved to UTC.
+
+    ``9999-12-31T23:59:59-01:00`` is written inside that range and names an
+    instant in year 10000. Python can still compare such a value; a runtime that
+    keeps time as a UTC count cannot represent it. Refusing it everywhere keeps
+    one answer across implementations.
+    """
+    try:
+        value.astimezone(UTC)
+    except (OverflowError, ValueError):
+        return False
+    return True
+
+
+_CODE = re.compile(r"[A-Za-z0-9_]{1,64}")
+
+
+def reason_code(exc: BaseException, fallback: str) -> str:
+    """The stable code a ``ValueError`` carries, or ``fallback``.
+
+    The verifiers raise ``ValueError("some_code")`` for their own refusals. A
+    parser or decoder underneath them raises ``ValueError`` too, with free text
+    that can quote the input. Only text shaped like a code is reported.
+    """
+    text = str(exc)
+    return text if isinstance(exc, ValueError) and _CODE.fullmatch(text) else fallback
 
 
 def rfc3339(value: Any, *, allow_lowercase: bool = False) -> datetime:
@@ -18,4 +47,11 @@ def rfc3339(value: Any, *, allow_lowercase: bool = False) -> datetime:
         raise ValueError("invalid_time")
     if value[-1] not in "Zz" and (int(value[-5:-3]) >= 24 or int(value[-2:]) >= 60):
         raise ValueError("invalid_time")
-    return datetime.fromisoformat(value.upper().replace("Z", "+00:00"))
+    try:
+        parsed = datetime.fromisoformat(value.upper().replace("Z", "+00:00"))
+    except ValueError:
+        # No such calendar date or clock time. The message would quote the input.
+        raise ValueError("invalid_time") from None
+    if not in_utc_range(parsed):
+        raise ValueError("invalid_time")
+    return parsed

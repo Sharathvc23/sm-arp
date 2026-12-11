@@ -53,7 +53,7 @@ A statement has exactly these members:
 | `result` | `pass`, `fail`, or `not_checked` |
 | `evidence_digests` | Sorted unique evidence-byte digests; nonempty for `pass`, empty for `not_checked` |
 | `observed_at` | Evaluator-asserted RFC 3339 time, no earlier than delivery issuance |
-| `signature` | Base64 Ed25519 over the domain-separated canonical body |
+| `signature` | Base64 Ed25519 over the domain-separated canonical body; only the canonical padded spelling of the 64 bytes is accepted |
 
 The signature input is the bytes
 `"ARP task evaluation 0.1\0" || canonical(statement_without_signature)`.
@@ -64,8 +64,11 @@ The bounded JSON parser limits each input to 1 MiB, depth 24 and 20,000 nodes.
 There are at most 64 statements in one verification call.
 
 Evidence digests may name delivered artifacts or separate bytes supplied by
-the caller. For `pass`, unavailable evidence keeps assurance `unknown`; bytes
-that do not match their claimed digest invalidate the result. The verifier
+the caller. For `pass`, unavailable evidence keeps assurance `unknown`. A signed
+`fail` stands whether or not the caller holds its evidence. Supplied bytes that
+do not match their claimed digest invalidate the result for any statement, even
+when other evidence it names is unavailable. `reason` is a short code and never
+carries text from a parser or decoder. The verifier
 does not fetch evidence or infer its quality. `observed_at` is signer asserted;
 the caller may supply a trusted local check time and maximum age. A statement
 claimed more than five minutes in the future is refused when a check time is

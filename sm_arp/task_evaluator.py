@@ -21,9 +21,9 @@ from cryptography.exceptions import InvalidSignature
 from .bounded_json import loads, snapshot
 from .identity import Signer, pubkey_from_did
 from .interop.agent_receipts import GrantResolver, KeyBindings
-from .receipts import chain_link, now_iso
+from .receipts import _b64decode_canonical, chain_link, now_iso
 from .task_acceptance import ExchangeResult, payload, verify_exchange
-from .timestamps import rfc3339
+from .timestamps import reason_code, rfc3339
 
 POLICY_FORMAT = "arp.task-evaluator-policy/0.1"
 EVALUATION_FORMAT = "arp.task-evaluation/0.1"
@@ -194,7 +194,8 @@ def _verified_signature(value: dict[str, Any]) -> bool:
         encoded = value["signature"]
         if not isinstance(encoded, str):
             return False
-        signature = base64.b64decode(encoded, validate=True)
+        # One accepted spelling per signature, as for a receipt's own signature.
+        signature = _b64decode_canonical(encoded)
         if len(signature) != 64:
             return False
         body = {key: item for key, item in value.items() if key != "signature"}
@@ -325,10 +326,11 @@ def verify_evaluations(
                 and (checked_at - observed > timedelta(seconds=max_age_seconds))
             ):
                 states[criterion_id] = "stale"
-            elif any(key not in available for key in digests):
-                states[criterion_id] = "evidence_unavailable"
-            elif any(_digest(available[key]) != key for key in digests):
+            elif any(key in available and _digest(available[key]) != key for key in digests):
                 raise ValueError("evidence_digest_mismatch")
+            elif result == "pass" and any(key not in available for key in digests):
+                # Only a pass depends on its evidence. A signed fail stands without it.
+                states[criterion_id] = "evidence_unavailable"
             else:
                 states[criterion_id] = "attested_" + result
         required = [states[key] for key, value in criteria.items() if value["required"]]
@@ -340,5 +342,5 @@ def verify_evaluations(
             assurance, reason = "unknown", "evaluator_evidence_incomplete"
         return EvaluatorAssurance(True, assurance, reason, states, policy_hash, base)
     except (ValueError, TypeError, KeyError, StopIteration, OverflowError, RecursionError) as exc:
-        reason = str(exc) if isinstance(exc, ValueError) else "malformed_evaluation"
+        reason = reason_code(exc, "malformed_evaluation")
         return EvaluatorAssurance(False, "invalid", reason, {}, None, base)

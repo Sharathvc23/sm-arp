@@ -17,7 +17,7 @@ from .bounded_json import loads, snapshot
 from .identity import Signer
 from .interop.agent_receipts import GrantResolver, KeyBindings, reference, verify_external
 from .receipts import build_action, chain_link, issue_receipt, verify_freshness, verify_receipt
-from .timestamps import rfc3339
+from .timestamps import reason_code, rfc3339
 from .vrp import is_corroborated
 
 PROFILE = "task-acceptance/0.1"
@@ -421,10 +421,7 @@ def verify_exchange(
         _need(len(criteria) == len(a["criteria"]), "duplicate_criterion")
         _need(criteria_digest(a["criteria"]) == a["criteria_digest"], "criteria_mismatch")
         _need(is_corroborated(a_receipt), "agreement_unconfirmed")
-        deadline = None
-        if "deadline" in a:
-            deadline = datetime.fromisoformat(a["deadline"].replace("Z", "+00:00"))
-            _need(deadline.tzinfo is not None, "invalid_deadline")
+        deadline = rfc3339(a["deadline"]) if "deadline" in a else None
         by_revision: dict[int, tuple[dict[str, Any], dict[str, Any]]] = {}
         by_hash: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {}
         for r in b["deliveries"]:
@@ -444,10 +441,7 @@ def verify_exchange(
             )
             _need(rfc3339(r["issued_at"]) >= rfc3339(a_receipt["issued_at"]), "delivery_time_order")
             if deadline is not None:
-                _need(
-                    datetime.fromisoformat(r["issued_at"].replace("Z", "+00:00")) <= deadline,
-                    "delivery_deadline",
-                )
+                _need(rfc3339(r["issued_at"]) <= deadline, "delivery_deadline")
             _need(
                 len({f["id"] for f in d["artifacts"]}) == len(d["artifacts"]), "duplicate_artifact"
             )
@@ -568,7 +562,9 @@ def verify_exchange(
         if not by_hash:
             if now is not None:
                 _need(verify_freshness(a_receipt, now=now).ok, "receipt_freshness")
-            return ExchangeResult(True, False, "agreed", "no_delivery", checks, ah)
+            # Rule 8: a supplied dispute makes the exchange disputed, delivered or not.
+            state = "disputed" if b["disputes"] else "agreed"
+            return ExchangeResult(True, False, state, "no_delivery", checks, ah)
         # A held delivery pin prevents a supplied subset silently selecting an older revision.
         if expected_delivery is None or expected_delivery not in by_hash:
             checks["policy"] = "unresolved"
@@ -604,6 +600,7 @@ def verify_exchange(
         OverflowError,
         RecursionError,
     ) as exc:
-        # Keep errors stable and free of receipt contents.
-        reason = str(exc) if isinstance(exc, _Invalid) else "malformed_exchange"
+        # Keep errors stable and free of receipt contents: a code this module or
+        # a helper raises is reported, free text from a parser underneath is not.
+        reason = reason_code(exc, "malformed_exchange")
         return ExchangeResult(False, False, "invalid", reason, checks)

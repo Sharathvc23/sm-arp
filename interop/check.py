@@ -28,7 +28,11 @@ def run(command: list[str], vectors: list[dict[str, Any]]) -> dict[str, Any]:
     result = subprocess.run(
         command, input=data, text=True, capture_output=True, timeout=60, check=True
     )
-    lines = result.stdout.splitlines()
+    # One reply per line feed. str.splitlines would also break on U+2028, U+2029,
+    # U+0085 and form feed, which a runner may print unescaped inside a reply.
+    lines = result.stdout.split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
     if len(lines) != len(vectors):
         raise AssertionError(f"expected {len(vectors)} replies, got {len(lines)}")
     failures = []

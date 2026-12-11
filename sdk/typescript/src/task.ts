@@ -633,7 +633,14 @@ export function verifyExchange(
       );
     if (!hashes.size) {
       fresh(b.agreement);
-      return result(true, false, "agreed", "no_delivery", ah);
+      // Rule 8: a supplied dispute makes the exchange disputed, delivered or not.
+      return result(
+        true,
+        false,
+        b.disputes.length ? "disputed" : "agreed",
+        "no_delivery",
+        ah,
+      );
     }
     const dh = options.expected_delivery;
     if (!dh || !hashes.has(dh)) {

@@ -73,7 +73,9 @@ A monitor attestation has exactly `format`, `checkpoint_digest`,
 signature is base64 Ed25519 over
 `"ARP task status monitor 0.1\0" || canonical(attestation_without_signature)`.
 Repeated monitor identities do not count twice. Only caller-trusted identities
-count toward the threshold. The reference verifier limits a proof to 16
+count toward the threshold, and the log's own key never does, even when a caller
+lists it as a monitor. A checkpoint or monitor signature is accepted in one
+spelling only, the canonical padded base64 of its 64 bytes. The reference verifier limits a proof to 16
 attestations and an inclusion path to 64 hashes.
 
 ## Registration and monitoring rules
