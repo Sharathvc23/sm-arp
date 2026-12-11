@@ -21,12 +21,13 @@ classifiers = [
     "Topic :: Security :: Cryptography",
 ]
 # Core = exactly what the `sm_arp` library imports to build / sign / verify /
-# store a receipt. A consumer that imports `sm_arp` inherits only these three —
-# no test runner, no schema validator. Conformance and CLI deps are extras.
+# store a receipt. The optional task profile validates its bundled JSON Schema.
+# Test runners, conformance badges, and CLI dependencies remain extras.
 dependencies = [
     "cryptography>=42",
     "base58>=2.1",
     "jcs>=0.2",
+    "jsonschema>=4.21,<5",
 ]
 
 [project.optional-dependencies]
@@ -81,7 +82,7 @@ exclude = ["sm_arp.tests*"]
 # Ship the PEP 561 `py.typed` marker so downstream consumers see `sm_arp`'s
 # inline type hints (without it, mypy treats the installed package as untyped).
 [tool.setuptools.package-data]
-sm_arp = ["py.typed"]
+sm_arp = ["py.typed", "schemas/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["sm_arp", "conformance", "tests"]
@@ -111,6 +112,10 @@ files = ["sm_arp"]
 # `jcs` (JSON Canonicalization Scheme) ships no type stubs / py.typed marker;
 # ignore the missing-import error for this third-party dep only.
 module = "jcs.*"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "jsonschema.*"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
