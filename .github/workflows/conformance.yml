@@ -59,5 +59,6 @@ jobs:
       - run: python interop/adversarial.py -- python -m conformance.task_runner
       - run: python interop/adversarial.py -- node interop/node-runner.mjs
       - run: python interop/generate_vectors.py && git diff --exit-code -- interop/vectors.json
+      - run: python -m interop.generate_evaluator_vectors && git diff --exit-code -- vectors/task-evaluation/0.1/python-signed.json
       - run: node scripts/package-smoke.mjs
         working-directory: sdk/typescript

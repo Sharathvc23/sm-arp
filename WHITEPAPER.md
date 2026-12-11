@@ -135,7 +135,7 @@ at that checkpoint; a later registered dispute supersedes that view. It does
 not prove that every party submitted every record or that no other log has a
 newer record.
 
-An experimental Python [evaluator attestation](spec/task-evaluation/0.1/spec.md)
+An experimental Python and Node [evaluator attestation](spec/task-evaluation/0.1/spec.md)
 binds one criterion to a selected delivery, artifact digests, evaluator key,
 implementation and input commitments, and evidence references. A relying
 party pins the evaluator policy and supplies evidence bytes. This assurance

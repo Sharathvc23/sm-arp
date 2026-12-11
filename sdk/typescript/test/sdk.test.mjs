@@ -13,6 +13,9 @@ import {
   parseJson,
   foreignReference,
   verifySignature,
+  evaluatorPolicyDigest,
+  issueEvaluation,
+  verifyEvaluations,
 } from "../dist/index.js";
 import { keyFromDid, publicKey } from "../dist/crypto.js";
 const root = new URL("../../../", import.meta.url);
@@ -32,6 +35,59 @@ for (const name of readdirSync(new URL("vectors/task-acceptance/0.1/", root))) {
       result = verifyExchange(v.bundle, ctx(v.context));
     for (const [k, value] of Object.entries(v.expected))
       assert.equal(result[k], value, k);
+  });
+}
+const evaluatorVectors = read("vectors/task-evaluation/0.1/python-signed.json");
+const evaluatorBundle = read(
+  "vectors/task-acceptance/0.1/accepted.json",
+).bundle;
+test("Node evaluator issuance matches Python signed bytes", () => {
+  const signer = new Identity(Buffer.alloc(32, "e"));
+  assert.equal(
+    signer.did,
+    evaluatorVectors.policy.rules["check-1"].evaluators[0],
+  );
+  assert.equal(
+    evaluatorPolicyDigest(evaluatorVectors.policy, evaluatorBundle.agreement),
+    evaluatorVectors.trusted_policy_digest,
+  );
+  const issued = issueEvaluation(
+    signer,
+    evaluatorBundle.agreement,
+    evaluatorBundle.deliveries[0],
+    evaluatorVectors.policy,
+    {
+      criterion_id: "check-1",
+      result: "pass",
+      evidence_digests: Object.keys(evaluatorVectors.context.artifacts),
+      observed_at: "2026-12-11T01:00:00Z",
+    },
+  );
+  assert.deepEqual(issued, evaluatorVectors.cases[0].evaluations[0]);
+});
+for (const item of evaluatorVectors.cases) {
+  test(`Python evaluator vector: ${item.id}`, () => {
+    const result = verifyEvaluations(
+      evaluatorBundle,
+      item.evaluations,
+      evaluatorVectors.policy,
+      {
+        ...ctx(evaluatorVectors.context),
+        trusted_policy_digest:
+          item.trusted_policy_digest ?? evaluatorVectors.trusted_policy_digest,
+        evidence: new Map(
+          Object.entries(item.evidence ?? {}).map(([key, value]) => [
+            key,
+            Buffer.from(value, "base64"),
+          ]),
+        ),
+        checked_at: new Date(evaluatorVectors.checked_at),
+        max_age_seconds:
+          item.max_age_seconds ?? evaluatorVectors.max_age_seconds,
+      },
+    );
+    for (const [key, value] of Object.entries(item.expected))
+      assert.deepEqual(result[key], value, key);
   });
 }
 test("canonical signatures, detached witnesses and caller pins", () => {
