@@ -103,6 +103,13 @@ pending bundle and decision content; competing changed decisions raise
 ## Experimental task status proof: Python and Node
 
 `sm_arp.task_status.TaskStatusLog(signer)` is an in-memory reference producer.
+For a durable local reference producer, use `sm_arp.SqliteTaskStatusLog(path, signer)`.
+It retains the complete signed bundles, append-only events, latest-task pointers,
+and signed checkpoints in one SQLite file. It binds the file to the log key and
+audits stored commitments on open. `register_bundle` serializes competing writers
+and is idempotent for the same bundle; `prove` persists a checkpoint and builds
+both paths from the same transaction snapshot. Checkpoint time cannot regress.
+The `bundle_at(event_index)` method retrieves the retained complete bundle.
 Call `register_bundle(bundle)` to append a validated exchange, then `prove(agreement_hash)`
 to get a signed checkpoint with event and latest-task map inclusion paths. A separate
 monitor can call `audit_and_witness(log.events(), proof["checkpoint"],
@@ -118,7 +125,11 @@ Without enough caller-trusted monitors, `accepted_as_of` is `None` even when the
 operator signature and inclusion paths verify. The caller supplies a trusted local
 time and freshness limit; the proof's timestamp is operator asserted. See the
 [experimental profile](../spec/task-status/0.1/spec.md) for the exact claim and
-limitations. This in-memory implementation does not persist its log.
+limitations. The SQLite producer recomputes Merkle paths from a snapshot and is
+still a local reference, not a distributed ingestion service. Protect and back
+up its database, including the complete retained bundles. A separately held
+monitor checkpoint remains necessary to detect an operator rewrite or withheld
+submission.
 
 Node exports `verifyTaskStatus`, `auditAndWitnessStatus`, `statusMerkleRoot`,
 and `verifyStatusInclusion` from the package root. `verifyTaskStatus(bundle,
@@ -162,7 +173,7 @@ same [Python-signed evaluator cases](../vectors/task-evaluation/0.1/python-signe
 | Task profile / foreign adapter | Yes | Yes |
 | Injected Ed25519 signer | Yes | Yes |
 | SQLite task storage and durable decision helper | Yes | No |
-| Experimental registered-task status proof | In-memory producer and verifier | Verifier and monitor replay |
+| Experimental registered-task status proof | In-memory and SQLite producers; verifier | Verifier and monitor replay |
 | Experimental criterion evaluator attestation | Yes | Yes |
 | Optional post-quantum verification | With `pq` extra and trust inputs | Hybrid receipts / PQ requirements rejected |
 | Base reversal verification | Yes, with originals | Unsupported |

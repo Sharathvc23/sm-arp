@@ -76,6 +76,13 @@ monitor_key = sm_arp.Identity.from_seed(b"m" * 32)
 log = TaskStatusLog(log_key)
 log.register_bundle(accepted["bundle"])
 proof = log.prove(accepted["context"]["expected_agreement"])
+durable = sm_arp.SqliteTaskStatusLog("status.sqlite", log_key)
+assert durable.register_bundle(accepted["bundle"]) == 0
+status_proof = durable.prove(
+    accepted["context"]["expected_agreement"], observed_at=proof["checkpoint"]["observed_at"]
+)
+assert status_proof == proof
+assert sm_arp.SqliteTaskStatusLog("status.sqlite", log_key).bundle_at(0) == accepted["bundle"]
 proof["monitors"].append(audit_and_witness(
     log.events(), proof["checkpoint"], trusted_log_did=log_key.did, monitor=monitor_key
 ))
@@ -102,7 +109,7 @@ assurance = verify_evaluations(
     trusted_policy_digest=evaluator_policy_digest(policy, accepted["bundle"]["agreement"])
 )
 assert assurance.ok and assurance.assurance == "attested_pass", assurance
-print("Installed wheel verified task vectors, status proof and evaluator attestation.")
+print("Installed wheel verified task vectors, durable status producer and evaluator attestation.")
 """
         subprocess.run([str(python), "-I", "-c", script], cwd=temp, check=True)
         subprocess.run(

@@ -1,8 +1,9 @@
 # Task assurance roadmap
 
-Status: roadmap with an experimental Python
-[status proof](../spec/task-status/0.1/spec.md). The durable service, independent
-monitoring and cross-language verification remain unimplemented.
+Status: roadmap with experimental Python/Node
+[status proof](../spec/task-status/0.1/spec.md) verification and a local SQLite
+reference producer. The distributed service and independently operated monitors
+remain unimplemented.
 This plan extends the [task-acceptance/0.1 working draft](../spec/task-acceptance/0.1/spec.md)
 without changing its signed records or redefining `verify_exchange(...).accepted`.
 
@@ -31,9 +32,10 @@ a named checkpoint without trusting the party that handed it the bundle.
 ## Workstream 1: checkpointed task status
 
 The experimental Python producer and Python/Node verifiers now share frozen
-positive and adversarial cases. Node can replay and attest the presented log;
-durable operation, independent monitors, and cross-deployment validation remain
-open.
+positive and adversarial cases. Node can replay and attest the presented log.
+Python's SQLite producer now retains bundles, events and checkpoints, with atomic
+registration and restart recovery. Replicated operation, independent monitors,
+and cross-deployment validation remain open.
 
 **Deliverable:** a versioned, detached status-proof profile and independent
 reference verifier. A proof names a task, a log or transparency service, its

@@ -1,6 +1,6 @@
 # Task status proof 0.1
 
-Status: experimental Python producer and Python/Node verifiers. This detached proof composes
+Status: experimental Python in-memory and SQLite producers and Python/Node verifiers. This detached proof composes
 with [task-acceptance/0.1](../../task-acceptance/0.1/spec.md). It describes the
 latest **registered task bundle at one checkpoint**. It does not establish
 global task finality, complete submission by all parties, real-world task
@@ -77,6 +77,15 @@ count toward the threshold. The reference verifier limits a proof to 16
 attestations and an inclusion path to 64 hashes.
 
 ## Registration and monitoring rules
+
+The Python SQLite reference producer persists canonical complete bundles, events,
+latest-task pointers and signed checkpoints in one transactionally updated file.
+It serializes competing registrations, audits stored commitments on open, and
+refuses checkpoint time regression. A crash cannot leave a committed event without
+its latest pointer. This local durability does not establish that an operator
+published every submission, maintained all historical copies, or served one
+consistent view to every monitor. A monitor must retain its prior checkpoint
+outside the producer database to detect a rewritten prefix.
 
 1. Validate the supplied task bundle as a coherent 0.1 exchange. A producer
    MUST refuse invalid records and omission of any previously registered task
