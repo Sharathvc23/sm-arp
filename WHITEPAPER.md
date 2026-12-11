@@ -8,7 +8,7 @@
 
 The Agency Receipt Protocol (ARP) is a per-action accountability primitive for autonomous AI agents acting on behalf of humans: a signed, human-readable record that an agent took a specific action, for a specific principal, under a specific authority, with a chain of evidence behind it. Each receipt is verifiable by anyone holding the issuing agent's public key, readable in a single sentence by the human it represents, and linkable to the grant of authority the action was taken under. ARP is runtime-agnostic — an agent built on any model, framework or custom stack emits the same receipt — and sits *above* the tool-integration and transport protocols as the human-facing layer those deliberately do not provide.
 
-This whitepaper makes the case that the *receipt* — the portable, human-facing record of an agent's action — is a primitive in its own right, separable from the runtimes that produce it and from the substrate evidence that engines emit. A single receipt proves one action; the *aggregate* of an agent's receipts is the substrate for portable, counterparty-corroborated **reputation** (§8) — a standing any party recomputes and verifies offline. The receipt envelope, signing, evidence model, and authority chain are documented in [`SPEC.md`](spec/arp/0.1/spec.md) as a working draft. This document covers motivation, design choices, composition, and the reputation profile built on the receipt.
+This whitepaper makes the case that the *receipt* — the portable, human-facing record of an agent's action — is a primitive in its own right, separable from the runtimes that produce it and from the substrate evidence that engines emit. A signed receipt records an issuer's claim about one action. The optional task acceptance profile (§7.1) binds a provider-confirmed agreement, delivery, artifact bytes and recipient decision into an offline-checkable exchange. The *aggregate* of an agent's receipts is the substrate for portable, counterparty-corroborated **reputation** (§8) — a standing any party recomputes and verifies offline. The base receipt envelope, signing, evidence model, and authority chain are documented in the [`arp/0.1` spec](spec/arp/0.1/spec.md); the task exchange has its own [working draft](spec/task-acceptance/0.1/spec.md). This document covers motivation, design choices, composition, task acceptance and the reputation profile built on the receipt.
 
 ---
 
@@ -119,9 +119,17 @@ ARP is the **human-facing accountability layer above the tool and transport prot
 
 A common deployment: an agent acts through its tool and transport protocols, emits an ARP receipt of the outcome, and ships a `sm-conformance` badge proving its ARP implementation is conformant. The human holds the receipts; a registry holds the badge.
 
+### 7.1 Task acceptance: from agreement to recipient decision
+
+One action receipt cannot establish whether a counterparty accepted a delivered task. The optional `task-acceptance/0.1` profile, implemented by the `0.9.0` Python and Node source/build candidates, composes `arp/0.2` receipts into a task exchange. The requester signs an agreement that names the provider, task digest and acceptance criteria; the provider co-signs it. The provider then signs a delivery naming the agreement and hashes of its artifacts. The recipient or agreed assessor signs a decision on a particular delivery. Party-signed disputes remain part of the supplied evidence.
+
+An offline verifier checks the signed records, authority, revision and time ordering, the caller's independently held agreement and delivery hashes, and the actual artifact bytes. Its result separates evidence validity (`ok`) from task acceptance (`accepted`). Acceptance requires a selected recipient decision, matching artifact bytes and an attested pass for each required criterion. The verifier does not run the criterion verifier or establish that the task was completed in the world. It also cannot discover unprovided disputes or revocations, or prove that a selected delivery is the latest.
+
+The Python candidate includes an installed [`arp-task verify` command](docs/task-cli.md) for this check. It takes caller-held hashes and artifact files, reports a structured verdict and uses a fixed Ed25519 signature policy. Applications needing post-quantum verification can use the Python SDK with trusted issuer-bound keys. The [profile](spec/task-acceptance/0.1/spec.md) defines the wire bindings and result semantics; the [API reference](docs/task-api.md) describes both SDKs. This is a source/build candidate, not a claim of registry publication or independent external conformance.
+
 ## 8. Verifiable Reputation: From Receipts to Standing
 
-A single receipt proves one action. The *aggregate* of an agent's receipts is something more valuable: the substrate for a portable, verifiable **reputation**. The Verifiable Receipts Profile (shipped as the `sm_arp.vrp` module) turns a receipt log into a standing any party can **recompute and verify offline**, with no trust in the agent's host.
+A single receipt records a signed claim about one action. The *aggregate* of an agent's receipts is the substrate for a portable, verifiable **reputation**. The Verifiable Receipts Profile (shipped as the `sm_arp.vrp` module) turns a receipt log into a standing any party can **recompute and verify offline**, with no trust in the agent's host.
 
 **Commitment.** `behavioral_merkle_root` commits to an agent's set of receipts, taken in a canonical order (by `issued_at`, then `receipt_id`), so the order a log lists them in does not change it. A published score is bound to a specific receipt set: substitute a receipt and the root changes. The tree duplicates the last node of an odd level, so a list that repeats its last receipt has the same root; a verifier therefore refuses a ledger that lists a receipt twice.
 
@@ -152,6 +160,7 @@ Items deferred from v0.1, in rough priority order:
 3. **A normative reputation profile.** The model in §8 ships as the `sm_arp.vrp` library; promote it to a published profile spec alongside the receipt spec, with its own conformance vectors.
 4. **An ARP ↔ AAE binding** (§9, `spec.md` §16): whether a receipt names the sm-aae verdict that authorized its action, how the two signer identities are tied, and whether a shared checkpoint covers both. None of this exists yet.
 5. **Published-spec governance** via `labs.stellarminds.ai/arp`, with the conformance registry operated alongside.
+6. **Independent task-profile validation.** Publish external conformance results and deployment evidence for the `task-acceptance/0.1` profile before claiming independent adoption or real-world task assurance.
 
 ## 11. Related Packages
 
@@ -164,6 +173,6 @@ Items deferred from v0.1, in rough priority order:
 
 ---
 
-*First published: 2026-05-31 | Last modified: 2026-06-14*
+*First published: 2026-05-31 | Last modified: 2026-12-10*
 
 *Personal research contributions. [Stellarminds.ai](https://stellarminds.ai)*
