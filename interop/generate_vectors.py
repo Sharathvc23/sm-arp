@@ -42,6 +42,149 @@ def foreign_sign(r: dict[str, Any]) -> None:
     ).decode().rstrip("=")
 
 
+def cross_sdk(base: dict[str, Any]) -> None:
+    """Cases two implementations answered differently, or both against the profile."""
+    agreement = base["bundle"]["agreement"]
+    at = agreement["issued_at"]
+
+    def fresh() -> tuple[dict[str, Any], dict[str, Any]]:
+        return copy.deepcopy(base["bundle"]), copy.deepcopy(base["context"])
+
+    # Profile rule 8: a supplied dispute makes the exchange disputed, delivered or not.
+    b, c = fresh()
+    b["deliveries"], b["decisions"] = [], []
+    pinned = {"expected_agreement": c["expected_agreement"]}
+    add(
+        "cross-sdk/agreed-no-delivery",
+        "task.verify",
+        copy.deepcopy(b),
+        pinned,
+        {"ok": True, "accepted": False, "state": "agreed"},
+    )
+    dispute = {
+        "version": "arp/0.2",
+        "receipt_id": "00000000-0000-4000-8000-000000000002",
+        "issuer_did": PROVIDER.did,
+        "principal_did": PROVIDER.did,
+        "issued_at": at,
+        "action": {
+            "category": "attestation_issued",
+            "human_summary": "Disputed a task exchange record.",
+            "outcome": "completed",
+            "counterparty_did": REQUESTER.did,
+        },
+        "extensions": {
+            EXTENSION: {
+                "profile": "task-acceptance/0.1",
+                "kind": "dispute",
+                "task_id": agreement["extensions"][EXTENSION]["task_id"],
+                "agreement": c["expected_agreement"],
+                "target": c["expected_agreement"],
+                "evidence_digests": [c["expected_agreement"]],
+            }
+        },
+    }
+    resign(dispute, PROVIDER)
+    b["disputes"] = [dispute]
+    add(
+        "cross-sdk/dispute-before-delivery",
+        "task.verify",
+        b,
+        pinned,
+        {"ok": True, "accepted": False, "state": "disputed"},
+    )
+
+    # A post-quantum member is judged by presence. An implementation with no
+    # post-quantum backend must refuse it; one with a backend refuses these as
+    # malformed.
+    for name, member in [("null", None), ("zero", 0), ("false", False), ("empty-string", "")]:
+        b, c = fresh()
+        b["deliveries"][0]["extensions"]["stellarminds.ai.hybrid_signatures"] = member
+        resign(b["deliveries"][0], PROVIDER)
+        add("cross-sdk/pq-member-" + name, "task.verify", b, c, {"ok": False, "accepted": False})
+
+    # A carried grant no record relies on is a well-formed receipt whatever its
+    # expiry text says. The same text on a grant a record relies on authorizes nothing.
+    def spare_grant(expiry: str) -> dict[str, Any]:
+        grant = {
+            "version": "arp/0.2",
+            "receipt_id": "00000000-0000-4000-8000-000000000003",
+            "issuer_did": PROVIDER.did,
+            "principal_did": PROVIDER.did,
+            "issued_at": at,
+            "action": {
+                "category": "authority_granted",
+                "human_summary": "A grant no record names.",
+                "outcome": "completed",
+                "machine_payload": {
+                    "granted_to_did": REQUESTER.did,
+                    "granted_scope": ["message_sent"],
+                    "grant_expires_at": expiry,
+                },
+            },
+        }
+        resign(grant, PROVIDER)
+        return grant
+
+    for name, expiry in [("no-such-date", "2027-02-29T00:00:00Z"), ("not-a-time", "soon")]:
+        b, c = fresh()
+        b["grants"].append(spare_grant(expiry))
+        add("cross-sdk/unused-grant-" + name, "task.verify", b, c, {"ok": True, "accepted": True})
+        b, c = fresh()
+        b["grants"][0]["action"]["machine_payload"]["grant_expires_at"] = expiry
+        resign(b["grants"][0], REQUESTER)
+        add("cross-sdk/relied-grant-" + name, "task.verify", b, c, {"ok": False, "accepted": False})
+
+    # An instant is a UTC instant in years 0001-9999. Written with an offset that
+    # carries it past either end, it is no time: on a grant it authorizes nothing,
+    # and on a revocation it counts as earlier than the action.
+    for name, stamp in [
+        ("past-year-9999", "9999-12-31T23:59:59-01:00"),
+        ("before-year-1", "0001-01-01T00:00:00+01:00"),
+    ]:
+        b, c = fresh()
+        b["grants"][0]["action"]["machine_payload"]["grant_expires_at"] = stamp
+        resign(b["grants"][0], REQUESTER)
+        add("cross-sdk/grant-expiry-" + name, "task.verify", b, c, {"ok": False, "accepted": False})
+        b, c = fresh()
+        revocation = {
+            "version": "arp/0.2",
+            "receipt_id": "00000000-0000-4000-8000-000000000004",
+            "issuer_did": REQUESTER.did,
+            "principal_did": REQUESTER.did,
+            "issued_at": stamp,
+            "action": {
+                "category": "authority_revoked",
+                "human_summary": "Revoke task grant.",
+                "outcome": "completed",
+                "machine_payload": {"revokes_receipt_id": b["grants"][0]["receipt_id"]},
+            },
+        }
+        resign(revocation, REQUESTER)
+        c["revocations"] = [revocation]
+        add("cross-sdk/revocation-" + name, "task.verify", b, c, {"ok": False, "accepted": False})
+
+    # JCS leaves U+2028, U+2029 and U+0085 unescaped, so a reply may carry them
+    # raw. A harness that splits replies on anything but a line feed miscounts here.
+    add(
+        "canonical/line-separators",
+        "canonicalize",
+        {"text": "a\u2028b\u2029c\u0085d"},
+        {},
+        {"canonical": '{"text":"a\u2028b\u2029c\u0085d"}'},
+    )
+    # `receipt.hash` takes a receipt object. Anything else is a bad request, not
+    # the hash of whatever was sent.
+    for name, value in [("array", []), ("string", ""), ("number", 0), ("null", None)]:
+        VECTORS.append(
+            {
+                "id": "hash/not-a-receipt-" + name,
+                "request": {"operation": "receipt.hash", "input": value, "context": {}},
+                "expected": {"error": "invalid_request"},
+            }
+        )
+
+
 def main() -> None:
     VECTORS.clear()
     for path in sorted((ROOT / "vectors/task-acceptance/0.1").glob("*.json")):
@@ -452,6 +595,7 @@ def main() -> None:
             c,
             {"ok": mutation in ("valid", "start-inclusive")},
         )
+    cross_sdk(base)
     (ROOT / "interop/vectors.json").write_text(
         json.dumps(
             {"contract": "arp.interop-runner/0.1", "vectors": VECTORS}, indent=2, ensure_ascii=False

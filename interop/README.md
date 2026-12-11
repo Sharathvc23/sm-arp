@@ -17,7 +17,7 @@ python interop/adversarial.py -- python -m conformance.task_runner
 python interop/adversarial.py -- node interop/node-runner.mjs
 ```
 
-The frozen corpus has 91 cases; the mutation corpus has 224 cases per implementation.
+The frozen corpus has 110 cases; the mutation corpus has 224 cases per implementation.
 Expect zero failures. CI also rebuilds `vectors.json` with `generate_vectors.py`
 and checks for drift. Fixture signing seeds are public test data, never production keys.
 
@@ -51,7 +51,10 @@ Response:
 | `task.verify` | Bundle object or JSON string | Exchange result fields |
 | `foreign.verify` | Foreign receipt object or JSON string | External signature/authority report |
 
-Invalid transport/configuration returns `{"error":"invalid_request"}`.
+Invalid transport/configuration returns `{"error":"invalid_request"}`. That
+includes a `receipt.hash` input that is not an object and a `now` that is not a
+timestamp string. A reply is one line ended by a line feed; it may contain
+U+2028, U+2029 or U+0085 unescaped, so split replies on the line feed only.
 An over-limit request returns `{"error":"request_limit"}` and ends the runner.
 Invalid receipt evidence normally returns a failing verification result.
 

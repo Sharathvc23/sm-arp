@@ -40,6 +40,7 @@ from ._shape import shape_problem
 from .identity import Signer as ReceiptSigner
 from .identity import pubkey_from_did
 from .pq import PQ_EXTENSION_KEY, PQKeyResolver
+from .timestamps import in_utc_range
 
 if TYPE_CHECKING:
     from sm_signing import BindingStore, Signer
@@ -955,14 +956,17 @@ def _parse_rfc3339(value: object) -> datetime | None:
     """An aware ``datetime`` for an RFC 3339 timestamp string, or ``None`` when
     ``value`` is not a string, is not RFC 3339 ``date-time`` syntax (see
     ``_RFC3339_RE``), or names no valid instant. The offset is mandatory in that
-    syntax, so the result is never naive."""
+    syntax, so the result is never naive. An instant that leaves years 0001-9999
+    once its offset is applied is refused as well (``timestamps.in_utc_range``)."""
     if not isinstance(value, str) or not _RFC3339_RE.fullmatch(value):
         return None
     try:
         parsed = datetime.fromisoformat(value)
     except ValueError:
         return None
-    return parsed if parsed.utcoffset() is not None else None
+    if parsed.utcoffset() is None or not in_utc_range(parsed):
+        return None
+    return parsed
 
 
 def _check_window_args(now: datetime, max_skew_seconds: int) -> None:
