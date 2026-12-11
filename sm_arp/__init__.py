@@ -223,6 +223,7 @@ from .task_status_feed import (
     status_feed_server,
 )
 from .task_status_monitor import TaskStatusMonitor, verify_status_conflict
+from .task_status_publication import publish_status_evidence, verify_status_publication
 from .task_status_registration import verify_registration, verify_registration_challenge
 from .task_status_store import SqliteTaskStatusLog
 from .task_store import TaskLog
@@ -243,10 +244,12 @@ __all__ += [
     "export_bundle",
     "issue_decision",
     "issue_dispute",
+    "publish_status_evidence",
     "record_delivery",
     "status_feed_server",
     "verify_exchange",
     "verify_registration",
     "verify_registration_challenge",
     "verify_status_conflict",
+    "verify_status_publication",
 ]

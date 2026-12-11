@@ -17,6 +17,7 @@ from .task_status_feed import (
     status_feed_server,
 )
 from .task_status_monitor import TaskStatusMonitor, verify_status_conflict
+from .task_status_publication import publish_status_evidence, verify_status_publication
 
 
 def _secret(path: Path) -> bytes:
@@ -67,9 +68,19 @@ def _parser() -> argparse.ArgumentParser:
     monitor.add_argument("--require-peer", action="store_true")
     monitor.add_argument("--max-age-seconds", type=int, default=300)
     monitor.add_argument("--interval-seconds", type=float)
+    monitor.add_argument("--publish-dir", type=Path)
+    publish = commands.add_parser("publish")
+    publish.add_argument("--db", type=Path, required=True)
+    publish.add_argument("--log-did", required=True)
+    publish.add_argument("--seed-file", type=Path, required=True)
+    publish.add_argument("--out-dir", type=Path, required=True)
     verify = commands.add_parser("verify-conflict")
     verify.add_argument("--log-did", required=True)
     verify.add_argument("--file", type=Path, required=True)
+    verify_publication = commands.add_parser("verify-publication")
+    verify_publication.add_argument("--log-did", required=True)
+    verify_publication.add_argument("--monitor-did", required=True)
+    verify_publication.add_argument("--file", type=Path, required=True)
     return parser
 
 
@@ -97,6 +108,24 @@ def main(argv: list[str] | None = None) -> int:
             valid = verify_status_conflict(evidence, trusted_log_did=args.log_did)
             print(json.dumps({"valid": valid}, sort_keys=True))
             return 0 if valid else 2
+        if args.command == "verify-publication":
+            with args.file.open("rb") as source_file:
+                encoded = source_file.read(1_048_577)
+            valid = verify_status_publication(
+                encoded,
+                trusted_log_did=args.log_did,
+                trusted_monitor_did=args.monitor_did,
+            )
+            print(json.dumps({"valid": valid}, sort_keys=True))
+            return 0 if valid else 2
+        if args.command == "publish":
+            if not args.db.is_file():
+                raise ValueError("monitor_database_unavailable")
+            stored = TaskStatusMonitor(
+                args.db, signer=_signer(args.seed_file), trusted_log_did=args.log_did
+            )
+            print(json.dumps(publish_status_evidence(stored, args.out_dir), sort_keys=True))
+            return 0
         if args.peer_url and not args.peer_token_file:
             raise ValueError("peer_token_file_required")
         if args.require_peer and not args.peer_url:
@@ -106,6 +135,8 @@ def main(argv: list[str] | None = None) -> int:
         monitor = TaskStatusMonitor(
             args.db, signer=_signer(args.seed_file), trusted_log_did=args.log_did
         )
+        if args.publish_dir is not None:
+            publish_status_evidence(monitor, args.publish_dir)
         source = StatusFeedClient(args.feed_url, token=_token(args.token_file))
         peer = (
             StatusFeedClient(args.peer_url, token=_token(args.peer_token_file))
@@ -120,12 +151,45 @@ def main(argv: list[str] | None = None) -> int:
                     peer_feed=peer,
                     require_peer=args.require_peer,
                 )
+                publication = None
+                if args.publish_dir is not None:
+                    try:
+                        publication = publish_status_evidence(monitor, args.publish_dir)
+                    except (OSError, ValueError) as exc:
+                        print(
+                            json.dumps(
+                                {"status": monitor.status(), "publication_error": str(exc)},
+                                sort_keys=True,
+                            ),
+                            file=sys.stderr,
+                        )
+                        return 2
                 print(
                     json.dumps(
-                        {"status": monitor.status(), "attestation": attestation}, sort_keys=True
+                        {
+                            "status": monitor.status(),
+                            "attestation": attestation,
+                            "publication": publication,
+                        },
+                        sort_keys=True,
                     )
                 )
             except Exception as exc:
+                if args.publish_dir is not None:
+                    try:
+                        publish_status_evidence(monitor, args.publish_dir)
+                    except (OSError, ValueError) as publication_exc:
+                        print(
+                            json.dumps(
+                                {
+                                    "status": monitor.status(),
+                                    "publication_error": str(publication_exc),
+                                },
+                                sort_keys=True,
+                            ),
+                            file=sys.stderr,
+                        )
+                        return 2
                 print(
                     json.dumps({"status": monitor.status(), "error": str(exc)}, sort_keys=True),
                     file=sys.stderr,

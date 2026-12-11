@@ -9,7 +9,7 @@
   "profiles": ["task-acceptance/0.1"],
   "experimental_profiles": {"python": ["task-status/0.1", "task-evaluation/0.1"], "typescript": ["task-status/0.1", "task-evaluation/0.1"]},
   "experimental_status_producers": {"python": ["memory", "sqlite"], "typescript": []},
-  "experimental_status_monitors": {"python": ["sqlite_worker", "authenticated_http_feed", "peer_comparison", "registration_challenge"], "typescript": ["offline_replay"]},
+  "experimental_status_monitors": {"python": ["sqlite_worker", "authenticated_http_feed", "peer_comparison", "registration_challenge", "private_publication_export"], "typescript": ["offline_replay"]},
   "bundles": ["arp.task-exchange/0.1"],
   "policies": ["artifact-and-criteria/0.1"],
   "runner": "arp.interop-runner/0.1",

@@ -293,6 +293,38 @@ class TaskStatusMonitor:
             for (encoded,) in connection.execute("SELECT conflict_json FROM monitor_conflicts"):
                 if not verify_status_conflict(encoded, trusted_log_did=self.trusted_log_did):
                     raise ValueError("monitor_storage_corrupt")
+            checkpoints: dict[str, dict[str, Any]] = {}
+            previous_size = 0
+            previous_time: datetime | None = None
+            for digest, encoded in connection.execute(
+                "SELECT checkpoint_digest, checkpoint_json FROM monitor_checkpoints ORDER BY id"
+            ):
+                historical = _checked_checkpoint(encoded, self.trusted_log_did)
+                observed = rfc3339(historical["observed_at"])
+                if (
+                    encoded != _canonical(historical)
+                    or digest != _hash(encoded)
+                    or historical["tree_size"] < previous_size
+                    or (previous_time is not None and observed < previous_time)
+                ):
+                    raise ValueError("monitor_storage_corrupt")
+                checkpoints[digest] = historical
+                previous_size, previous_time = historical["tree_size"], observed
+            for digest, encoded in connection.execute(
+                "SELECT checkpoint_digest, attestation_json FROM monitor_attestations"
+            ):
+                attestation = _bundle(encoded)
+                if (
+                    digest not in checkpoints
+                    or encoded != _canonical(attestation)
+                    or set(attestation)
+                    != {"format", "checkpoint_digest", "monitor_did", "signature"}
+                    or attestation["format"] != MONITOR_FORMAT
+                    or attestation["checkpoint_digest"] != digest
+                    or attestation["monitor_did"] != self.signer.did
+                    or not _verify_signed(attestation, self.signer.did, _MONITOR_DOMAIN)
+                ):
+                    raise ValueError("monitor_storage_corrupt")
 
     def status(self) -> dict[str, Any]:
         with self._transaction(write=False) as connection:
@@ -345,6 +377,22 @@ class TaskStatusMonitor:
                 (checkpoint_digest,),
             ).fetchone()
             return _bundle(row[0]) if row else None
+
+    def publications(self) -> list[dict[str, Any]]:
+        """Return signed checkpoint and attestation pairs held by this monitor."""
+        with self._transaction(write=False) as connection:
+            return [
+                {
+                    "format": "arp.task-status-publication/0.1",
+                    "checkpoint": _bundle(checkpoint),
+                    "attestation": _bundle(attestation),
+                }
+                for checkpoint, attestation in connection.execute(
+                    "SELECT c.checkpoint_json, a.attestation_json "
+                    "FROM monitor_checkpoints c JOIN monitor_attestations a "
+                    "ON a.checkpoint_digest=c.checkpoint_digest ORDER BY c.id"
+                )
+            ]
 
     def sync(
         self,
@@ -444,6 +492,8 @@ class TaskStatusMonitor:
                     )
             existing = self.attestation(digest)
             if existing is not None:
+                if not _verify_signed(existing, self.signer.did, _MONITOR_DOMAIN):
+                    raise ValueError("invalid_stored_attestation")
                 self._health("healthy", "verified")
                 return existing
             body = {
@@ -452,6 +502,8 @@ class TaskStatusMonitor:
                 "monitor_did": self.signer.did,
             }
             signed = _sign(body, self.signer, _MONITOR_DOMAIN)
+            if not _verify_signed(signed, self.signer.did, _MONITOR_DOMAIN):
+                raise ValueError("invalid_monitor_signature")
             with self._transaction(write=True) as connection:
                 connection.execute(
                     "INSERT OR IGNORE INTO monitor_attestations VALUES (?, ?)",

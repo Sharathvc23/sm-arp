@@ -58,6 +58,7 @@ def main() -> None:
         script = """import base64, json
 from datetime import UTC, datetime, timedelta
 from importlib.resources import files
+from pathlib import Path
 import sm_arp
 from sm_arp.task_evaluator import evaluator_policy_digest, issue_evaluation, verify_evaluations
 from sm_arp.task_status import TaskStatusLog, audit_and_witness, verify_task_status
@@ -95,6 +96,12 @@ attestation = monitor.sync(
 )
 assert attestation == audit_and_witness(
     log.events(), proof["checkpoint"], trusted_log_did=log_key.did, monitor=monitor_key
+)
+publication = sm_arp.publish_status_evidence(monitor, "private-publications")
+assert publication == {"created":1,"total":1,"conflicts_created":0,"conflicts_total":0}
+published = next(Path("private-publications").glob("*.json"))
+assert sm_arp.verify_status_publication(
+    published.read_bytes(), trusted_log_did=log_key.did, trusted_monitor_did=monitor_key.did
 )
 proof["monitors"].append(attestation)
 status = verify_task_status(

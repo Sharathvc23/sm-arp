@@ -6,6 +6,8 @@ own verified history before signing `arp.task-status-monitor/0.1`. Its database
 and signing key must be controlled separately from the producer. Two processes
 under one administrator do not establish independent operation. No external
 independent operator is part of this release.
+The [external operator handoff](task-status-external-operator.md) defines the
+separation and acceptance drill for an independently run deployment.
 
 Install the wheel, create a producer database with `SqliteTaskStatusLog`,
 register a bundle, and call `checkpoint()` or `prove()`. Keep a random feed
@@ -34,6 +36,44 @@ stored; `degraded` means the latest sync could not attest; and `forked` is
 sticky. Preserve a forked database and export `TaskStatusMonitor.conflicts()`
 before review. `arp-status verify-conflict --log-did 'did:key:...' --file
 conflict.json` checks evidence offline. There is no automatic reset.
+
+## Private publication and recovery
+
+An external operator can add `--publish-dir /private/monitor-export` to the
+`monitor` command. After each signed checkpoint, the worker exports a
+[publication envelope](../spec/task-status-publication/0.1/spec.md) containing
+the signed checkpoint and attestation. It also exports retained fork evidence
+under `/private/monitor-export/conflicts/`. The directory is owned by the
+operator and must have mode `0700`; files have mode `0600`. Existing files are
+never overwritten. A conflicting file or failed export makes the worker exit
+nonzero, so its service manager can alert. `healthy` refers to the stored
+attestation; check the command's publication result before treating the
+artifact as delivered.
+
+After a process crash or transport outage, reconcile the stored database to
+that directory without fetching or signing a new checkpoint:
+
+```sh
+arp-status publish --db monitor.sqlite --log-did 'did:key:...' \
+  --seed-file monitor.seed --out-dir /private/monitor-export
+arp-status verify-publication --log-did 'did:key:...' \
+  --monitor-did 'did:key:...' --file /private/monitor-export/CHECKPOINT_DIGEST.json
+```
+
+The second command requires caller-held log and monitor DIDs. The operator
+chooses a protected distribution channel for the file; this reference does
+not expose the private directory as a public website. A supervising service
+should restart the worker, alert on nonzero exit or `degraded`/`forked` status,
+back up its SQLite database and seed under its own administration, and retain
+fork evidence for review. Use SQLite's online backup API for a running WAL
+database; copying only the main `.sqlite` file may lose committed state. Test
+a restore with `TaskStatusMonitor.audit_storage()` while the worker is stopped.
+Running the one-shot command from a supervisor or scheduler makes a nonzero
+sync/export result directly alertable. Also alert if no successful run arrives
+within the relying party's freshness window. The CLI uses a private seed file.
+Operators using a
+hardware or hosted signer can inject a `Signer` through the Python API; key
+rotation and external key management need an explicit deployment policy.
 
 The worker rejects gaps, malformed events, changed page bindings, invalid log
 signatures, bad roots or map projections, stale/future checkpoints, and history
