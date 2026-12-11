@@ -1,27 +1,18 @@
-# Task acceptance at trillion-receipt scale: scoped roadmap
+# Task assurance roadmap
 
 Status: roadmap with an experimental Python
 [status proof](../spec/task-status/0.1/spec.md). The durable service, independent
-monitoring, cross-language verification and scale targets remain unimplemented.
+monitoring and cross-language verification remain unimplemented.
 This plan extends the [task-acceptance/0.1 working draft](../spec/task-acceptance/0.1/spec.md)
 without changing its signed records or redefining `verify_exchange(...).accepted`.
 
-## Goal and planning workload
+## Goal
 
 Make an acceptance result portable across organizations while stating exactly
 which evidence, policy, and observed history support it. Preserve offline
 verification. A relying party should be able to check a task's signed records,
 artifact digests, evaluator evidence when required, and its recorded status at
 a named checkpoint without trusting the party that handed it the bundle.
-
-The planning workload is **10^12 signed receipts per year across participating
-deployments**, not 10^12 records in one bundle or a promise of one global service.
-That is about 31,700 receipts/second averaged over 365 days. At an illustrative
-2 KB per receipt, raw receipt bytes alone are about 2 PB/year; three copies are
-about 6 PB before indexes, proofs, artifacts, backups, and protocol overhead.
-Use a 10x burst (about 317,000 receipts/second aggregate) as a design scenario,
-then replace these assumptions with traces from pilots. No current benchmark
-demonstrates this capacity.
 
 ## Current boundary
 
@@ -79,6 +70,10 @@ view; the verifier reports `unknown` when coverage or freshness is insufficient.
 
 ## Workstream 2: criterion evaluator evidence
 
+The experimental Python [task-evaluation/0.1 profile](../spec/task-evaluation/0.1/spec.md)
+implements the signed claim and caller-pinned policy boundary. Independent
+implementations and external evaluator validation remain to be done.
+
 **Deliverable:** a versioned evaluator-attestation profile, separate from the
 recipient's acceptance decision. A signed result binds the agreement, selected
 delivery, criterion ID and description digest, artifact digests, evaluator
@@ -117,7 +112,7 @@ its use from a receipt that happens to carry a hybrid signature.
 rotation and compromise exercises, and an artifact-loss test that returns
 `unavailable` rather than silently reporting acceptance assurance.
 
-## Workstream 4: reference service and scale evidence
+## Workstream 4: reference service and operations
 
 **Deliverable:** a replaceable ingestion and query service with stateless
 verification, idempotent writes, bounded queues, per-task indexing, immutable
@@ -127,32 +122,22 @@ procedure for replay, duplicate delivery, delayed disputes, shard loss, and
 partial regional outage. The service must expose backpressure instead of
 dropping signed events.
 
-Publish a reproducible workload generator and results for steady rate, 10x
-bursts, long-lived tasks, artifact-size distribution, adversarial inputs,
-storage growth, proof generation and verification, recovery, and cost. Measure
-end-to-end latency percentiles, checkpoint age, queue depth, proof size, false
-acceptance under fault injection, and cost per million records. Set numeric
-service-level targets from pilot traces before claiming production capacity.
-Do not extrapolate a local `verify_exchange` benchmark into service throughput.
+Test steady and burst traffic, long-lived tasks, adversarial inputs, recovery,
+artifact availability, and storage growth. Measure checkpoint age, queue depth,
+proof size, verification latency and failure behavior. Keep deployment targets
+and workload assumptions in the internal test plan.
 
-**Exit gate:** repeatable per-shard load and failure results, a documented
-aggregate capacity model, an independent operator replaying the tests, and
-no claim of trillion-scale operation until measured deployments support it.
+**Exit gate:** repeatable failure and recovery results, an independent operator
+replaying the tests, and a documented operational envelope.
 
 ## Delivery sequence and decisions
 
-| Stage | Output | Gate to proceed | Planning estimate* |
-|---|---|---|---|
-| 0. Claims and workload | Assurance matrix, threat-model update, pilot traces or a declared synthetic proxy, service-level targets | Reviewers agree on the exact meaning of every result and on the planning workload | 2–4 weeks |
-| 1. Proof drafts | Status and evaluator profiles, trust-policy inputs, vectors | Cross-language verification of positive and adversarial cases | 6–10 weeks |
-| 2. Reference system | Sharded service, proof producer, independent monitor, artifact/retention profile | Fault injection and privacy review pass | 8–16 weeks |
-| 3. External pilot | Outside verifier/operator, published benchmarks and limits | Independently reproduced results at target workload | 8–16 weeks |
-
-*Estimates overlap and assume a small dedicated team: one protocol/security
-lead, two backend engineers, one SDK/interop engineer, and part-time privacy
-and operations reviewers. Procurement, independent operator availability, and
-pilot data may extend the schedule. A prototype could arrive in months;
-credible production claims need an external pilot and measured operations.
+| Stage | Output | Gate to proceed |
+|---|---|---|
+| 0. Claims | Assurance matrix and threat-model update | Reviewers agree on the exact meaning of every result |
+| 1. Proofs | Status and evaluator profiles, trust-policy inputs, vectors | Independent verification of positive and adversarial cases |
+| 2. Reference system | Durable service, proof producer, independent monitor, artifact and retention profile | Fault injection and privacy review pass |
+| 3. External pilot | Outside verifier and operator | Independently reproduced results and documented limits |
 
 The initial API should expose separate fields for supplied-record validity,
 recipient acceptance, evaluator assurance, observed status, checkpoint time,

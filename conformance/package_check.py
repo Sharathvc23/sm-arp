@@ -58,6 +58,7 @@ def main() -> None:
         script = """import base64, json
 from importlib.resources import files
 import sm_arp
+from sm_arp.task_evaluator import evaluator_policy_digest, issue_evaluation, verify_evaluations
 from sm_arp.task_status import TaskStatusLog, audit_and_witness, verify_task_status
 cap = json.loads(files("sm_arp").joinpath("schemas/capabilities.json").read_text())
 assert sm_arp.__version__ == cap["packages"]["python"]["version"]
@@ -83,7 +84,25 @@ status = verify_task_status(
     trusted_log_did=log_key.did, trusted_monitors=[monitor_key.did]
 )
 assert status.proof_valid and status.accepted_as_of is True, status
-print("Installed wheel verified task vectors and experimental status proof.")
+evaluator = sm_arp.Identity.from_seed(b"e" * 32)
+policy = {"format":"arp.task-evaluator-policy/0.1","rules":{"check-1":{
+    "evaluators":[evaluator.did],
+    "implementation_digest":sm_arp.digest(b"implementation"),
+    "input_digest":sm_arp.digest(b"input"),
+    "environment_digest":sm_arp.digest(b"environment")
+}}}
+evaluation = issue_evaluation(
+    evaluator, accepted["bundle"]["agreement"], accepted["bundle"]["deliveries"][0],
+    policy, criterion_id="check-1", result="pass",
+    evidence_digests=list(accepted["context"]["artifacts"]),
+    observed_at="2026-12-11T01:00:00Z"
+)
+assurance = verify_evaluations(
+    accepted["bundle"], [evaluation], policy, **accepted["context"],
+    trusted_policy_digest=evaluator_policy_digest(policy, accepted["bundle"]["agreement"])
+)
+assert assurance.ok and assurance.assurance == "attested_pass", assurance
+print("Installed wheel verified task vectors, status proof and evaluator attestation.")
 """
         subprocess.run([str(python), "-I", "-c", script], cwd=temp, check=True)
         subprocess.run(
