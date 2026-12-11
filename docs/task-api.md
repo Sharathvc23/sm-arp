@@ -117,6 +117,20 @@ trusted_log_did=..., monitor=...)` after replaying the complete presented event 
 For subsequent checks, pass its held `previous_checkpoint=...` to detect
 rewritten history. Attach its attestation to `proof["monitors"]`.
 
+For a durable monitor, use `TaskStatusMonitor(monitor_db, signer=monitor_key,
+trusted_log_did=log_key.did).sync(feed, checked_at=..., peer_feed=...,
+require_peer=...)`. `SqliteTaskStatusFeed(producer_db,
+trusted_log_did=log_key.did)` reads committed checkpoints and bounded event
+pages without the producer signing key. `StatusFeedClient` retrieves the same
+pages over an authenticated HTTP endpoint. A separately controlled monitor
+database and key are required for independent assurance. The
+[operations guide](task-status-monitor.md) covers the installed `arp-status`
+command, peer feed, health states and network boundary. `register_with_ack`
+atomically records a bundle and signs an index/deadline promise;
+`verify_registration_challenge` distinguishes included, conflicting,
+unresolved and invalid evidence. A conflict is independently checkable with
+`verify_status_conflict`.
+
 `verify_task_status(bundle, proof, expected_agreement=..., expected_delivery=...,
 artifacts=..., trusted_log_did=..., trusted_monitors=..., checked_at=...,
 max_checkpoint_age_seconds=...)` returns `TaskStatusResult`. Inspect `proof_valid`,
@@ -173,7 +187,7 @@ same [Python-signed evaluator cases](../vectors/task-evaluation/0.1/python-signe
 | Task profile / foreign adapter | Yes | Yes |
 | Injected Ed25519 signer | Yes | Yes |
 | SQLite task storage and durable decision helper | Yes | No |
-| Experimental registered-task status proof | In-memory and SQLite producers; verifier | Verifier and monitor replay |
+| Experimental registered-task status proof | In-memory and SQLite producers; durable monitor, feed, peer comparison, registration acknowledgment; verifier | Verifier and offline monitor replay |
 | Experimental criterion evaluator attestation | Yes | Yes |
 | Optional post-quantum verification | With `pq` extra and trust inputs | Hybrid receipts / PQ requirements rejected |
 | Base reversal verification | Yes, with originals | Unsupported |

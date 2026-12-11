@@ -1,9 +1,9 @@
 # Task assurance roadmap
 
 Status: roadmap with experimental Python/Node
-[status proof](../spec/task-status/0.1/spec.md) verification and a local SQLite
-reference producer. The distributed service and independently operated monitors
-remain unimplemented.
+[status proof](../spec/task-status/0.1/spec.md) verification, a local SQLite
+reference producer and a [durable Python monitor](task-status-monitor.md).
+The distributed service and independently operated monitors remain unimplemented.
 This plan extends the [task-acceptance/0.1 working draft](../spec/task-acceptance/0.1/spec.md)
 without changing its signed records or redefining `verify_exchange(...).accepted`.
 
@@ -33,9 +33,12 @@ a named checkpoint without trusting the party that handed it the bundle.
 
 The experimental Python producer and Python/Node verifiers now share frozen
 positive and adversarial cases. Node can replay and attest the presented log.
-Python's SQLite producer now retains bundles, events and checkpoints, with atomic
-registration and restart recovery. Replicated operation, independent monitors,
-and cross-deployment validation remain open.
+Python's SQLite producer retains bundles, events and checkpoints, with atomic
+registration and restart recovery. A Python monitor persists verified history,
+attests checkpoints and compares peer-held branches. The producer can sign an
+index/deadline acknowledgment; an offline challenge can prove a conflicting
+event. Replicated operation, independent deployment and cross-deployment
+validation remain open.
 The [monitor scope](task-status-monitor-scope.md) defines the feed, durable
 worker, peer comparison, omission challenge, and acceptance gates.
 

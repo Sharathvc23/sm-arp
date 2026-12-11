@@ -34,6 +34,7 @@ from .task_status import (
     inclusion_proof,
     merkle_root,
 )
+from .task_status_registration import sign_registration, verify_registration
 from .timestamps import rfc3339
 
 
@@ -80,6 +81,11 @@ class SqliteTaskStatusLog:
                 "observed_at TEXT NOT NULL, checkpoint_json BLOB NOT NULL, "
                 "UNIQUE(tree_size, observed_at))"
             )
+            connection.execute(
+                "CREATE TABLE IF NOT EXISTS status_acknowledgments ("
+                "event_index INTEGER PRIMARY KEY REFERENCES status_events(event_index), "
+                "acknowledgment_json BLOB NOT NULL)"
+            )
             for table in ("status_events", "status_checkpoints"):
                 connection.execute(
                     f"CREATE TRIGGER IF NOT EXISTS {table}_no_update "
@@ -96,6 +102,16 @@ class SqliteTaskStatusLog:
             connection.execute(
                 "CREATE TRIGGER IF NOT EXISTS status_meta_no_delete "
                 "BEFORE DELETE ON status_meta BEGIN SELECT RAISE(ABORT, 'append_only'); END"
+            )
+            connection.execute(
+                "CREATE TRIGGER IF NOT EXISTS status_acknowledgments_no_update "
+                "BEFORE UPDATE ON status_acknowledgments "
+                "BEGIN SELECT RAISE(ABORT, 'append_only'); END"
+            )
+            connection.execute(
+                "CREATE TRIGGER IF NOT EXISTS status_acknowledgments_no_delete "
+                "BEFORE DELETE ON status_acknowledgments "
+                "BEGIN SELECT RAISE(ABORT, 'append_only'); END"
             )
             connection.execute("INSERT OR IGNORE INTO status_meta VALUES (1, 1, ?)", (signer.did,))
             row = connection.execute(
@@ -167,6 +183,18 @@ class SqliteTaskStatusLog:
                     or _record_digests(bundle) != event["record_digests"]
                 ):
                     raise ValueError("status_bundle_mismatch")
+            for index, encoded in connection.execute(
+                "SELECT event_index, acknowledgment_json FROM status_acknowledgments"
+            ):
+                ack = _bundle(encoded)
+                if (
+                    index >= len(events)
+                    or not verify_registration(ack, trusted_log_did=self.signer.did)
+                    or ack["event_index"] != index
+                    or ack["agreement"] != events[index]["agreement"]
+                    or ack["bundle_digest"] != events[index]["bundle_digest"]
+                ):
+                    raise ValueError("status_acknowledgment_mismatch")
             previous_size, previous_time = 0, None
             for (encoded,) in connection.execute(
                 "SELECT checkpoint_json FROM status_checkpoints ORDER BY checkpoint_id"
@@ -211,36 +239,83 @@ class SqliteTaskStatusLog:
         )
         bundle_digest = _hash(encoded)
         with self._transaction(write=True) as connection:
+            return self._register_prepared(
+                connection, agreement, record_digests, encoded, bundle_digest
+            )
+
+    def _register_prepared(
+        self,
+        connection: sqlite3.Connection,
+        agreement: str,
+        record_digests: list[str],
+        encoded: bytes,
+        bundle_digest: str,
+    ) -> int:
+        row = connection.execute(
+            "SELECT e.event_json FROM status_latest l JOIN status_events e "
+            "ON e.event_index=l.event_index WHERE l.agreement=?",
+            (agreement,),
+        ).fetchone()
+        if row is not None:
+            prior = _bundle(row[0])
+            if prior["bundle_digest"] == bundle_digest:
+                return cast(int, prior["event_index"])
+            if not set(prior["record_digests"]) <= set(record_digests):
+                raise ValueError("omitted_registered_record")
+        index = cast(int, connection.execute("SELECT COUNT(*) FROM status_events").fetchone()[0])
+        event = {
+            "agreement": agreement,
+            "bundle_digest": bundle_digest,
+            "record_digests": record_digests,
+            "event_index": index,
+        }
+        connection.execute(
+            "INSERT INTO status_events VALUES (?, ?, ?, ?)",
+            (index, agreement, _canonical(event), encoded),
+        )
+        connection.execute(
+            "INSERT INTO status_latest VALUES (?, ?) "
+            "ON CONFLICT(agreement) DO UPDATE SET event_index=excluded.event_index",
+            (agreement, index),
+        )
+        return index
+
+    def register_with_ack(
+        self,
+        bundle: Any,
+        *,
+        inclusion_deadline: str,
+        accepted_at: str | None = None,
+        foreign_keys: KeyBindings | None = None,
+        foreign_grant_resolver: GrantResolver | None = None,
+    ) -> dict[str, Any]:
+        """Atomically register and sign one immutable inclusion promise."""
+        agreement, record_digests, encoded = _prepare_registration(
+            bundle, foreign_keys=foreign_keys, foreign_grant_resolver=foreign_grant_resolver
+        )
+        bundle_digest = _hash(encoded)
+        with self._transaction(write=True) as connection:
+            index = self._register_prepared(
+                connection, agreement, record_digests, encoded, bundle_digest
+            )
             row = connection.execute(
-                "SELECT e.event_json FROM status_latest l JOIN status_events e "
-                "ON e.event_index=l.event_index WHERE l.agreement=?",
-                (agreement,),
+                "SELECT acknowledgment_json FROM status_acknowledgments WHERE event_index=?",
+                (index,),
             ).fetchone()
             if row is not None:
-                prior = _bundle(row[0])
-                if prior["bundle_digest"] == bundle_digest:
-                    return cast(int, prior["event_index"])
-                if not set(prior["record_digests"]) <= set(record_digests):
-                    raise ValueError("omitted_registered_record")
-            index = cast(
-                int, connection.execute("SELECT COUNT(*) FROM status_events").fetchone()[0]
-            )
-            event = {
-                "agreement": agreement,
-                "bundle_digest": bundle_digest,
-                "record_digests": record_digests,
-                "event_index": index,
-            }
-            connection.execute(
-                "INSERT INTO status_events VALUES (?, ?, ?, ?)",
-                (index, agreement, _canonical(event), encoded),
+                return _bundle(row[0])
+            ack = sign_registration(
+                signer=self.signer,
+                agreement=agreement,
+                bundle_digest=bundle_digest,
+                event_index=index,
+                accepted_at=accepted_at or now_iso(),
+                inclusion_deadline=inclusion_deadline,
             )
             connection.execute(
-                "INSERT INTO status_latest VALUES (?, ?) "
-                "ON CONFLICT(agreement) DO UPDATE SET event_index=excluded.event_index",
-                (agreement, index),
+                "INSERT INTO status_acknowledgments VALUES (?, ?)", (index, _canonical(ack))
             )
-            return index
+            return ack
 
     def _checkpoint(
         self,
@@ -323,3 +398,61 @@ class SqliteTaskStatusLog:
                 "SELECT bundle_json FROM status_events WHERE event_index=?", (event_index,)
             ).fetchone()
             return _bundle(row[0]) if row is not None else None
+
+    def latest_checkpoint(self) -> dict[str, Any] | None:
+        """Return the latest already persisted checkpoint without signing a new one."""
+        with self._transaction(write=False) as connection:
+            row = connection.execute(
+                "SELECT checkpoint_json FROM status_checkpoints ORDER BY checkpoint_id DESC LIMIT 1"
+            ).fetchone()
+            return _bundle(row[0]) if row is not None else None
+
+    def checkpoint_by_digest(self, checkpoint_digest: str) -> dict[str, Any] | None:
+        with self._transaction(write=False) as connection:
+            for (encoded,) in connection.execute(
+                "SELECT checkpoint_json FROM status_checkpoints ORDER BY checkpoint_id DESC"
+            ):
+                if _hash(encoded) == checkpoint_digest:
+                    return _bundle(encoded)
+        return None
+
+    def event_page(self, checkpoint_digest: str, start: int, limit: int) -> dict[str, Any]:
+        """Read a bounded page pinned to one immutable signed checkpoint."""
+        if (
+            not isinstance(start, int)
+            or isinstance(start, bool)
+            or start < 0
+            or not isinstance(limit, int)
+            or isinstance(limit, bool)
+            or not 1 <= limit <= 256
+        ):
+            raise ValueError("invalid_event_range")
+        with self._transaction(write=False) as connection:
+            checkpoint = None
+            for (encoded,) in connection.execute(
+                "SELECT checkpoint_json FROM status_checkpoints ORDER BY checkpoint_id DESC"
+            ):
+                if _hash(encoded) == checkpoint_digest:
+                    checkpoint = _bundle(encoded)
+                    break
+            if checkpoint is None:
+                raise ValueError("checkpoint_unavailable")
+            size = cast(int, checkpoint["tree_size"])
+            if start > size:
+                raise ValueError("invalid_event_range")
+            end = min(size, start + limit)
+            rows = connection.execute(
+                "SELECT event_json FROM status_events WHERE event_index>=? AND event_index<? "
+                "ORDER BY event_index",
+                (start, end),
+            ).fetchall()
+            if len(rows) != end - start:
+                raise ValueError("status_storage_gap")
+            return {
+                "format": "arp.task-status-event-page/0.1",
+                "checkpoint_digest": checkpoint_digest,
+                "start": start,
+                "next_index": end,
+                "tree_size": size,
+                "events": [_bundle(row[0]) for row in rows],
+            }

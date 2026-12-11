@@ -56,6 +56,7 @@ def main() -> None:
         ]
         (temp / "vectors.json").write_text(json.dumps(vectors))
         script = """import base64, json
+from datetime import UTC, datetime, timedelta
 from importlib.resources import files
 import sm_arp
 from sm_arp.task_evaluator import evaluator_policy_digest, issue_evaluation, verify_evaluations
@@ -83,9 +84,19 @@ status_proof = durable.prove(
 )
 assert status_proof == proof
 assert sm_arp.SqliteTaskStatusLog("status.sqlite", log_key).bundle_at(0) == accepted["bundle"]
-proof["monitors"].append(audit_and_witness(
+deadline = (datetime.now(UTC) + timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
+ack = durable.register_with_ack(accepted["bundle"], inclusion_deadline=deadline)
+assert sm_arp.verify_registration(ack, trusted_log_did=log_key.did)
+monitor = sm_arp.TaskStatusMonitor(
+    "monitor.sqlite", signer=monitor_key, trusted_log_did=log_key.did
+)
+attestation = monitor.sync(
+    sm_arp.SqliteTaskStatusFeed("status.sqlite", trusted_log_did=log_key.did)
+)
+assert attestation == audit_and_witness(
     log.events(), proof["checkpoint"], trusted_log_did=log_key.did, monitor=monitor_key
-))
+)
+proof["monitors"].append(attestation)
 status = verify_task_status(
     accepted["bundle"], proof, **accepted["context"],
     trusted_log_did=log_key.did, trusted_monitors=[monitor_key.did]
@@ -109,11 +120,17 @@ assurance = verify_evaluations(
     trusted_policy_digest=evaluator_policy_digest(policy, accepted["bundle"]["agreement"])
 )
 assert assurance.ok and assurance.assurance == "attested_pass", assurance
-print("Installed wheel verified task vectors, durable status producer and evaluator attestation.")
+print("Installed wheel verified task vectors, durable status monitor and evaluator attestation.")
 """
         subprocess.run([str(python), "-I", "-c", script], cwd=temp, check=True)
         subprocess.run(
             [str(temp / "env/bin/arp-task"), "verify", "--help"],
+            cwd=temp,
+            stdout=subprocess.DEVNULL,
+            check=True,
+        )
+        subprocess.run(
+            [str(temp / "env/bin/arp-status"), "--help"],
             cwd=temp,
             stdout=subprocess.DEVNULL,
             check=True,

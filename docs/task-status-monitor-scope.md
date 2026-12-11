@@ -1,9 +1,10 @@
 # Independent task-status monitor scope
 
-Status: implementation plan for the experimental
-[task-status/0.1 proof](../spec/task-status/0.1/spec.md). This document defines
-the next build and its acceptance gates. It does not change the signed task
-records, checkpoint, proof or monitor-attestation formats.
+Status: reference implementation and remaining deployment gates for the
+experimental [task-status/0.1 proof](../spec/task-status/0.1/spec.md).
+The [operations guide](task-status-monitor.md) describes the runnable feed and
+worker. This scope does not change the signed task records, checkpoint, proof
+or monitor-attestation formats.
 
 ## Claim and trust boundary
 
@@ -29,7 +30,7 @@ monitors is required to detect a split view served to different audiences.
 
 ## Operator feed needed by the monitor
 
-Add a read-only, versioned feed that serves canonical event objects and the
+The Python reference has a read-only, versioned feed that serves canonical event objects and the
 already signed checkpoint. Its transport can change without changing the
 task-status wire objects. The first implementation should expose:
 
@@ -144,7 +145,7 @@ meaning of `arp.task-status-monitor/0.1`.
    checks, and offline-verifiable conflict artifacts. Gate: two independent
    monitors detect an injected same-size fork and a non-prefix larger branch,
    while accepting a valid append-only extension.
-4. **Independent deployment:** have an operator outside the producer's
+4. **Independent deployment (open):** have an operator outside the producer's
    administration run a monitor with separately enrolled keys and storage.
    Gate: a relying party verifies its attestation under caller-held policy,
    observes `unknown` when the threshold or freshness fails, and reproduces

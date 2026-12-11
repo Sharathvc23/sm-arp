@@ -216,14 +216,26 @@ from .task_acceptance import (
     record_delivery,
     verify_exchange,
 )
+from .task_status_feed import (
+    SqliteTaskMonitorFeed,
+    SqliteTaskStatusFeed,
+    StatusFeedClient,
+    status_feed_server,
+)
+from .task_status_monitor import TaskStatusMonitor, verify_status_conflict
+from .task_status_registration import verify_registration, verify_registration_challenge
 from .task_status_store import SqliteTaskStatusLog
 from .task_store import TaskLog
 
 __all__ += [
     "ExchangeResult",
     "Signer",
+    "SqliteTaskMonitorFeed",
+    "SqliteTaskStatusFeed",
     "SqliteTaskStatusLog",
+    "StatusFeedClient",
     "TaskLog",
+    "TaskStatusMonitor",
     "artifact",
     "create_agreement",
     "criteria_digest",
@@ -232,5 +244,9 @@ __all__ += [
     "issue_decision",
     "issue_dispute",
     "record_delivery",
+    "status_feed_server",
     "verify_exchange",
+    "verify_registration",
+    "verify_registration_challenge",
+    "verify_status_conflict",
 ]
