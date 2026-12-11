@@ -130,6 +130,8 @@ The Python candidate includes an installed [`arp-task verify` command](docs/task
 An experimental Python and Node [task status proof](spec/task-status/0.1/spec.md) composes
 the exchange with a signed log checkpoint and a monitored latest-bundle map.
 The monitor replays the submitted event log and checks its map projection.
+Python offers a SQLite-backed reference producer with atomic registrations,
+retained signed bundles and checkpoints, and restart recovery.
 This supports a historical statement about the latest **registered** bundle
 at that checkpoint; a later registered dispute supersedes that view. It does
 not prove that every party submitted every record or that no other log has a

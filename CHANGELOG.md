@@ -19,6 +19,8 @@ Node package version: `0.9.0-rc.1`. Base `arp/0.1` and `arp/0.2` are unchanged.
   and supported revocation attacks consistently across the task implementations.
 - Add an installed `arp-task verify` command for offline, caller-pinned acceptance
   checks with artifact files and a fixed Ed25519 signature policy.
+- Add an experimental SQLite task-status producer with atomic registration,
+  retained bundles and checkpoints, restart recovery and the existing portable proof format.
 
 Criteria remain attestations. Foreign timestamp/rotation/delegation evidence is
 unsupported; foreign chains/custody are unchecked. Node rejects PQ requirements,

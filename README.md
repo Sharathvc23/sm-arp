@@ -51,6 +51,8 @@ The experimental Python and Node [task status proof](spec/task-status/0.1/spec.m
 signed checkpoint, latest registered task-bundle view, and monitor replay. It
 reports accepted status only as of that checkpoint and within registered bundles;
 it does not establish complete submission. The
+Python SDK includes a SQLite-backed reference producer that retains signed bundles
+and checkpoints across restarts. The
 experimental Python and Node [evaluator attestation](spec/task-evaluation/0.1/spec.md) separately
 authenticates criterion results under caller-pinned evaluator policy and evidence
 bytes. The [assurance roadmap](docs/task-assurance-roadmap.md) covers privacy,

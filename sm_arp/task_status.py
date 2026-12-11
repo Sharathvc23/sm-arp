@@ -190,6 +190,26 @@ def _record_digests(bundle: dict[str, Any]) -> list[str]:
     return digests
 
 
+def _prepare_registration(
+    bundle: Any,
+    *,
+    foreign_keys: KeyBindings | None = None,
+    foreign_grant_resolver: GrantResolver | None = None,
+) -> tuple[str, list[str], bytes]:
+    """Validate once and return the exact bytes committed by either producer."""
+    parsed = _bundle(bundle)
+    verdict = verify_exchange(
+        parsed,
+        foreign_keys=foreign_keys,
+        foreign_grant_resolver=foreign_grant_resolver,
+        require_foreign_authority=bool(parsed.get("foreign_receipts")),
+        pq_policy="classical",
+    )
+    if not verdict.ok:
+        raise ValueError(f"invalid_exchange:{verdict.reason}")
+    return chain_link(parsed["agreement"]), _record_digests(parsed), _canonical(parsed)
+
+
 def _valid_event(event: Any, index: int) -> bool:
     return (
         isinstance(event, dict)
@@ -272,19 +292,10 @@ class TaskStatusLog:
         foreign_grant_resolver: GrantResolver | None = None,
     ) -> int:
         """Register a coherent bundle; this does not pin it or verify artifact bytes."""
-        parsed = _bundle(bundle)
-        verdict = verify_exchange(
-            parsed,
-            foreign_keys=foreign_keys,
-            foreign_grant_resolver=foreign_grant_resolver,
-            require_foreign_authority=bool(parsed.get("foreign_receipts")),
-            pq_policy="classical",
+        agreement, record_digests, encoded = _prepare_registration(
+            bundle, foreign_keys=foreign_keys, foreign_grant_resolver=foreign_grant_resolver
         )
-        if not verdict.ok:
-            raise ValueError(f"invalid_exchange:{verdict.reason}")
-        agreement = chain_link(parsed["agreement"])
-        record_digests = _record_digests(parsed)
-        bundle_digest = _hash(_canonical(parsed))
+        bundle_digest = _hash(encoded)
         prior = self._latest.get(agreement)
         if prior is not None:
             if prior["bundle_digest"] == bundle_digest:

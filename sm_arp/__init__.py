@@ -216,11 +216,13 @@ from .task_acceptance import (
     record_delivery,
     verify_exchange,
 )
+from .task_status_store import SqliteTaskStatusLog
 from .task_store import TaskLog
 
 __all__ += [
     "ExchangeResult",
     "Signer",
+    "SqliteTaskStatusLog",
     "TaskLog",
     "artifact",
     "create_agreement",
