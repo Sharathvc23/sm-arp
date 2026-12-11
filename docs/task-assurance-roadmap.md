@@ -36,6 +36,8 @@ positive and adversarial cases. Node can replay and attest the presented log.
 Python's SQLite producer now retains bundles, events and checkpoints, with atomic
 registration and restart recovery. Replicated operation, independent monitors,
 and cross-deployment validation remain open.
+The [monitor scope](task-status-monitor-scope.md) defines the feed, durable
+worker, peer comparison, omission challenge, and acceptance gates.
 
 **Deliverable:** a versioned, detached status-proof profile and independent
 reference verifier. A proof names a task, a log or transparency service, its
