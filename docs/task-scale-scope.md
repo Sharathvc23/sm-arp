@@ -1,6 +1,8 @@
 # Task acceptance at trillion-receipt scale: scoped roadmap
 
-Status: proposed work, not an implemented ARP capability or a release promise.
+Status: roadmap with an experimental Python
+[status proof](../spec/task-status/0.1/spec.md). The durable service, independent
+monitoring, cross-language verification and scale targets remain unimplemented.
 This plan extends the [task-acceptance/0.1 working draft](../spec/task-acceptance/0.1/spec.md)
 without changing its signed records or redefining `verify_exchange(...).accepted`.
 
