@@ -31,6 +31,19 @@ does not announce registry publication. Package and wire versions are separate.
 for acceptance with matching artifact bytes. Criterion results are attestations;
 the verifier does not execute the criteria or prove real-world completion.
 
+The Python candidate also installs an offline verifier command. Supply agreement
+and delivery chain-link hashes from your own trusted record and the artifact bytes:
+
+```sh
+arp-task verify exchange.json --agreement "$AGREEMENT_HASH" \
+  --delivery "$DELIVERY_HASH" --artifact "$ARTIFACT_DIGEST=./artifact.bin"
+```
+
+Exit `0` means accepted with matching artifact bytes; `1` means valid but not
+accepted; `2` means invalid, untrusted or an input error. The command checks
+Ed25519 signatures under a fixed classical policy. See the
+[command reference](docs/task-cli.md) for evidence options and assurance limits.
+
 Start with the [runnable Python and Node examples](examples/README.md),
 [task contract](spec/task-acceptance/0.1/spec.md), [API reference](docs/task-api.md),
 [foreign adapter](docs/agent-receipts-interop.md) and [interoperability kit](interop/README.md).

@@ -30,6 +30,10 @@ dependencies = [
     "jsonschema>=4.21,<5",
 ]
 
+[project.scripts]
+# The offline task verifier uses only the shipped library and core dependencies.
+arp-task = "sm_arp.task_cli:main"
+
 [project.optional-dependencies]
 # Producing/verifying the ARP conformance badge. jsonschema/referencing back the
 # JSON-Schema validation in `conformance/`; sm-conformance supplies the signed
@@ -49,7 +53,7 @@ conformance = [
 pq = [
     "sm-signing[pq]>=0.3.1",
 ]
-# Command-line tool (`arp_cli`) — a repo/dev tool, run from a checkout via
+# Base conformance command-line tool (`arp_cli`) — a repo/dev tool, run from a checkout via
 # `python -m arp_cli.cli`. Not shipped in the wheel (it depends on the conformance
 # harness, which the wheel intentionally excludes).
 cli = [

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
 import subprocess
@@ -69,6 +70,35 @@ for v in json.load(open("vectors.json")):
 print("Installed wheel verified all task vectors outside the checkout.")
 """
         subprocess.run([str(python), "-I", "-c", script], cwd=temp, check=True)
+        subprocess.run(
+            [str(temp / "env/bin/arp-task"), "verify", "--help"],
+            cwd=temp,
+            stdout=subprocess.DEVNULL,
+            check=True,
+        )
+        accepted = json.loads((ROOT / "vectors/task-acceptance/0.1/accepted.json").read_text())
+        (temp / "exchange.json").write_text(json.dumps(accepted["bundle"]))
+        context = accepted["context"]
+        digest, encoded = next(iter(context["artifacts"].items()))
+        (temp / "artifact.bin").write_bytes(base64.b64decode(encoded))
+        command = subprocess.run(
+            [
+                str(temp / "env/bin/arp-task"),
+                "verify",
+                "exchange.json",
+                "--agreement",
+                context["expected_agreement"],
+                "--delivery",
+                context["expected_delivery"],
+                "--artifact",
+                f"{digest}=artifact.bin",
+            ],
+            cwd=temp,
+            text=True,
+            capture_output=True,
+            check=True,
+        )
+        assert json.loads(command.stdout)["accepted"]
 
 
 if __name__ == "__main__":
