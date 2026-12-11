@@ -29,7 +29,7 @@ python -m build --outdir dist
 python -m conformance.package_check dist/*.whl
 npm --prefix sdk/typescript ci --ignore-scripts
 node sdk/typescript/scripts/package-smoke.mjs
-npm --prefix sdk/typescript pack --pack-destination "$PWD/dist"
+npm pack ./sdk/typescript --pack-destination dist
 python -m conformance.artifact_manifest dist
 ```
 
