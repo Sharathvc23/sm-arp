@@ -204,6 +204,7 @@ class SqliteTaskStatusLog:
                 ):
                     raise ValueError("status_acknowledgment_mismatch")
             previous_size, previous_time = 0, None
+            projections: dict[int, tuple[str, int, str]] = {}
             for (encoded,) in connection.execute(
                 "SELECT checkpoint_json FROM status_checkpoints ORDER BY checkpoint_id"
             ):
@@ -218,21 +219,21 @@ class SqliteTaskStatusLog:
                     or (previous_time is not None and observed < previous_time)
                 ):
                     raise ValueError("status_checkpoint_regression")
-                previous_size, previous_time = size, observed
-            latest = connection.execute(
-                "SELECT checkpoint_json FROM status_checkpoints ORDER BY checkpoint_id DESC LIMIT 1"
-            ).fetchone()
-            if latest is not None:
-                checkpoint = _bundle(latest[0])
-                prefix = events[: checkpoint["tree_size"]]
-                _, mapped = _map_values(_views(prefix))
+                if size not in projections:
+                    prefix = events[:size]
+                    _, mapped = _map_values(_views(prefix))
+                    projections[size] = (
+                        "sha256:" + merkle_root([_canonical(event) for event in prefix]).hex(),
+                        len(mapped),
+                        "sha256:" + merkle_root(mapped).hex(),
+                    )
                 if (
-                    checkpoint["log_root"]
-                    != "sha256:" + merkle_root([_canonical(event) for event in prefix]).hex()
-                    or checkpoint["map_size"] != len(mapped)
-                    or checkpoint["map_root"] != "sha256:" + merkle_root(mapped).hex()
-                ):
+                    checkpoint["log_root"],
+                    checkpoint["map_size"],
+                    checkpoint["map_root"],
+                ) != projections[size]:
                     raise ValueError("status_checkpoint_projection")
+                previous_size, previous_time = size, observed
 
     def register_bundle(
         self,

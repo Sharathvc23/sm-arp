@@ -131,6 +131,15 @@ cases in `vectors/task-evaluation/0.1/` and `vectors/task-status/0.1/`.
   the feed, or a decoder message, was stored and printed as `reason`. Only a
   code is kept; anything else is `feed_http_error` or `monitor_error`. Malformed
   JSON is `invalid_json` from the bounded parser, in every caller.
+- **A short feed error still reached the CLI.** A remote `error` such as
+  `customerSecret` matched the old code-shaped text check and was printed by
+  the monitor command even though its stored health reason was sanitized. Feed
+  errors and monitor command errors now use explicitly known codes.
+- **Restore audits checked only the latest checkpoint's event projection.** An
+  earlier signed checkpoint with a different root could survive a database
+  restore if a later checkpoint matched the stored events. The producer and
+  monitor now check every retained checkpoint against its event prefix, sharing
+  the calculation across checkpoints at the same tree size.
 - **The feed server dropped a request whose `Authorization` header was not
   ASCII** without answering. It answers `401`. Tokens must be ASCII.
 - **Time bounds were compared in milliseconds by Node and microseconds by

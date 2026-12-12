@@ -268,10 +268,17 @@ def test_feed_error_text_is_not_adopted(tmp_path: Path) -> None:
         def do_GET(self) -> None:
             self.reply(404, b'{"error":"checkpoint_unavailable"}')
 
+    class SingleWord(Quiet):
+        def do_GET(self) -> None:
+            self.reply(400, b'{"error":"customerSecret"}')
+
     monitor = TaskStatusMonitor(
         tmp_path / "monitor.sqlite", signer=MONITOR, trusted_log_did=LOG.did
     )
     with serving(Loud) as feed, pytest.raises(ValueError, match=r"^feed_http_error$"):
+        monitor.sync(StatusFeedClient(feed, token=TOKEN))
+    assert monitor.status()["reason"] == "feed_http_error"
+    with serving(SingleWord) as feed, pytest.raises(ValueError, match=r"^feed_http_error$"):
         monitor.sync(StatusFeedClient(feed, token=TOKEN))
     assert monitor.status()["reason"] == "feed_http_error"
     # A code the feed is expected to send still arrives.
@@ -283,6 +290,45 @@ def test_feed_error_text_is_not_adopted(tmp_path: Path) -> None:
         "checkpoint_digest": None,
         "tree_size": 0,
     }
+
+
+def test_monitor_cli_reports_only_known_error_codes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class BadFeed:
+        def latest_checkpoint(self) -> None:
+            raise ValueError("customerSecret")
+
+    monkeypatch.setattr(
+        "sm_arp.task_status_cli.StatusFeedClient", lambda *args, **kwargs: BadFeed()
+    )
+    seed = tmp_path / "monitor.seed"
+    seed.write_bytes(b"m" * 32)
+    seed.chmod(0o600)
+    token = tmp_path / "feed.token"
+    token.write_text(TOKEN)
+    token.chmod(0o600)
+    assert (
+        status_cli(
+            [
+                "monitor",
+                "--db",
+                str(tmp_path / "monitor.sqlite"),
+                "--log-did",
+                LOG.did,
+                "--seed-file",
+                str(seed),
+                "--feed-url",
+                "http://127.0.0.1:1",
+                "--token-file",
+                str(token),
+            ]
+        )
+        == 2
+    )
+    output = json.loads(capsys.readouterr().err)
+    assert output["error"] == "monitor_error"
+    assert output["status"]["reason"] == "monitor_error"
 
 
 def test_monitor_health_keeps_a_code_not_parser_text(tmp_path: Path) -> None:

@@ -22,8 +22,6 @@ def in_utc_range(value: datetime) -> bool:
     return True
 
 
-_CODE = re.compile(r"[A-Za-z0-9_]{1,64}")
-
 # A parser, callback, or remote feed can raise ValueError with arbitrary text.
 # Its spelling alone cannot establish that the text is one of our public codes.
 # Keep this list explicit so new verifier errors need a deliberate API decision.
@@ -173,6 +171,7 @@ _KNOWN_REASON_CODES = (
             "status_wal_unavailable",
             "task_not_registered",
             "unknown_criterion",
+            "unknown_endpoint",
             "unknown_result_evidence",
             "unreferenced_foreign_receipt",
             "unsafe_integer",
@@ -184,6 +183,7 @@ _KNOWN_REASON_CODES = (
             "untrusted_checkpoint",
             "untrusted_evaluator",
             "untrusted_previous_checkpoint",
+            "unauthorized",
             "wrong_agreement",
             "wrong_agreement_kind",
             "wrong_decision_signer",
@@ -234,17 +234,16 @@ def reason_code(exc: BaseException, fallback: str) -> str:
     A decoder can raise ``ValueError`` with a single word copied from input.
     Checking the spelling alone would expose it as a reason.
     """
-    value = str(exc)
-    return value if isinstance(exc, ValueError) and value in _KNOWN_REASON_CODES else fallback
+    return code_text(str(exc), fallback) if isinstance(exc, ValueError) else fallback
 
 
 def code_text(value: Any, fallback: str) -> str:
-    """``value`` if it is shaped like a reason code, else ``fallback``.
+    """Return an explicitly known reason code, or ``fallback``.
 
     For text that arrives from somewhere else, such as an error body a remote
     feed returned, before it is stored or reported as this process's reason.
     """
-    return value if isinstance(value, str) and _CODE.fullmatch(value) else fallback
+    return value if isinstance(value, str) and value in _KNOWN_REASON_CODES else fallback
 
 
 def rfc3339(value: Any, *, allow_lowercase: bool = False) -> datetime:
