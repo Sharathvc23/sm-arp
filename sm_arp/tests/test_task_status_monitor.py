@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import copy
 import json
+import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 from threading import Thread
@@ -15,7 +16,15 @@ import pytest
 
 from sm_arp import Identity, chain_link
 from sm_arp.task_acceptance import digest, issue_dispute
-from sm_arp.task_status import _canonical, audit_and_witness, inclusion_proof, verify_task_status
+from sm_arp.task_status import (
+    _CHECKPOINT_DOMAIN,
+    _canonical,
+    _hash,
+    _sign,
+    audit_and_witness,
+    inclusion_proof,
+    verify_task_status,
+)
 from sm_arp.task_status_feed import (
     SqliteTaskMonitorFeed,
     SqliteTaskStatusFeed,
@@ -55,6 +64,52 @@ def producer(path: Path, bundle: dict[str, Any] | None = None) -> SqliteTaskStat
     log.register_bundle(bundle or VECTOR["bundle"])
     log.checkpoint(observed_at=AS_OF)
     return log
+
+
+def inconsistent_checkpoint(checkpoint: dict[str, Any]) -> dict[str, Any]:
+    body = {key: value for key, value in checkpoint.items() if key != "signature"}
+    body["map_root"] = digest(b"wrong historical map")
+    return _sign(body, LOG, _CHECKPOINT_DOMAIN)
+
+
+def test_producer_restore_checks_every_checkpoint_projection(tmp_path: Path) -> None:
+    path = tmp_path / "operator.sqlite"
+    log = producer(path)
+    first = cast(dict[str, Any], log.latest_checkpoint())
+    log.register_bundle(disputed("99999999-9999-4999-8999-999999999997"))
+    log.checkpoint(observed_at="2026-12-11T01:00:30Z")
+    altered = inconsistent_checkpoint(first)
+    with sqlite3.connect(path) as connection:
+        connection.execute("DROP TRIGGER status_checkpoints_no_update")
+        connection.execute(
+            "UPDATE status_checkpoints SET checkpoint_json=? WHERE checkpoint_id=1",
+            (_canonical(altered),),
+        )
+    with pytest.raises(ValueError, match=r"^status_checkpoint_projection$"):
+        SqliteTaskStatusLog(path, LOG)
+
+
+def test_monitor_restore_checks_every_checkpoint_projection(tmp_path: Path) -> None:
+    log = producer(tmp_path / "operator.sqlite")
+    first = cast(dict[str, Any], log.latest_checkpoint())
+    path = tmp_path / "monitor.sqlite"
+    monitor = TaskStatusMonitor(path, signer=MONITOR, trusted_log_did=LOG.did)
+    monitor.sync(log, checked_at=CHECKED, max_checkpoint_age_seconds=120)
+    log.register_bundle(disputed("99999999-9999-4999-8999-999999999998"))
+    log.checkpoint(observed_at="2026-12-11T01:00:30Z")
+    monitor.sync(log, checked_at=CHECKED, max_checkpoint_age_seconds=120)
+    altered = inconsistent_checkpoint(first)
+    with sqlite3.connect(path) as connection:
+        connection.execute(
+            "DELETE FROM monitor_attestations WHERE checkpoint_digest=?",
+            (_hash(_canonical(first)),),
+        )
+        connection.execute(
+            "UPDATE monitor_checkpoints SET checkpoint_digest=?, checkpoint_json=? WHERE id=1",
+            (_hash(_canonical(altered)), _canonical(altered)),
+        )
+    with pytest.raises(ValueError, match=r"^checkpoint_projection_mismatch$"):
+        TaskStatusMonitor(path, signer=MONITOR, trusted_log_did=LOG.did)
 
 
 def test_http_feed_and_durable_monitor_replay(tmp_path: Path) -> None:

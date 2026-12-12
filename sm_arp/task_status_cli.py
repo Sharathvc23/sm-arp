@@ -18,6 +18,7 @@ from .task_status_feed import (
 )
 from .task_status_monitor import TaskStatusMonitor, verify_status_conflict
 from .task_status_publication import publish_status_evidence, verify_status_publication
+from .timestamps import reason_code
 
 
 def _secret(path: Path) -> bytes:
@@ -192,7 +193,10 @@ def main(argv: list[str] | None = None) -> int:
                         )
                         return 2
                 print(
-                    json.dumps({"status": monitor.status(), "error": str(exc)}, sort_keys=True),
+                    json.dumps(
+                        {"status": monitor.status(), "error": reason_code(exc, "monitor_error")},
+                        sort_keys=True,
+                    ),
                     file=sys.stderr,
                 )
                 if args.interval_seconds is None or monitor.status()["state"] == "forked":

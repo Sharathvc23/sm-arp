@@ -284,10 +284,7 @@ class TaskStatusMonitor:
             if connection.execute("PRAGMA quick_check").fetchone()[0] != "ok":
                 raise ValueError("monitor_storage_corrupt")
             checkpoint, events = self._held(connection)
-            if checkpoint is not None:
-                _checked_checkpoint(checkpoint, self.trusted_log_did)
-                _projection(events, checkpoint)
-            elif events:
+            if checkpoint is None and events:
                 raise ValueError("monitor_storage_corrupt")
             for index, (stored_index, encoded) in enumerate(
                 connection.execute(
@@ -300,6 +297,7 @@ class TaskStatusMonitor:
                 if not verify_status_conflict(encoded, trusted_log_did=self.trusted_log_did):
                     raise ValueError("monitor_storage_corrupt")
             checkpoints: dict[str, dict[str, Any]] = {}
+            projections: dict[int, tuple[str, int, str]] = {}
             previous_size = 0
             previous_time: datetime | None = None
             for digest, encoded in connection.execute(
@@ -314,6 +312,20 @@ class TaskStatusMonitor:
                     or (previous_time is not None and observed < previous_time)
                 ):
                     raise ValueError("monitor_storage_corrupt")
+                size = historical["tree_size"]
+                if size not in projections:
+                    _projection(events[:size], historical)
+                    projections[size] = (
+                        historical["log_root"],
+                        historical["map_size"],
+                        historical["map_root"],
+                    )
+                elif (
+                    historical["log_root"],
+                    historical["map_size"],
+                    historical["map_root"],
+                ) != projections[size]:
+                    raise ValueError("checkpoint_projection_mismatch")
                 checkpoints[digest] = historical
                 previous_size, previous_time = historical["tree_size"], observed
             for digest, encoded in connection.execute(

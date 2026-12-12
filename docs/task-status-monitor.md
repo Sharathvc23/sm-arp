@@ -76,6 +76,8 @@ back up its SQLite database and seed under its own administration, and retain
 fork evidence for review. Use SQLite's online backup API for a running WAL
 database; copying only the main `.sqlite` file may lose committed state. Test
 a restore with `TaskStatusMonitor.audit_storage()` while the worker is stopped.
+The audit checks every retained checkpoint against the event history it claims,
+including checkpoints older than the latest one.
 Running the one-shot command from a supervisor or scheduler makes a nonzero
 sync/export result directly alertable. Also alert if no successful run arrives
 within the relying party's freshness window. The CLI uses a private seed file.
