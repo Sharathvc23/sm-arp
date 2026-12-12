@@ -589,6 +589,40 @@ def boundaries() -> None:
         purchase("32323232-3232-4232-8232-323232323232"),
         grants=[resigned(grant(), outcome="failed")],
     )
+    emit(
+        "33-grant-expiry-outside-utc-year",
+        "The grant expiry is written with a numeric offset, but normalizes to "
+        "year 10000 UTC. It names no supported instant and grants no authority.",
+        "spec.md §4; spec 0.1 §4.5 step 5",
+        "authority_fail",
+        purchase("33333333-3333-4333-8333-333333333333"),
+        grants=[grant(expires="9999-12-31T23:59:59-01:00")],
+    )
+    emit(
+        "34-revocation-outside-utc-year",
+        "The principal signed a revocation whose offset timestamp normalizes "
+        "to year 10000 UTC. An unreadable revocation time is treated as "
+        "earlier than the action, so the grant is withdrawn.",
+        "spec.md §4; spec 0.1 §4.5 revocation rule item 4",
+        "authority_fail",
+        purchase("34343434-3434-4434-8434-343434343434"),
+        grants=[grant()],
+        revocations=[
+            revocation(
+                "c4c4c4c4-c4c4-4c4c-8c4c-c4c4c4c4c4c4",
+                issued_at="9999-12-31T23:59:59-01:00",
+            )
+        ],
+    )
+    emit(
+        "35-last-valid-utc-second",
+        "The grant expiry uses an offset that normalizes to the last second "
+        "of year 9999 UTC. It is a supported future expiry.",
+        "spec.md §4; spec 0.1 §4.5 step 5",
+        "verify_pass",
+        purchase("35353535-3535-4535-8535-353535353535"),
+        grants=[grant(expires="9999-12-31T22:59:59-01:00")],
+    )
 
 
 def emit_cosign(

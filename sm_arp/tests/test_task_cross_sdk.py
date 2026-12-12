@@ -143,6 +143,9 @@ def test_free_text_is_not_a_reason() -> None:
     assert reason_code(ValueError("invalid_time"), "x") == "invalid_time"
     # A foreign authority verdict is upper case and is still a code.
     assert reason_code(ValueError("foreign_UNGROUNDED_PRINCIPAL"), "x") != "x"
+    # A single word from a parser or feed is not automatically a trusted code.
+    assert reason_code(ValueError("customerSecret"), "x") == "x"
+    assert reason_code(ValueError("password"), "x") == "x"
 
 
 # ── Detached signatures have one accepted spelling ──────────────────────────

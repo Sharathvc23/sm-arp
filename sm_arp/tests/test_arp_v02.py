@@ -181,7 +181,7 @@ def test_library_and_harness_agree(path: Path) -> None:
 
 
 def test_corpus_is_present() -> None:
-    assert len(VECTORS) == 32
+    assert len(VECTORS) == 35
 
 
 def test_library_and_harness_name_the_same_categories_and_versions() -> None:
