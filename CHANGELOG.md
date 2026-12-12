@@ -58,8 +58,10 @@ a vector under `cross-sdk/` in `interop/vectors.json`.
   `sm_arp.timestamps.rfc3339` raises `invalid_time`, and the base verifier's
   parser returns no instant, so `verify_receipt` rejects such an `issued_at` at
   `structure` and such a `grant_expires_at` at `authority_chain`. This is the one
-  change to base `arp/0.1` and `arp/0.2` verification in this release. No vector
-  was added to `vectors/arp/0.1/`, so the badge's `suite_digest` is unchanged.
+  change to base `arp/0.1` and `arp/0.2` verification in this release. Three
+  signed `arp/0.2` authority vectors now pin an offset that overflows the UTC
+  year and the accepted last second of year 9999. Base `arp/0.1` receipt
+  timestamps require `Z`, so its corpus and badge `suite_digest` are unchanged.
 - **Node refused a carried grant that no record names when its expiry was not a
   time.** Node asserted the schema's `format: date-time` on `grant_expires_at` for
   every `authority_granted` receipt; Python reads the format as an annotation and
@@ -73,6 +75,9 @@ a vector under `cross-sdk/` in `interop/vectors.json`.
   `ValueError` as `reason`, including decoder messages that quote the input
   (`'utf-8' codec can't decode byte 0xff ...`). A reason is now always a code;
   anything else becomes `malformed_evaluation` or `malformed_status_proof`.
+  Verifier reasons now also require an explicitly known code: a single word
+  supplied by a decoder or feed cannot become a public reason by matching the
+  code character pattern alone.
 - **The interop checker miscounted replies.** `interop/check.py` split runner
   output with `str.splitlines`, which also breaks on U+2028, U+2029 and U+0085.
   RFC 8785 leaves those unescaped and the Node runner prints them raw, so a

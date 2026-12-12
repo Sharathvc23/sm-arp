@@ -111,9 +111,9 @@ def test_vector_matches_expected_outcome(path: Path) -> None:
 
 def test_corpus_is_complete() -> None:
     outcomes = [_load(p)["expected_outcome"] for p in ALL_VECTORS]
-    assert len(ALL_VECTORS) == 32
-    assert outcomes.count("verify_pass") == 12
-    assert outcomes.count("authority_fail") == 19
+    assert len(ALL_VECTORS) == 35
+    assert outcomes.count("verify_pass") == 13
+    assert outcomes.count("authority_fail") == 21
     assert outcomes.count("schema_fail") == 1
     for path in ALL_VECTORS:
         v = _load(path)

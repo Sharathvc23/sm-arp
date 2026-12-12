@@ -1,0 +1,73 @@
+{
+  "id": "34-revocation-outside-utc-year",
+  "description": "The principal signed a revocation whose offset timestamp normalizes to year 10000 UTC. An unreadable revocation time is treated as earlier than the action, so the grant is withdrawn.",
+  "spec_ref": "spec.md §4; spec 0.1 §4.5 revocation rule item 4",
+  "expected_outcome": "authority_fail",
+  "verifier_mode": "strict",
+  "grants": [
+    {
+      "version": "arp/0.2",
+      "receipt_id": "a0a0a0a0-a0a0-4a0a-8a0a-a0a0a0a0a0a0",
+      "issuer_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+      "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+      "issued_at": "2026-06-01T09:00:00Z",
+      "action": {
+        "category": "authority_granted",
+        "human_summary": "Authorized my shopping agent to buy and pay on my behalf until the end of 2026.",
+        "outcome": "completed",
+        "machine_payload": {
+          "granted_to_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+          "granted_scope": [
+            "purchase",
+            "payment_sent"
+          ],
+          "grant_expires_at": "2027-01-01T00:00:00Z"
+        }
+      },
+      "signature": "42WCNGdMtDXP0htP/VsMpmnFoXvgo8wYxZ4A0ieDh++LAlASvKxbzOC1aQAj2l42xWUHKiD06Nf1Pf+ZWvs1Bg=="
+    }
+  ],
+  "revocations": [
+    {
+      "version": "arp/0.2",
+      "receipt_id": "c4c4c4c4-c4c4-4c4c-8c4c-c4c4c4c4c4c4",
+      "issuer_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+      "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+      "issued_at": "9999-12-31T23:59:59-01:00",
+      "action": {
+        "category": "authority_revoked",
+        "human_summary": "Withdrew my shopping agent's authority to buy and pay on my behalf.",
+        "outcome": "completed",
+        "machine_payload": {
+          "revokes_receipt_id": "a0a0a0a0-a0a0-4a0a-8a0a-a0a0a0a0a0a0"
+        }
+      },
+      "signature": "yw1lKyQzY38z4A/Cp7cq1LxlPvRbVLm1qMMG3xHldjMIi+JqDcLhtlhiehmkHf8AglyN7n8+/37qjg00iwEkAA=="
+    }
+  ],
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE=",
+    "other": "YXJwLXZlY3Rvci1vdGhlci1pc3N1ZXItc2VlZDMyYiE="
+  },
+  "receipt": {
+    "version": "arp/0.2",
+    "receipt_id": "34343434-3434-4434-8434-343434343434",
+    "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+    "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+    "issued_at": "2026-06-10T12:00:00Z",
+    "action": {
+      "category": "purchase",
+      "human_summary": "Bought a paperback from Harbor Books ($23.99).",
+      "outcome": "completed",
+      "counterparty_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp",
+      "counterparty_label": "Harbor Books",
+      "amount": {
+        "currency": "USD",
+        "cents": -2399
+      },
+      "granted_by_receipt_id": "a0a0a0a0-a0a0-4a0a-8a0a-a0a0a0a0a0a0"
+    },
+    "signature": "7b3J56wl/BtGqYaojKG/GkoX9O0WSeoyqh4odJEkEiU/xnKhgWymTHXQnRUYzSHK5gZV/PV0t2tXhcW/HY/BCA=="
+  }
+}

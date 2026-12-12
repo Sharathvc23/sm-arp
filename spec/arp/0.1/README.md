@@ -33,7 +33,7 @@ As agents move from chat-only assistants to systems that purchase, file, decide,
 | `../../vectors/arp/0.1/` | 41 language-agnostic golden receipt vectors. |
 | `../../vectors/arp/0.1-pq-signatures/` | 10 vectors for the optional post-quantum signatures extension, kept apart from the corpus above. |
 | `../../vectors/arp/0.1-cosign/` | 11 vectors for the optional co-signing companion, kept apart from the corpus above. |
-| `../../vectors/arp/0.2/` | 32 vectors for `arp/0.2`, each with the grants and revocations its verifier holds. |
+| `../../vectors/arp/0.2/` | 35 vectors for `arp/0.2`, each with the grants and revocations its verifier holds. |
 | `../../vectors/arp/0.2-cosign/` | 8 co-sign requests that carry grants (`../0.2/spec.md` §5). |
 | `../../conformance/arp/` | Reference Python conformance harness that executes the vectors. |
 

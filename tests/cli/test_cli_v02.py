@@ -200,7 +200,7 @@ def test_verify_a_0_2_vector_file_uses_what_the_vector_says_is_held(runner, path
 def test_vectors_list_knows_both_corpora(runner):
     old = strip_ansi(runner.invoke(app, ["vectors", "list"]).output)
     new = strip_ansi(runner.invoke(app, ["vectors", "list", "--corpus", "0.2"]).output)
-    assert "41 vector(s)." in old and "32 vector(s)." in new
+    assert "41 vector(s)." in old and "35 vector(s)." in new
     assert "AUTHORITY_FAIL" in new and "AUTHORITY_FAIL" not in old
     unknown = runner.invoke(app, ["vectors", "list", "--corpus", "9.9"])
     assert unknown.exit_code == 2

@@ -60,7 +60,7 @@
     "sm_arp/task_status_registration.py": "sha256:92d822ab6e97015e0d789af1a01751d9ff461d041f0c51333033ef2c36b86aad",
     "sm_arp/task_status_store.py": "sha256:662bdf059f1ec68fcf319bcf6076f20e371ad6631506703b983c975fdc6d8dc8",
     "sm_arp/task_store.py": "sha256:01f3a2184b893faa592842d3dcf031f65a20ba9c4fa7218bb99f553003348b9e",
-    "sm_arp/timestamps.py": "sha256:9b9827bbedcad1eafc874d81ca953736a7f4b943ad483200bd95e4986a9a50e6",
+    "sm_arp/timestamps.py": "sha256:37fc4d9f3f97129a770c0ec9b5394533d85a925e6acd870074ee5e2b69d6778b",
     "sm_arp/vrp.py": "sha256:267596f18427550c275403c562b52da9ee0a33870f833fce464b087c1b3e4a6e",
     "vectors/agent-receipts/0.7.0/upstream-python.json": "sha256:828c66822ed027a61337a22ab3e1bb8d75edd868e350939cd3d0a96a7a3c6b6d",
     "vectors/task-acceptance/0.1/accepted.json": "sha256:ed3b32db0f26d7e18426da1d5c470db514da3ac1d6038363392c15ee665f4ad9",

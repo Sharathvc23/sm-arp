@@ -42,7 +42,7 @@ import json
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -851,14 +851,18 @@ def verify_reversal(
 
 def _instant(value: object) -> datetime | None:
     """The instant an RFC 3339 timestamp names, or ``None``: not a string, not
-    the syntax the schema allows, no such date, or no UTC offset."""
+    the syntax the schema allows, no such date, no UTC offset, or outside the
+    supported UTC years 0001-9999."""
     if not isinstance(value, str) or not _RFC3339.search(value):
         return None
     try:
         parsed = datetime.fromisoformat(value)
-    except ValueError:
+        if parsed.utcoffset() is None:
+            return None
+        parsed.astimezone(UTC)
+    except (OverflowError, ValueError):
         return None
-    return parsed if parsed.utcoffset() is not None else None
+    return parsed
 
 
 def _revoked(
