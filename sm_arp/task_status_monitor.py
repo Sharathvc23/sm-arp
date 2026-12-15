@@ -27,7 +27,7 @@ from .task_status import (
     verify_inclusion,
 )
 from .task_status_feed import StatusFeed
-from .timestamps import reason_code, rfc3339
+from .task_support import reason_code, rfc3339
 
 PAGE_FORMAT = "arp.task-status-event-page/0.1"
 CONFLICT_FORMAT = "arp.task-status-conflict/0.1"

@@ -1,5 +1,20 @@
 # Changelog — sm-arp
 
+## Unreleased — separate the receipt core from the task profiles
+
+First step towards moving the task-acceptance profiles into their own package,
+`sm-arp-task`, which will depend on `sm-arp`. No behaviour or wire change.
+
+- Move strict RFC 3339 parsing (`rfc3339`) and the public reason codes
+  (`reason_code`, `code_text`) from `sm_arp.timestamps` to the new
+  `sm_arp.task_support`. `sm_arp.timestamps` keeps only `in_utc_range`, the one
+  function the receipt core uses. Neither module was in a published release.
+- Make the canonical base64 decoder public as `sm_arp.b64decode_canonical`. The task
+  profiles and `vrp` already used it. `_b64decode_canonical`, the name 0.8.0 shipped,
+  stays as an alias for one release.
+- Add `sm_arp/tests/test_core_boundary.py`: every module is classified as core or
+  task-side, and no core module may import a task-side one.
+
 ## 0.9.0rc1 — task receipts and Node SDK candidate
 
 Source/build candidate; registry publication is a separate release step.

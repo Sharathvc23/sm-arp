@@ -36,7 +36,7 @@ from .task_status import (
     merkle_root,
 )
 from .task_status_registration import sign_registration, verify_registration
-from .timestamps import rfc3339
+from .task_support import rfc3339
 
 # How far ahead of this machine's clock a checkpoint may be dated: the allowance
 # a verifier gives a checkpoint it is shown.

@@ -19,7 +19,7 @@ from jsonschema import Draft202012Validator, FormatChecker
 
 from ..bounded_json import loads, snapshot
 from ..identity import ed25519_key_problem
-from ..timestamps import rfc3339
+from ..task_support import rfc3339
 
 FORMAT = "agent-receipts"
 VERSION = "0.7.0"

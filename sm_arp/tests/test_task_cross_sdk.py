@@ -25,10 +25,10 @@ from sm_arp.task_status import (
     audit_and_witness,
     verify_task_status,
 )
+from sm_arp.task_support import reason_code, rfc3339
 from sm_arp.tests import test_task_evaluator as evaluator_case
 from sm_arp.tests import test_task_status as status_case
 from sm_arp.tests.test_task_acceptance import AT, PROVIDER, REQUESTER, fixture, resign
-from sm_arp.timestamps import reason_code, rfc3339
 
 _ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 

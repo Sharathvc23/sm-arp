@@ -22,9 +22,9 @@ from cryptography.exceptions import InvalidSignature
 from .bounded_json import MAX_BYTES, loads, snapshot
 from .identity import Signer, pubkey_from_did
 from .interop.agent_receipts import GrantResolver, KeyBindings
-from .receipts import _b64decode_canonical, chain_link, now_iso
+from .receipts import b64decode_canonical, chain_link, now_iso
 from .task_acceptance import ExchangeResult, verify_exchange
-from .timestamps import reason_code, rfc3339
+from .task_support import reason_code, rfc3339
 
 CHECKPOINT_FORMAT = "arp.task-status-checkpoint/0.1"
 PROOF_FORMAT = "arp.task-status-proof/0.1"
@@ -161,7 +161,7 @@ def _verify_signed(value: Any, expected_did: str, domain: bytes) -> bool:
         if not isinstance(encoded, str):
             return False
         # One accepted spelling per signature, as for a receipt's own signature.
-        signature = _b64decode_canonical(encoded)
+        signature = b64decode_canonical(encoded)
         if len(signature) != 64:
             return False
         pubkey_from_did(expected_did).verify(signature, _signed_body(value, domain))
