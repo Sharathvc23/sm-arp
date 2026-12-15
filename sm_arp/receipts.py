@@ -673,7 +673,7 @@ _CANONICALIZATION_ERRORS = (ValueError, TypeError, RecursionError, OverflowError
 _ED25519_SIGNATURE_CHARS = 88
 
 
-def _b64decode_canonical(text: object) -> bytes:
+def b64decode_canonical(text: object) -> bytes:
     """Decode standard padded base64, accepting only the one canonical spelling.
 
     Base64 text whose length is not a multiple of three bytes ends in a character
@@ -689,6 +689,10 @@ def _b64decode_canonical(text: object) -> bytes:
     if base64.b64encode(raw).decode("ascii") != text:
         raise ValueError("not the canonical base64 encoding of its bytes")
     return raw
+
+
+# The name sm-arp 0.8.0 shipped. Kept for one release; use b64decode_canonical.
+_b64decode_canonical = b64decode_canonical
 
 
 def _verify_ed25519(r: dict[str, Any]) -> VerifyResult:
@@ -709,7 +713,7 @@ def _verify_ed25519(r: dict[str, Any]) -> VerifyResult:
             raise ValueError(
                 f"{len(signature)} characters; an Ed25519 signature has {_ED25519_SIGNATURE_CHARS}"
             )
-        sig = _b64decode_canonical(signature)
+        sig = b64decode_canonical(signature)
     except Exception as e:
         return VerifyResult(False, "signature", f"signature not base64: {e}")
     try:

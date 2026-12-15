@@ -4,8 +4,8 @@ import pytest
 
 from sm_arp import AppendRefused, TaskLog
 from sm_arp.bounded_json import MAX_BYTES, snapshot
+from sm_arp.task_support import rfc3339
 from sm_arp.tests.test_task_acceptance import AT, REQUESTER, fixture
-from sm_arp.timestamps import rfc3339
 
 
 @pytest.mark.parametrize(

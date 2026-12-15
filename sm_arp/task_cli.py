@@ -14,7 +14,7 @@ from typing import Any
 
 from .bounded_json import loads
 from .task_acceptance import verify_exchange
-from .timestamps import rfc3339
+from .task_support import rfc3339
 
 _JSON_LIMIT = 1_048_576
 _ARTIFACT_LIMIT = 64 * 1_048_576

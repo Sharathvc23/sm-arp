@@ -18,7 +18,7 @@ from .task_status_feed import (
 )
 from .task_status_monitor import TaskStatusMonitor, verify_status_conflict
 from .task_status_publication import publish_status_evidence, verify_status_publication
-from .timestamps import reason_code
+from .task_support import reason_code
 
 
 def _secret(path: Path) -> bytes:

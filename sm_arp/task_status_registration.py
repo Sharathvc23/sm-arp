@@ -16,7 +16,7 @@ from .task_status import (
     _verify_signed,
     verify_inclusion,
 )
-from .timestamps import rfc3339
+from .task_support import rfc3339
 
 REGISTRATION_FORMAT = "arp.task-status-registration/0.1"
 REGISTRATION_DOMAIN = b"ARP task status registration 0.1\x00"

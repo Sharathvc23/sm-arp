@@ -13,7 +13,7 @@ from urllib.parse import parse_qs, quote, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from .task_status import _bundle, _canonical, _hash
-from .timestamps import code_text, reason_code
+from .task_support import code_text, reason_code
 
 
 class _NoRedirect(HTTPRedirectHandler):

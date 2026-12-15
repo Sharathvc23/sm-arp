@@ -17,7 +17,7 @@ from .bounded_json import loads, snapshot
 from .identity import Signer
 from .interop.agent_receipts import GrantResolver, KeyBindings, reference, verify_external
 from .receipts import build_action, chain_link, issue_receipt, verify_freshness, verify_receipt
-from .timestamps import reason_code, rfc3339
+from .task_support import reason_code, rfc3339
 from .vrp import is_corroborated
 
 PROFILE = "task-acceptance/0.1"
