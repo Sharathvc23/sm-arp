@@ -1,16 +1,18 @@
 import {
   Identity,
   issueReceipt,
-  createAgreement,
   witnessReceipt,
+  chainLink,
+  digest,
+} from "../../sdk/typescript/dist/index.js";
+import {
+  createAgreement,
   recordDelivery,
   issueDecision,
   exportBundle,
-  chainLink,
   artifact,
-  digest,
   verifyExchange,
-} from "../../sdk/typescript/dist/index.js";
+} from "../../sdk/typescript-task/dist/index.js";
 const requester = new Identity(),
   provider = new Identity(),
   issued_at = "2026-12-11T00:00:00Z";

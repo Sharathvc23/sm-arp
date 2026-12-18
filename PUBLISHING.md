@@ -1,16 +1,18 @@
 # Building and publishing receipt packages
 
 Current source candidates: Python `sm-arp 0.9.0rc1` (receipts), Python
-`sm-arp-task 0.1.0rc1` (task profiles, in `packages/sm-arp-task`) and Node
-`@stellarminds/sm-arp 0.9.0-rc.1`. Merging code or building a candidate does not
+`sm-arp-task 0.1.0rc1` (task profiles, in `packages/sm-arp-task`), Node
+`@stellarminds/sm-arp 0.9.0-rc.1` (receipts, in `sdk/typescript`) and Node
+`@stellarminds/sm-arp-task 0.1.0-rc.1` (task profiles, in `sdk/typescript-task`). Merging code or building a candidate does not
 publish any of them to a registry. Confirm registry availability separately.
 
 ## Candidate gates
 
-Keep the versions in `pyproject.toml`, `packages/sm-arp-task/pyproject.toml`, the
-Node package/lockfile and `packages/sm-arp-task/sm_arp_task/schemas/capabilities.json`
-aligned. The Python entry in the capabilities file names `sm-arp-task` and the
-`sm-arp` version it requires. After changing inventoried source, regenerate and review the machine-readable manifest:
+Keep the versions in `pyproject.toml`, `packages/sm-arp-task/pyproject.toml`, both
+Node packages, the shared `sdk/package-lock.json` and
+`packages/sm-arp-task/sm_arp_task/schemas/capabilities.json` aligned. The Python and
+TypeScript entries in the capabilities file name the task packages and the receipt
+package version each requires. After changing inventoried source, regenerate and review the machine-readable manifest:
 
 ```bash
 python -m conformance.release_manifest --write
@@ -30,9 +32,10 @@ Local packaging, from a checkout with Python build tools and Node dependencies i
 python -m build --outdir dist
 python -m build packages/sm-arp-task --outdir dist
 python -m conformance.package_check dist/*.whl
-npm --prefix sdk/typescript ci --ignore-scripts
+npm --prefix sdk ci --ignore-scripts
 node sdk/typescript/scripts/package-smoke.mjs
-npm pack ./sdk/typescript --pack-destination dist
+node sdk/typescript-task/scripts/package-smoke.mjs
+(cd sdk && npm pack -w typescript -w typescript-task --pack-destination ../dist)
 python -m conformance.artifact_manifest dist
 ```
 
@@ -60,7 +63,8 @@ documentation-update workflow.
 
 ## Node publication
 
-No npm publication workflow is configured. Confirm control of the package scope,
+No npm publication workflow is configured. Publish `@stellarminds/sm-arp` before
+`@stellarminds/sm-arp-task`, which depends on it. Confirm control of the package scope,
 registry credentials/provenance configuration, intended version and distribution
 tag before a separately authorized publication. A prerelease should use an
 explicit candidate distribution tag rather than silently replacing `latest`.

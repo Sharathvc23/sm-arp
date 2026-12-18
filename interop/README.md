@@ -9,8 +9,8 @@ that follows the [runner schema](runner.schema.json).
 From a checkout with the Python candidate installed:
 
 ```bash
-npm --prefix sdk/typescript ci --ignore-scripts
-npm --prefix sdk/typescript run build
+npm --prefix sdk ci --ignore-scripts
+npm --prefix sdk run build
 python interop/check.py -- python -m conformance.task_runner
 python interop/check.py -- node interop/node-runner.mjs
 python interop/adversarial.py -- python -m conformance.task_runner

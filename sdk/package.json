@@ -1,0 +1,17 @@
+{
+  "name": "sm-arp-sdk-workspace",
+  "private": true,
+  "workspaces": [
+    "typescript",
+    "typescript-task"
+  ],
+  "scripts": {
+    "build": "npm run build -w typescript && npm run build -w typescript-task",
+    "test": "npm test -w typescript && npm test -w typescript-task"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "prettier": "3.10.2",
+    "typescript": "7.0.2"
+  }
+}

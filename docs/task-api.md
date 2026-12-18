@@ -1,15 +1,16 @@
 # Task receipt API
 
 Candidate versions: Python `sm-arp-task 0.1.0rc1` (on `sm-arp 0.9.0rc1`); Node
-`@stellarminds/sm-arp 0.9.0-rc.1`. Use the
+`@stellarminds/sm-arp-task 0.1.0-rc.1` (on `@stellarminds/sm-arp 0.9.0-rc.1`). Use the
 [checkout examples](../examples/README.md) until registry publication is confirmed.
 The installed Python [task verifier command](task-cli.md) accepts caller-held
 pins and artifact files and prints a structured verdict.
 
 ## Builders
 
-Python functions below are exported from `sm_arp_task` (package `sm-arp-task`); receipts and identities come from `sm_arp`; Node functions from the npm
-package root. Builders return signed receipt objects. They validate structure and
+Python functions below are exported from `sm_arp_task` (package `sm-arp-task`); receipts and identities come from `sm_arp`. Node task functions come from
+`@stellarminds/sm-arp-task`; `Identity`, `issueReceipt`, `witnessReceipt`, `chainLink`
+and `digest` come from `@stellarminds/sm-arp`. Builders return signed receipt objects. They validate structure and
 roles; use the exchange verifier before relying on the complete evidence.
 
 | Python | Node | Inputs beyond signer |

@@ -1,7 +1,14 @@
 import { verify } from "node:crypto";
-import { canonical, snapshot, parseJson, need } from "./json.js";
-import { digest, publicKey } from "./crypto.js";
-import { foreignSchema, instant } from "./schema.js";
+import {
+  canonical,
+  snapshot,
+  parseJson,
+  need,
+  digest,
+  publicKey,
+  instant,
+} from "@stellarminds/sm-arp";
+import { foreignSchema } from "./schema.js";
 export interface ForeignReference {
   format: "agent-receipts";
   version: "0.7.0";

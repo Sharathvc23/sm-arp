@@ -41,19 +41,6 @@ export function instant(s: unknown): number {
   );
   return n;
 }
-const ajv = new Ajv2020({
-  strict: false,
-  allErrors: false,
-  ownProperties: true,
-});
-ajv.addFormat("date-time", (s: string) => {
-  try {
-    instant(s);
-    return true;
-  } catch {
-    return false;
-  }
-});
 const read = (name: string) =>
   JSON.parse(
     readFileSync(new URL(`../schemas/${name}`, import.meta.url), "utf8"),
@@ -79,12 +66,6 @@ for (const name of [
   base.addSchema(read(`arp/0.1/${name}.schema.json`));
 export const receiptSchema = base.compile<any>(
   read("arp/0.2/receipt.schema.json"),
-);
-export const profileSchema = ajv.compile<any>(
-  read("profile/task-acceptance-0.1.json"),
-);
-export const foreignSchema = ajv.compile<any>(
-  read("profile/agent-receipts-upstream.json"),
 );
 
 /**
