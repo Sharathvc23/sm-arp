@@ -17,8 +17,9 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from jsonschema import Draft202012Validator, FormatChecker
 
+from sm_arp.identity import ed25519_key_problem
+
 from ..bounded_json import loads, snapshot
-from ..identity import ed25519_key_problem
 from ..task_support import rfc3339
 
 FORMAT = "agent-receipts"
@@ -43,7 +44,9 @@ def _date_time(value: Any) -> bool:
 
 
 _FORMATS.checks("date-time", raises=(ValueError, OverflowError))(_date_time)
-_SCHEMA = json.loads(files("sm_arp").joinpath("schemas/agent-receipts-upstream.json").read_text())
+_SCHEMA = json.loads(
+    files("sm_arp_task").joinpath("schemas/agent-receipts-upstream.json").read_text()
+)
 _VALIDATOR = Draft202012Validator(_SCHEMA, format_checker=_FORMATS)
 
 

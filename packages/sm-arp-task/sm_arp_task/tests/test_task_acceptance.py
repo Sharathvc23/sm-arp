@@ -9,6 +9,20 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from sm_arp_task.bounded_json import loads, snapshot
+from sm_arp_task.task_acceptance import (
+    EXTENSION,
+    artifact,
+    create_agreement,
+    digest,
+    export_bundle,
+    issue_decision,
+    issue_dispute,
+    payload,
+    record_delivery,
+    verify_exchange,
+)
+from sm_arp_task.task_store import TaskLog
 
 from sm_arp import (
     AppendRefused,
@@ -21,20 +35,6 @@ from sm_arp import (
     verify_receipt,
     witness_receipt,
 )
-from sm_arp.bounded_json import loads, snapshot
-from sm_arp.task_acceptance import (
-    EXTENSION,
-    artifact,
-    create_agreement,
-    digest,
-    export_bundle,
-    issue_decision,
-    issue_dispute,
-    payload,
-    record_delivery,
-    verify_exchange,
-)
-from sm_arp.task_store import TaskLog
 
 REQUESTER = Identity.from_seed(b"r" * 32)
 PROVIDER = Identity.from_seed(b"p" * 32)

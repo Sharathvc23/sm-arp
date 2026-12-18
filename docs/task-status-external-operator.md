@@ -7,7 +7,7 @@ staff, key custody, storage, clock, monitoring and distribution channel.
 
 ## Separation and enrollment
 
-1. The operator installs a reviewed `sm-arp` wheel in its own environment and
+1. The operator installs reviewed `sm-arp` and `sm-arp-task` wheels in its own environment and
    creates a monitor signing key there. The producer must not have access to
    that key, the monitor database, backups, deployment credentials or incident
    controls. The reference CLI accepts a private seed file; an operator using

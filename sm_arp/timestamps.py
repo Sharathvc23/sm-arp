@@ -1,7 +1,8 @@
 """The UTC year range every ARP implementation can represent.
 
 The receipt core needs only :func:`in_utc_range`. Strict RFC 3339 parsing and
-the public reason codes of the task profiles live in :mod:`sm_arp.task_support`.
+the public reason codes of the task profiles live in ``sm_arp_task.task_support``
+(the separate ``sm-arp-task`` package).
 """
 
 from __future__ import annotations

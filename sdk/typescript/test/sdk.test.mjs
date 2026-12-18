@@ -303,7 +303,7 @@ test("Python issues, TypeScript verifies; TypeScript issues, Python verifies", (
     python,
     [
       "-c",
-      'import sys,json,base64; from sm_arp import verify_exchange; v=json.load(sys.stdin); c=v["context"]; c["artifacts"]={k:base64.b64decode(x) for k,x in c["artifacts"].items()}; r=verify_exchange(v["bundle"],**c); assert r.accepted,r',
+      'import sys,json,base64; from sm_arp_task import verify_exchange; v=json.load(sys.stdin); c=v["context"]; c["artifacts"]={k:base64.b64decode(x) for k,x in c["artifacts"].items()}; r=verify_exchange(v["bundle"],**c); assert r.accepted,r',
     ],
     { cwd: root, input: n.stdout, encoding: "utf8" },
   );

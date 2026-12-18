@@ -7,8 +7,9 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
+from sm_arp_task.task_evaluator import verify_evaluations
+
 from interop.generate_evaluator_vectors import generate
-from sm_arp.task_evaluator import verify_evaluations
 
 ROOT = Path(__file__).resolve().parents[1]
 

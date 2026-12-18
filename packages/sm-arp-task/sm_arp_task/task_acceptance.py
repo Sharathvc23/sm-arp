@@ -13,12 +13,19 @@ from typing import Any, cast
 import jcs
 from jsonschema import Draft202012Validator
 
+from sm_arp.identity import Signer
+from sm_arp.receipts import (
+    build_action,
+    chain_link,
+    issue_receipt,
+    verify_freshness,
+    verify_receipt,
+)
+from sm_arp.vrp import is_corroborated
+
 from .bounded_json import loads, snapshot
-from .identity import Signer
 from .interop.agent_receipts import GrantResolver, KeyBindings, reference, verify_external
-from .receipts import build_action, chain_link, issue_receipt, verify_freshness, verify_receipt
 from .task_support import reason_code, rfc3339
-from .vrp import is_corroborated
 
 PROFILE = "task-acceptance/0.1"
 EXTENSION = "agencyreceipts.ai.task_acceptance"
@@ -30,7 +37,7 @@ CATEGORIES = {
     "decision": "attestation_issued",
     "dispute": "attestation_issued",
 }
-_SCHEMA = json.loads(files("sm_arp").joinpath("schemas/task-acceptance-0.1.json").read_text())
+_SCHEMA = json.loads(files("sm_arp_task").joinpath("schemas/task-acceptance-0.1.json").read_text())
 _PAYLOAD = Draft202012Validator(_SCHEMA)
 
 

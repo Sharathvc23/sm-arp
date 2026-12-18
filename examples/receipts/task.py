@@ -1,21 +1,24 @@
-"""Run with Python after installing sm-arp; emits a portable exchange fixture."""
+"""Run with Python after installing sm-arp-task; emits a portable exchange fixture."""
 
 import base64
 import json
 
-from sm_arp import (
-    Identity,
+from sm_arp_task import (
     artifact,
-    attach_witness,
-    build_action,
-    chain_link,
     create_agreement,
     digest,
     export_bundle,
     issue_decision,
-    issue_receipt,
     record_delivery,
     verify_exchange,
+)
+
+from sm_arp import (
+    Identity,
+    attach_witness,
+    build_action,
+    chain_link,
+    issue_receipt,
     witness_receipt,
 )
 

@@ -24,7 +24,7 @@ def _run(tmp_path: Path, *extra: str, with_artifact: bool = True) -> tuple[int, 
     args = [
         sys.executable,
         "-m",
-        "sm_arp.task_cli",
+        "sm_arp_task.task_cli",
         "verify",
         str(bundle),
         "--agreement",

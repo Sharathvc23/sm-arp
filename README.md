@@ -17,9 +17,12 @@ recipient’s signed acceptance, rejection or dispute. Verification runs offline
 
 ## Task receipts: 0.9.0 candidates
 
-Python `sm-arp 0.9.0rc1` and Node `@stellarminds/sm-arp 0.9.0-rc.1` add
-`task-acceptance/0.1` over `arp/0.2`. These are source/build candidates; this section
-does not announce registry publication. Package and wire versions are separate.
+Python `sm-arp-task 0.1.0rc1` (in [`packages/sm-arp-task`](packages/sm-arp-task),
+built on `sm-arp 0.9.0rc1`) and Node `@stellarminds/sm-arp 0.9.0-rc.1` add
+`task-acceptance/0.1` over `arp/0.2`. The task code is a separate Python package:
+`sm-arp` itself does not include or depend on it. These are source/build candidates;
+this section does not announce registry publication. Package and wire versions are
+separate.
 
 - **Agreement:** bind the task, parties and criteria; obtain the provider's co-signature.
 - **Delivery:** bind artifact bytes and delivery revisions to that agreement.
@@ -31,7 +34,7 @@ does not announce registry publication. Package and wire versions are separate.
 for acceptance with matching artifact bytes. Criterion results are attestations;
 the verifier does not execute the criteria or prove real-world completion.
 
-The Python candidate also installs an offline verifier command. Supply agreement
+The Python `sm-arp-task` candidate also installs an offline verifier command. Supply agreement
 and delivery chain-link hashes from your own trusted record and the artifact bytes:
 
 ```sh
@@ -425,6 +428,7 @@ Things to know:
 ## Layout
 
 - `sm_arp/` — the consumable library: `identity` (Ed25519 + did:key), `receipts` (build/sign/verify/canonical/chain), `pq` (optional post-quantum signatures), `cosign` (co-signing between two agents), `store` (SQLite Issuer/Agency Log).
+- `packages/sm-arp-task/` — the separate `sm-arp-task` package: task acceptance, evaluator attestations and task status over ARP receipts, with the `arp-task` and `arp-status` commands. It depends on `sm-arp`; `sm-arp` does not depend on it.
 - `arp_cli/` — the `arp` command-line tool (`pip install 'sm-arp[cli]'`).
 - `WHITEPAPER.md` — design rationale and portfolio positioning.
 - `spec/arp/0.1/spec.md` — the canonical normative receipt spec (RFC-style).

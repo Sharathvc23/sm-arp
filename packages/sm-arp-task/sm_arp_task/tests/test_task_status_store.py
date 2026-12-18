@@ -12,13 +12,13 @@ from typing import Any, cast
 from unittest.mock import patch
 
 import pytest
+from sm_arp_task.task_acceptance import digest, issue_dispute
+from sm_arp_task.task_status import TaskStatusLog, audit_and_witness, verify_task_status
+from sm_arp_task.task_status_store import SqliteTaskStatusLog
 
 from sm_arp import Identity, chain_link
-from sm_arp.task_acceptance import digest, issue_dispute
-from sm_arp.task_status import TaskStatusLog, audit_and_witness, verify_task_status
-from sm_arp.task_status_store import SqliteTaskStatusLog
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[4]
 VECTOR = json.loads((ROOT / "vectors/task-acceptance/0.1/accepted.json").read_text())
 LOG = Identity.from_seed(b"l" * 32)
 MONITOR = Identity.from_seed(b"m" * 32)

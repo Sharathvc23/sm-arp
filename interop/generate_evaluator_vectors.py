@@ -9,15 +9,15 @@ from pathlib import Path
 from typing import Any
 
 import jcs
-
-from sm_arp import Identity
-from sm_arp.task_acceptance import digest
-from sm_arp.task_evaluator import (
+from sm_arp_task.task_acceptance import digest
+from sm_arp_task.task_evaluator import (
     POLICY_FORMAT,
     evaluator_policy_digest,
     issue_evaluation,
     verify_evaluations,
 )
+
+from sm_arp import Identity
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "vectors/task-acceptance/0.1/accepted.json"

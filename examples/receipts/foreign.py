@@ -6,7 +6,7 @@ import json
 from dataclasses import asdict
 from pathlib import Path
 
-from sm_arp.interop.agent_receipts import verify_external
+from sm_arp_task.interop.agent_receipts import verify_external
 
 parser = argparse.ArgumentParser()
 parser.add_argument("receipt", type=Path)

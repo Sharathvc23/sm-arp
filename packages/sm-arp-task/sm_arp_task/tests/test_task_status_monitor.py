@@ -13,10 +13,8 @@ from typing import Any, cast
 from unittest.mock import patch
 
 import pytest
-
-from sm_arp import Identity, chain_link
-from sm_arp.task_acceptance import digest, issue_dispute
-from sm_arp.task_status import (
+from sm_arp_task.task_acceptance import digest, issue_dispute
+from sm_arp_task.task_status import (
     _CHECKPOINT_DOMAIN,
     _canonical,
     _hash,
@@ -25,17 +23,19 @@ from sm_arp.task_status import (
     inclusion_proof,
     verify_task_status,
 )
-from sm_arp.task_status_feed import (
+from sm_arp_task.task_status_feed import (
     SqliteTaskMonitorFeed,
     SqliteTaskStatusFeed,
     StatusFeedClient,
     status_feed_server,
 )
-from sm_arp.task_status_monitor import TaskStatusMonitor, verify_status_conflict
-from sm_arp.task_status_registration import verify_registration, verify_registration_challenge
-from sm_arp.task_status_store import SqliteTaskStatusLog
+from sm_arp_task.task_status_monitor import TaskStatusMonitor, verify_status_conflict
+from sm_arp_task.task_status_registration import verify_registration, verify_registration_challenge
+from sm_arp_task.task_status_store import SqliteTaskStatusLog
 
-ROOT = Path(__file__).resolve().parents[2]
+from sm_arp import Identity, chain_link
+
+ROOT = Path(__file__).resolve().parents[4]
 VECTOR = json.loads((ROOT / "vectors/task-acceptance/0.1/accepted.json").read_text())
 LOG = Identity.from_seed(b"l" * 32)
 MONITOR = Identity.from_seed(b"m" * 32)
@@ -227,7 +227,7 @@ def test_sign_failure_keeps_verified_checkpoint_for_retry(tmp_path: Path) -> Non
 
 
 def test_signed_wrong_projection_is_rejected(tmp_path: Path) -> None:
-    from sm_arp.task_status import _CHECKPOINT_DOMAIN, _sign
+    from sm_arp_task.task_status import _CHECKPOINT_DOMAIN, _sign
 
     log = producer(tmp_path / "operator.sqlite")
     original = log.latest_checkpoint()

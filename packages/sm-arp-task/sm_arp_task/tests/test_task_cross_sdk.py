@@ -11,11 +11,9 @@ from datetime import datetime
 from typing import Any
 
 import pytest
-
-from sm_arp import build_action, chain_link, issue_receipt, verify_receipt
-from sm_arp.task_acceptance import digest, issue_dispute, verify_exchange
-from sm_arp.task_evaluator import verify_evaluations
-from sm_arp.task_status import (
+from sm_arp_task.task_acceptance import digest, issue_dispute, verify_exchange
+from sm_arp_task.task_evaluator import verify_evaluations
+from sm_arp_task.task_status import (
     _MONITOR_DOMAIN,
     MONITOR_FORMAT,
     TaskStatusLog,
@@ -25,10 +23,12 @@ from sm_arp.task_status import (
     audit_and_witness,
     verify_task_status,
 )
-from sm_arp.task_support import reason_code, rfc3339
-from sm_arp.tests import test_task_evaluator as evaluator_case
-from sm_arp.tests import test_task_status as status_case
-from sm_arp.tests.test_task_acceptance import AT, PROVIDER, REQUESTER, fixture, resign
+from sm_arp_task.task_support import reason_code, rfc3339
+from sm_arp_task.tests import test_task_evaluator as evaluator_case
+from sm_arp_task.tests import test_task_status as status_case
+from sm_arp_task.tests.test_task_acceptance import AT, PROVIDER, REQUESTER, fixture, resign
+
+from sm_arp import build_action, chain_link, issue_receipt, verify_receipt
 
 _ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 

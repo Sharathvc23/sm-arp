@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sm-arp-task"
+version = "0.1.0rc1"
+description = "Task acceptance over Agency Receipt Protocol receipts: agreements, deliveries, decisions, evaluator attestations and checkpointed task status."
+readme = "README.md"
+requires-python = ">=3.11"
+license = {file = "LICENSE"}
+authors = [{ name = "stellarminds.ai" }]
+keywords = ["arp", "agency-receipt", "task-acceptance", "agents", "receipts", "ed25519"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Security :: Cryptography",
+]
+# Receipts, identities and logs come from sm-arp; this package adds the task
+# profiles on top. cryptography and jcs are imported directly by the
+# foreign-receipt adapter, so they are declared here too.
+dependencies = [
+    "sm-arp>=0.9.0rc1,<0.10",
+    "cryptography>=42",
+    "jcs>=0.2",
+    "jsonschema>=4.21,<5",
+]
+
+[project.scripts]
+# Offline verifiers that use only the shipped library and its dependencies.
+arp-task = "sm_arp_task.task_cli:main"
+arp-status = "sm_arp_task.task_status_cli:main"
+
+[project.urls]
+Homepage = "https://agencyreceipts.ai"
+Repository = "https://github.com/Sharathvc23/sm-arp"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["sm_arp_task*"]
+exclude = ["sm_arp_task.tests*"]
+
+[tool.setuptools.package-data]
+sm_arp_task = ["py.typed", "schemas/*.json"]

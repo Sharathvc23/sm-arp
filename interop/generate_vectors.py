@@ -8,10 +8,11 @@ import json
 from pathlib import Path
 from typing import Any
 
+from sm_arp_task.interop.agent_receipts import canonical as foreign_canonical
+from sm_arp_task.interop.agent_receipts import reference
+from sm_arp_task.task_acceptance import EXTENSION
+
 from sm_arp import Identity, canonical_bytes, chain_link
-from sm_arp.interop.agent_receipts import canonical as foreign_canonical
-from sm_arp.interop.agent_receipts import reference
-from sm_arp.task_acceptance import EXTENSION
 
 ROOT = Path(__file__).resolve().parents[1]
 VECTORS: list[dict[str, Any]] = []

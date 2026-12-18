@@ -9,10 +9,8 @@ from typing import Any
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-
-from sm_arp import chain_link
-from sm_arp.interop.agent_receipts import canonical, reference, verify_external
-from sm_arp.task_acceptance import (
+from sm_arp_task.interop.agent_receipts import canonical, reference, verify_external
+from sm_arp_task.task_acceptance import (
     artifact,
     digest,
     export_bundle,
@@ -20,9 +18,11 @@ from sm_arp.task_acceptance import (
     record_delivery,
     verify_exchange,
 )
-from sm_arp.tests.test_task_acceptance import AT, DATA, PROVIDER, REQUESTER, fixture
+from sm_arp_task.tests.test_task_acceptance import AT, DATA, PROVIDER, REQUESTER, fixture
 
-VECTOR = Path(__file__).parents[2] / "vectors/agent-receipts/0.7.0/upstream-python.json"
+from sm_arp import chain_link
+
+VECTOR = Path(__file__).parents[4] / "vectors/agent-receipts/0.7.0/upstream-python.json"
 
 
 def foreign_fixture() -> tuple[dict[str, Any], dict[tuple[str, str], bytes]]:

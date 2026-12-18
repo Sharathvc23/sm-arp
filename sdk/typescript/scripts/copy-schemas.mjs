@@ -1,7 +1,7 @@
 import { cpSync, mkdirSync } from "node:fs";
 mkdirSync(new URL("../schemas", import.meta.url), { recursive: true });
 for (const [source, target] of [
-  ["sm_arp/schemas", "schemas/profile"],
+  ["packages/sm-arp-task/sm_arp_task/schemas", "schemas/profile"],
   ["schema/arp", "schemas/arp"],
   ["LICENSE", "LICENSE"],
 ])

@@ -5,10 +5,9 @@ import json
 from pathlib import Path
 
 import pytest
+from sm_arp_task.task_acceptance import verify_exchange
 
-from sm_arp.task_acceptance import verify_exchange
-
-VECTORS = sorted((Path(__file__).parents[2] / "vectors/task-acceptance/0.1").glob("*.json"))
+VECTORS = sorted((Path(__file__).parents[4] / "vectors/task-acceptance/0.1").glob("*.json"))
 
 
 @pytest.mark.parametrize("path", VECTORS, ids=lambda p: p.stem)
