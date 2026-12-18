@@ -29,6 +29,25 @@ byte-for-byte unchanged.
   in `sm-arp-task` requires it to use only public `sm_arp` names.
 - `conformance.package_check` takes both wheels. It installs `sm-arp` alone and
   verifies a receipt there, then installs both and runs the task checks.
+- Split the Node SDK the same way. `@stellarminds/sm-arp 0.9.0-rc.1` (`sdk/typescript`)
+  keeps identities, canonical JSON and `arp/0.2` receipts. The task-acceptance,
+  evaluator, task-status and foreign-receipt code moves to the new
+  `@stellarminds/sm-arp-task 0.1.0-rc.1` (`sdk/typescript-task`), which depends on
+  `@stellarminds/sm-arp >=0.9.0-rc.1 <0.10.0`. Import task names from
+  `@stellarminds/sm-arp-task`. The Node package was never published, so there is no
+  compatibility re-export.
+- `schema.ts` no longer compiles the task profile schemas: the core package ships
+  only `schemas/arp`, and the task package carries its own profile schemas. The core
+  package now also exports `keyFromDid`, `publicKey`, `verifyBytes`, `need`,
+  `Invalid`, `LIMITS`, `snapshot`, `checkReceipt`, `checkAuthority`, `instant`,
+  `micros`, `dateMicros` and `arpTime`, the names the task package uses.
+- The two Node packages are npm workspaces under `sdk/` with one lockfile,
+  `sdk/package-lock.json`; third-party versions are unchanged. Each has its own
+  tests and install smoke check. The core check installs `@stellarminds/sm-arp` alone
+  and issues, verifies and witnesses a receipt; it fails if the tarball carries
+  task code or schemas.
+- The capabilities file's TypeScript entry now names `@stellarminds/sm-arp-task` and
+  the core range it requires; `release_manifest` checks both against the package files.
 
 ## 0.9.0rc1 — task receipts and Node SDK candidate
 

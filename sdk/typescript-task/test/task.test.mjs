@@ -4,15 +4,15 @@ import { readFileSync, readdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import {
   Identity,
-  canonical,
   canonicalReceipt,
   chainLink,
+  issueReceipt,
+} from "@stellarminds/sm-arp";
+import {
   verifyExchange,
   verifyExternal,
   keyBinding,
-  parseJson,
   foreignReference,
-  verifySignature,
   evaluatorPolicyDigest,
   issueEvaluation,
   verifyEvaluations,
@@ -21,9 +21,7 @@ import {
   statusMerkleRoot,
   verifyStatusInclusion,
   issueDispute,
-  issueReceipt,
 } from "../dist/index.js";
-import { keyFromDid, publicKey } from "../dist/crypto.js";
 const root = new URL("../../../", import.meta.url);
 const read = (path) => JSON.parse(readFileSync(new URL(path, root)));
 const ctx = (c) => ({
@@ -243,48 +241,6 @@ test("foreign SDK receipt retains proof metadata and requires held keys", () => 
     "reference_mismatch",
   );
 });
-for (const raw of [
-  '{"x":1,"x":2}',
-  "[1,]",
-  '{"x":1,}',
-  "1e400",
-  "9007199254740992",
-  '"\\ud800"',
-  "[".repeat(26) + "0" + "]".repeat(26),
-])
-  test(`reject JSON ${raw.slice(0, 40)}`, () =>
-    assert.throws(() => parseJson(raw)));
-test("JSON integer lexical forms and dangerous object keys", () => {
-  assert.equal(
-    canonical(parseJson('{"x":1.0,"y":1e0}')).toString(),
-    '{"x":1,"y":1}',
-  );
-  const v = parseJson('{"__proto__":{"admin":true}}');
-  assert.equal({}.admin, undefined);
-  assert.equal(Object.hasOwn(v, "__proto__"), true);
-  assert.throws(
-    () =>
-      canonical({
-        get x() {
-          throw new Error("getter executed");
-        },
-      }),
-    /not_json/,
-  );
-  assert.throws(() => canonical(new Date()), /not_json/);
-});
-test("small-order, invalid, oversized keys and noncanonical signature encodings", () => {
-  for (const raw of [
-    Buffer.alloc(32),
-    Buffer.concat([Buffer.from([1]), Buffer.alloc(31)]),
-    Buffer.alloc(32, 255),
-  ])
-    assert.throws(() => publicKey(raw));
-  assert.throws(() => keyFromDid("did:key:z" + "1".repeat(1000)));
-  const v = read("vectors/task-acceptance/0.1/accepted.json").bundle.agreement;
-  v.signature = v.signature.slice(0, -3) + "x==";
-  assert.equal(verifySignature(v), false);
-});
 test("Python issues, TypeScript verifies; TypeScript issues, Python verifies", () => {
   const python = process.env.PYTHON ?? "python3";
   const p = spawnSync(python, ["examples/receipts/task.py"], {
@@ -308,13 +264,6 @@ test("Python issues, TypeScript verifies; TypeScript issues, Python verifies", (
     { cwd: root, input: n.stdout, encoding: "utf8" },
   );
   assert.equal(verify.status, 0, verify.stderr);
-});
-
-test("UTF-8 BOM and malformed byte sequences do not change the parser contract", () => {
-  assert.throws(() => parseJson(Buffer.from([239, 187, 191, 123, 125])));
-  assert.throws(() =>
-    parseJson(Buffer.from([123, 34, 120, 34, 58, 34, 192, 175, 34, 125])),
-  );
 });
 
 test("cases the Python and Node verifiers once answered differently", () => {

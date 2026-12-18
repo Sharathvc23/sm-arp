@@ -2,10 +2,12 @@ import {
   canonical,
   parseJson,
   chainLink,
+} from "../sdk/typescript/dist/index.js";
+import {
   verifyExchange,
   verifyExternal,
   keyBinding,
-} from "../sdk/typescript/dist/index.js";
+} from "../sdk/typescript-task/dist/index.js";
 const LIMIT = 1048576;
 function execute(request) {
   if (

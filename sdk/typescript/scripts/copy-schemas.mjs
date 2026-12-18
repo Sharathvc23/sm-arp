@@ -1,7 +1,10 @@
-import { cpSync, mkdirSync } from "node:fs";
-mkdirSync(new URL("../schemas", import.meta.url), { recursive: true });
+import { cpSync, mkdirSync, rmSync } from "node:fs";
+// The core package carries the receipt schemas only. Task profile schemas
+// ship with @stellarminds/sm-arp-task.
+const schemas = new URL("../schemas", import.meta.url);
+rmSync(schemas, { recursive: true, force: true });
+mkdirSync(schemas, { recursive: true });
 for (const [source, target] of [
-  ["packages/sm-arp-task/sm_arp_task/schemas", "schemas/profile"],
   ["schema/arp", "schemas/arp"],
   ["LICENSE", "LICENSE"],
 ])

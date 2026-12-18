@@ -18,9 +18,11 @@ recipient’s signed acceptance, rejection or dispute. Verification runs offline
 ## Task receipts: 0.9.0 candidates
 
 Python `sm-arp-task 0.1.0rc1` (in [`packages/sm-arp-task`](packages/sm-arp-task),
-built on `sm-arp 0.9.0rc1`) and Node `@stellarminds/sm-arp 0.9.0-rc.1` add
-`task-acceptance/0.1` over `arp/0.2`. The task code is a separate Python package:
-`sm-arp` itself does not include or depend on it. These are source/build candidates;
+built on `sm-arp 0.9.0rc1`) and Node `@stellarminds/sm-arp-task 0.1.0-rc.1` (in
+[`sdk/typescript-task`](sdk/typescript-task), built on `@stellarminds/sm-arp 0.9.0-rc.1`)
+add `task-acceptance/0.1` over `arp/0.2`. In both languages the task code is a separate
+package: the receipt packages `sm-arp` and `@stellarminds/sm-arp` do not include or
+depend on it. These are source/build candidates;
 this section does not announce registry publication. Package and wire versions are
 separate.
 
@@ -429,6 +431,8 @@ Things to know:
 
 - `sm_arp/` — the consumable library: `identity` (Ed25519 + did:key), `receipts` (build/sign/verify/canonical/chain), `pq` (optional post-quantum signatures), `cosign` (co-signing between two agents), `store` (SQLite Issuer/Agency Log).
 - `packages/sm-arp-task/` — the separate `sm-arp-task` package: task acceptance, evaluator attestations and task status over ARP receipts, with the `arp-task` and `arp-status` commands. It depends on `sm-arp`; `sm-arp` does not depend on it.
+- `sdk/typescript/` — the Node receipt SDK, `@stellarminds/sm-arp`: identities, canonical JSON, and issuing, verifying and witnessing `arp/0.2` receipts.
+- `sdk/typescript-task/` — the Node task SDK, `@stellarminds/sm-arp-task`, built on `@stellarminds/sm-arp`. The two are npm workspaces under `sdk/`, with one lockfile.
 - `arp_cli/` — the `arp` command-line tool (`pip install 'sm-arp[cli]'`).
 - `WHITEPAPER.md` — design rationale and portfolio positioning.
 - `spec/arp/0.1/spec.md` — the canonical normative receipt spec (RFC-style).

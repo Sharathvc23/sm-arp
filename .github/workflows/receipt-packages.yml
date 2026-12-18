@@ -18,18 +18,20 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: sdk/typescript/package-lock.json
+          cache-dependency-path: sdk/package-lock.json
       - run: pip install build . ./packages/sm-arp-task
       - run: python -m conformance.release_manifest
       - run: python -m build --outdir dist
       - run: python -m build packages/sm-arp-task --outdir dist
       - run: python -m conformance.package_check dist/*.whl
       - run: npm ci --ignore-scripts
-        working-directory: sdk/typescript
-      - run: node scripts/package-smoke.mjs
-        working-directory: sdk/typescript
-      - run: npm pack --pack-destination ../../dist
-        working-directory: sdk/typescript
+        working-directory: sdk
+      - run: node typescript/scripts/package-smoke.mjs
+        working-directory: sdk
+      - run: node typescript-task/scripts/package-smoke.mjs
+        working-directory: sdk
+      - run: npm pack -w typescript -w typescript-task --pack-destination ../dist
+        working-directory: sdk
       - run: python -m conformance.artifact_manifest dist
       - uses: actions/upload-artifact@v4
         with:

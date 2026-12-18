@@ -1,14 +1,20 @@
 /** Experimental criterion evaluator attestation, separate from recipient acceptance. */
 
-import { canonical, Invalid, need, parseJson, snapshot } from "./json.js";
 import {
+  canonical,
+  Invalid,
+  need,
+  parseJson,
+  snapshot,
   Signer,
   chainLink,
   digest,
   keyFromDid,
   verifyBytes,
-} from "./crypto.js";
-import { Receipt } from "./receipt.js";
+  Receipt,
+  arpTime,
+  dateMicros,
+} from "@stellarminds/sm-arp";
 import {
   Bundle,
   ExchangeOptions,
@@ -16,7 +22,6 @@ import {
   payload,
   verifyExchange,
 } from "./task.js";
-import { arpTime, dateMicros } from "./schema.js";
 
 export const EVALUATOR_POLICY_FORMAT = "arp.task-evaluator-policy/0.1";
 export const EVALUATION_FORMAT = "arp.task-evaluation/0.1";

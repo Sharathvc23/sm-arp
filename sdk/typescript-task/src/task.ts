@@ -1,14 +1,23 @@
-import { canonical, need, snapshot, parseJson, Invalid } from "./json.js";
-import { Signer, chainLink, digest } from "./crypto.js";
 import {
+  canonical,
+  need,
+  snapshot,
+  parseJson,
+  Invalid,
+  Signer,
+  chainLink,
+  digest,
   Receipt,
   IssueOptions,
   issueReceipt,
   checkReceipt,
   checkAuthority,
   corroborated,
-} from "./receipt.js";
-import { profileSchema, arpTime, dateMicros, micros } from "./schema.js";
+  arpTime,
+  dateMicros,
+  micros,
+} from "@stellarminds/sm-arp";
+import { profileSchema } from "./schema.js";
 import {
   ForeignReference,
   GrantResolver,

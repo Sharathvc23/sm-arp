@@ -1,6 +1,6 @@
 # Runnable examples
 
-The task examples require the Python `sm-arp 0.9.0rc1` + `sm-arp-task 0.1.0rc1` / Node `0.9.0-rc.1` source candidates.
+The task examples require the Python `sm-arp 0.9.0rc1` + `sm-arp-task 0.1.0rc1` / Node `@stellarminds/sm-arp 0.9.0-rc.1` + `@stellarminds/sm-arp-task 0.1.0-rc.1` source candidates.
 Python ≥3.11; Node ≥22. From this checkout:
 
 ```bash
@@ -9,8 +9,8 @@ python -m venv .venv
 python -m pip install . ./packages/sm-arp-task
 python examples/receipts/task.py > python-exchange.json
 
-npm --prefix sdk/typescript ci --ignore-scripts
-npm --prefix sdk/typescript run build
+npm --prefix sdk ci --ignore-scripts
+npm --prefix sdk run build
 node examples/receipts/task.mjs > node-exchange.json
 ```
 

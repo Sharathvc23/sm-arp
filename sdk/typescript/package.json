@@ -1,7 +1,7 @@
 {
   "name": "@stellarminds/sm-arp",
   "version": "0.9.0-rc.1",
-  "description": "Offline task acceptance receipts for Node.js",
+  "description": "Signed, hash-chained Agency Receipt Protocol receipts for Node.js",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -30,10 +30,5 @@
   },
   "dependencies": {
     "ajv": "8.20.0"
-  },
-  "devDependencies": {
-    "@types/node": "22.20.8",
-    "prettier": "3.10.2",
-    "typescript": "7.0.2"
   }
 }

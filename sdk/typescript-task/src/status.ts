@@ -1,15 +1,25 @@
 /** Experimental verification and monitor replay for checkpointed task bundles. */
 
+import {
+  canonical,
+  Invalid,
+  need,
+  parseJson,
+  snapshot,
+  Signer,
+  digest,
+  keyFromDid,
+  verifyBytes,
+  arpTime,
+  dateMicros,
+} from "@stellarminds/sm-arp";
 import { createHash } from "node:crypto";
-import { canonical, Invalid, need, parseJson, snapshot } from "./json.js";
-import { Signer, digest, keyFromDid, verifyBytes } from "./crypto.js";
 import {
   Bundle,
   ExchangeOptions,
   ExchangeResult,
   verifyExchange,
 } from "./task.js";
-import { arpTime, dateMicros } from "./schema.js";
 
 export const STATUS_CHECKPOINT_FORMAT = "arp.task-status-checkpoint/0.1";
 export const STATUS_PROOF_FORMAT = "arp.task-status-proof/0.1";
