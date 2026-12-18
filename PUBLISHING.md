@@ -1,14 +1,16 @@
 # Building and publishing receipt packages
 
-Current source candidates: Python `sm-arp 0.9.0rc1` and Node
+Current source candidates: Python `sm-arp 0.9.0rc1` (receipts), Python
+`sm-arp-task 0.1.0rc1` (task profiles, in `packages/sm-arp-task`) and Node
 `@stellarminds/sm-arp 0.9.0-rc.1`. Merging code or building a candidate does not
-publish either package to a registry. Confirm registry availability separately.
+publish any of them to a registry. Confirm registry availability separately.
 
 ## Candidate gates
 
-Keep the versions in `pyproject.toml`, the Node package/lockfile and
-`sm_arp/schemas/capabilities.json` aligned. After changing inventoried source,
-regenerate and review the machine-readable manifest:
+Keep the versions in `pyproject.toml`, `packages/sm-arp-task/pyproject.toml`, the
+Node package/lockfile and `packages/sm-arp-task/sm_arp_task/schemas/capabilities.json`
+aligned. The Python entry in the capabilities file names `sm-arp-task` and the
+`sm-arp` version it requires. After changing inventoried source, regenerate and review the machine-readable manifest:
 
 ```bash
 python -m conformance.release_manifest --write
@@ -26,6 +28,7 @@ Local packaging, from a checkout with Python build tools and Node dependencies i
 
 ```bash
 python -m build --outdir dist
+python -m build packages/sm-arp-task --outdir dist
 python -m conformance.package_check dist/*.whl
 npm --prefix sdk/typescript ci --ignore-scripts
 node sdk/typescript/scripts/package-smoke.mjs

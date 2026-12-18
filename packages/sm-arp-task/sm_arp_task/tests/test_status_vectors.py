@@ -6,7 +6,7 @@ import json
 import runpy
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[4]
 OUTPUT = ROOT / "vectors/task-status/0.1/python-signed.json"
 
 

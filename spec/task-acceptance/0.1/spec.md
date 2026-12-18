@@ -12,7 +12,7 @@ profile uses `arp/0.2`; it does not change either base ARP wire version.
 | Bundle format | `arp.task-exchange/0.1` |
 | Acceptance policy | `artifact-and-criteria/0.1` |
 
-The [payload schema](../../../sm_arp/schemas/task-acceptance-0.1.json) defines required
+The [payload schema](../../../packages/sm-arp-task/sm_arp_task/schemas/task-acceptance-0.1.json) defines required
 members, types and limits. Unknown profile members or policy versions are rejected.
 Each record carries `profile`, `kind` and `task_id` inside the extension.
 

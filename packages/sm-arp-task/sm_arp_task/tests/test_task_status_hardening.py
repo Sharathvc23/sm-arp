@@ -14,17 +14,8 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-
-from sm_arp import (
-    Identity,
-    attach_witness,
-    build_action,
-    chain_link,
-    issue_receipt,
-    witness_receipt,
-)
-from sm_arp.bounded_json import MAX_BYTES, loads
-from sm_arp.task_acceptance import (
+from sm_arp_task.bounded_json import MAX_BYTES, loads
+from sm_arp_task.task_acceptance import (
     artifact,
     create_agreement,
     digest,
@@ -33,8 +24,8 @@ from sm_arp.task_acceptance import (
     record_delivery,
     verify_exchange,
 )
-from sm_arp.task_evaluator import POLICY_FORMAT, verify_evaluations
-from sm_arp.task_status import (
+from sm_arp_task.task_evaluator import POLICY_FORMAT, verify_evaluations
+from sm_arp_task.task_status import (
     _CHECKPOINT_DOMAIN,
     TaskStatusLog,
     _canonical,
@@ -45,15 +36,24 @@ from sm_arp.task_status import (
     merkle_root,
     verify_inclusion,
 )
-from sm_arp.task_status_cli import main as status_cli
-from sm_arp.task_status_feed import StatusFeedClient, status_feed_server
-from sm_arp.task_status_monitor import TaskStatusMonitor
-from sm_arp.task_status_registration import (
+from sm_arp_task.task_status_cli import main as status_cli
+from sm_arp_task.task_status_feed import StatusFeedClient, status_feed_server
+from sm_arp_task.task_status_monitor import TaskStatusMonitor
+from sm_arp_task.task_status_registration import (
     sign_registration,
     verify_registration,
     verify_registration_challenge,
 )
-from sm_arp.task_status_store import MAX_FUTURE_SECONDS, SqliteTaskStatusLog
+from sm_arp_task.task_status_store import MAX_FUTURE_SECONDS, SqliteTaskStatusLog
+
+from sm_arp import (
+    Identity,
+    attach_witness,
+    build_action,
+    chain_link,
+    issue_receipt,
+    witness_receipt,
+)
 
 REQUESTER = Identity.from_seed(b"r" * 32)
 PROVIDER = Identity.from_seed(b"p" * 32)
@@ -300,7 +300,7 @@ def test_monitor_cli_reports_only_known_error_codes(
             raise ValueError("customerSecret")
 
     monkeypatch.setattr(
-        "sm_arp.task_status_cli.StatusFeedClient", lambda *args, **kwargs: BadFeed()
+        "sm_arp_task.task_status_cli.StatusFeedClient", lambda *args, **kwargs: BadFeed()
     )
     seed = tmp_path / "monitor.seed"
     seed.write_bytes(b"m" * 32)

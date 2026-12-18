@@ -11,9 +11,8 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
-from sm_arp import Identity, chain_link
-from sm_arp.task_acceptance import digest, issue_dispute
-from sm_arp.task_status import (
+from sm_arp_task.task_acceptance import digest, issue_dispute
+from sm_arp_task.task_status import (
     _CHECKPOINT_DOMAIN,
     _MONITOR_DOMAIN,
     MONITOR_FORMAT,
@@ -26,6 +25,8 @@ from sm_arp.task_status import (
     merkle_root,
     verify_task_status,
 )
+
+from sm_arp import Identity, chain_link
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "vectors/task-acceptance/0.1/accepted.json"

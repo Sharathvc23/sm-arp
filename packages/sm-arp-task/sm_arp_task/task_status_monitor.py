@@ -9,7 +9,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, cast
 
-from .identity import Signer, pubkey_from_did
+from sm_arp.identity import Signer, pubkey_from_did
+
 from .task_status import (
     _CHECKPOINT_DOMAIN,
     _MONITOR_DOMAIN,

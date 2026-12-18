@@ -10,17 +10,17 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
-from sm_arp import Identity
-from sm_arp.task_acceptance import digest
-from sm_arp.task_evaluator import (
+from sm_arp_task.task_acceptance import digest
+from sm_arp_task.task_evaluator import (
     POLICY_FORMAT,
     evaluator_policy_digest,
     issue_evaluation,
     verify_evaluations,
 )
 
-VECTOR = Path(__file__).resolve().parents[2] / "vectors/task-acceptance/0.1/accepted.json"
+from sm_arp import Identity
+
+VECTOR = Path(__file__).resolve().parents[4] / "vectors/task-acceptance/0.1/accepted.json"
 EVALUATOR = Identity.from_seed(b"e" * 32)
 OTHER = Identity.from_seed(b"x" * 32)
 AS_OF = "2026-12-11T01:00:00Z"

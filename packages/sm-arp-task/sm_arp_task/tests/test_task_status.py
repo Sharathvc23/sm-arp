@@ -10,10 +10,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
-from sm_arp import Identity, chain_link
-from sm_arp.task_acceptance import digest, issue_dispute
-from sm_arp.task_status import (
+from sm_arp_task.task_acceptance import digest, issue_dispute
+from sm_arp_task.task_status import (
     TaskStatusLog,
     audit_and_witness,
     inclusion_proof,
@@ -22,7 +20,9 @@ from sm_arp.task_status import (
     verify_task_status,
 )
 
-VECTOR = Path(__file__).resolve().parents[2] / "vectors/task-acceptance/0.1/accepted.json"
+from sm_arp import Identity, chain_link
+
+VECTOR = Path(__file__).resolve().parents[4] / "vectors/task-acceptance/0.1/accepted.json"
 LOG = Identity.from_seed(b"l" * 32)
 MONITOR = Identity.from_seed(b"m" * 32)
 OTHER = Identity.from_seed(b"x" * 32)

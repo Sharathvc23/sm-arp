@@ -11,7 +11,7 @@ import re
 from datetime import datetime
 from typing import Any
 
-from .timestamps import in_utc_range
+from sm_arp.timestamps import in_utc_range
 
 # A parser, callback, or remote feed can raise ValueError with arbitrary text.
 # Its spelling alone cannot establish that the text is one of our public codes.

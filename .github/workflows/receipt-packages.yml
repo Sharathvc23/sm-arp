@@ -19,9 +19,10 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: sdk/typescript/package-lock.json
-      - run: pip install build .
+      - run: pip install build . ./packages/sm-arp-task
       - run: python -m conformance.release_manifest
       - run: python -m build --outdir dist
+      - run: python -m build packages/sm-arp-task --outdir dist
       - run: python -m conformance.package_check dist/*.whl
       - run: npm ci --ignore-scripts
         working-directory: sdk/typescript

@@ -11,20 +11,20 @@ from threading import Thread
 from typing import Any
 
 import pytest
-
-from sm_arp import Identity
-from sm_arp.task_acceptance import digest
-from sm_arp.task_status import _CHECKPOINT_DOMAIN, _canonical, _sign
-from sm_arp.task_status_cli import main
-from sm_arp.task_status_feed import status_feed_server
-from sm_arp.task_status_monitor import TaskStatusMonitor, verify_status_conflict
-from sm_arp.task_status_publication import (
+from sm_arp_task.task_acceptance import digest
+from sm_arp_task.task_status import _CHECKPOINT_DOMAIN, _canonical, _sign
+from sm_arp_task.task_status_cli import main
+from sm_arp_task.task_status_feed import status_feed_server
+from sm_arp_task.task_status_monitor import TaskStatusMonitor, verify_status_conflict
+from sm_arp_task.task_status_publication import (
     publish_status_evidence,
     verify_status_publication,
 )
-from sm_arp.task_status_store import SqliteTaskStatusLog
+from sm_arp_task.task_status_store import SqliteTaskStatusLog
 
-ROOT = Path(__file__).resolve().parents[2]
+from sm_arp import Identity
+
+ROOT = Path(__file__).resolve().parents[4]
 VECTOR = json.loads((ROOT / "vectors/task-acceptance/0.1/accepted.json").read_text())
 LOG = Identity.from_seed(b"l" * 32)
 MONITOR = Identity.from_seed(b"m" * 32)

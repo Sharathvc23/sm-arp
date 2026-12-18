@@ -3,7 +3,7 @@
 The Python and Node candidates verify a bounded subset of Agent Receipts `0.7.0`.
 The upstream schema is pinned to Obsigna commit
 `ebe907259b19de0be688311a2e95cb77e1f23ae8`. Its source and MIT license are retained in
-[provenance metadata](../sm_arp/schemas/agent-receipts-provenance.json).
+[provenance metadata](../packages/sm-arp-task/sm_arp_task/schemas/agent-receipts-provenance.json).
 
 ## Preserve and bind
 
@@ -26,7 +26,7 @@ while invalidating the delivery's reference.
 
 | Input | Python | Node |
 |---|---|---|
-| Verifier | `sm_arp.interop.agent_receipts.verify_external` | `verifyExternal` |
+| Verifier | `sm_arp_task.interop.agent_receipts.verify_external` | `verifyExternal` |
 | Trusted key binding | `{(issuer, verificationMethod): public_key_bytes}` | `Map([[keyBinding(issuer, method), publicKeyBytes]])` |
 | Required reference | `expected=reference` | `expected: reference` |
 | Trusted grant resolver | `grant_resolver(ref, principal)` | `grant_resolver(ref, principal)` |

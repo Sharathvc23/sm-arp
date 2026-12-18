@@ -19,14 +19,15 @@ jobs:
           python-version: ${{ matrix.python }}
           cache: pip
       # `pq` is the optional post-quantum signatures extra. It is installed here so
-      # the hybrid-signature tests run in CI instead of being skipped.
-      - run: pip install -e ".[conformance,cli,dev,pq]"
+      # the hybrid-signature tests run in CI instead of being skipped. The task
+      # profiles are the separate sm-arp-task package in packages/sm-arp-task.
+      - run: pip install -e ".[conformance,cli,dev,pq]" -e ./packages/sm-arp-task
       # Lint + format gate over the whole tree (lib + harness + CLI + tests).
       - run: ruff check .
       - run: ruff format --check .
       # Strict typing gate, scoped to the shipped library via [tool.mypy] config.
       - run: mypy
-      # Full suite via testpaths (sm_arp lib + conformance + cli) — not just
+      # Full suite via testpaths (sm_arp + sm_arp_task + conformance + cli) — not just
       # conformance/, so the consumable library's own tests gate every PR.
       - run: pytest -v
         env:
@@ -49,7 +50,7 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
           cache-dependency-path: sdk/typescript/package-lock.json
-      - run: pip install .
+      - run: pip install . ./packages/sm-arp-task
       - run: npm ci --ignore-scripts
         working-directory: sdk/typescript
       - run: npm test

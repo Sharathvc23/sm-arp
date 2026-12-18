@@ -2,18 +2,33 @@
 
 ## Unreleased — separate the receipt core from the task profiles
 
-First step towards moving the task-acceptance profiles into their own package,
-`sm-arp-task`, which will depend on `sm-arp`. No behaviour or wire change.
+The task-acceptance profiles move into their own package, `sm-arp-task`, which
+depends on `sm-arp`. No wire change: receipts, bundles, vectors and schemas are
+byte-for-byte unchanged.
 
 - Move strict RFC 3339 parsing (`rfc3339`) and the public reason codes
   (`reason_code`, `code_text`) from `sm_arp.timestamps` to the new
-  `sm_arp.task_support`. `sm_arp.timestamps` keeps only `in_utc_range`, the one
+  `sm_arp.task_support` (now `sm_arp_task.task_support`). `sm_arp.timestamps` keeps only `in_utc_range`, the one
   function the receipt core uses. Neither module was in a published release.
 - Make the canonical base64 decoder public as `sm_arp.b64decode_canonical`. The task
   profiles and `vrp` already used it. `_b64decode_canonical`, the name 0.8.0 shipped,
   stays as an alias for one release.
 - Add `sm_arp/tests/test_core_boundary.py`: every module is classified as core or
   task-side, and no core module may import a task-side one.
+- Move the task profiles into their own package, `sm-arp-task 0.1.0rc1`, in
+  `packages/sm-arp-task` (import name `sm_arp_task`). It contains the task-acceptance,
+  evaluator and task-status code, the foreign-receipt adapter, the bounded JSON parser,
+  their schemas and capability metadata, the `arp-task` and `arp-status` commands, and
+  their tests. It depends on `sm-arp>=0.9.0rc1,<0.10`; `sm-arp` does not depend on it.
+  Import task names from `sm_arp_task` instead of `sm_arp` (for example
+  `from sm_arp_task import verify_exchange, TaskLog`). No published release contained
+  them in `sm-arp`, so there is no compatibility shim.
+- `sm-arp` no longer depends on `jsonschema`. Only the task profiles used it.
+- The boundary test now requires `sm_arp` to contain only receipt-core modules and
+  checks that `import sm_arp` loads neither `sm_arp_task` nor `jsonschema`. A new test
+  in `sm-arp-task` requires it to use only public `sm_arp` names.
+- `conformance.package_check` takes both wheels. It installs `sm-arp` alone and
+  verifies a receipt there, then installs both and runs the task checks.
 
 ## 0.9.0rc1 — task receipts and Node SDK candidate
 

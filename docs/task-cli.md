@@ -1,10 +1,10 @@
 # Offline task acceptance command
 
-The Python `sm-arp 0.9.0rc1` source/build candidate installs `arp-task`. The
+The Python `sm-arp-task 0.1.0rc1` source/build candidate installs `arp-task`. The
 command verifies a `task-acceptance/0.1` exchange without fetching evidence.
 Registry publication is a separate release step. For the SDK context and record
 builders, see the [task API](task-api.md) and [profile](../spec/task-acceptance/0.1/spec.md).
-From a checkout, install it with `python -m pip install -e .`.
+From a checkout, install it with `python -m pip install -e . -e ./packages/sm-arp-task`.
 
 ```sh
 arp-task verify exchange.json \

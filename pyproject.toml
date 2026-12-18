@@ -21,19 +21,14 @@ classifiers = [
     "Topic :: Security :: Cryptography",
 ]
 # Core = exactly what the `sm_arp` library imports to build / sign / verify /
-# store a receipt. The optional task profile validates its bundled JSON Schema.
-# Test runners, conformance badges, and CLI dependencies remain extras.
+# store a receipt. Task acceptance and its JSON Schema validation live in the
+# separate `sm-arp-task` package (packages/sm-arp-task), which depends on this
+# one. Test runners, conformance badges, and CLI dependencies remain extras.
 dependencies = [
     "cryptography>=42",
     "base58>=2.1",
     "jcs>=0.2",
-    "jsonschema>=4.21,<5",
 ]
-
-[project.scripts]
-# The offline task verifier uses only the shipped library and core dependencies.
-arp-task = "sm_arp.task_cli:main"
-arp-status = "sm_arp.task_status_cli:main"
 
 [project.optional-dependencies]
 # Producing/verifying the ARP conformance badge. jsonschema/referencing back the
@@ -87,10 +82,10 @@ exclude = ["sm_arp.tests*"]
 # Ship the PEP 561 `py.typed` marker so downstream consumers see `sm_arp`'s
 # inline type hints (without it, mypy treats the installed package as untyped).
 [tool.setuptools.package-data]
-sm_arp = ["py.typed", "schemas/*.json"]
+sm_arp = ["py.typed"]
 
 [tool.pytest.ini_options]
-testpaths = ["sm_arp", "conformance", "tests"]
+testpaths = ["sm_arp", "packages/sm-arp-task", "conformance", "tests"]
 
 [tool.ruff]
 target-version = "py311"
@@ -111,7 +106,7 @@ select = ["E", "F", "I", "UP", "B", "SIM", "C4", "RUF"]
 [tool.mypy]
 python_version = "3.11"
 strict = true
-files = ["sm_arp"]
+files = ["sm_arp", "packages/sm-arp-task/sm_arp_task"]
 
 [[tool.mypy.overrides]]
 # `jcs` (JSON Canonicalization Scheme) ships no type stubs / py.typed marker;

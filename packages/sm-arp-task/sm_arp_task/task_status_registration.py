@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from .identity import Signer
+from sm_arp.identity import Signer
+
 from .task_status import (
     _CHECKPOINT_DOMAIN,
     _DIGEST,

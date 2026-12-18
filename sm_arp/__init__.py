@@ -59,7 +59,14 @@ from .cosign import (
     verify_counterpart,
     witness_receipt,
 )
-from .identity import Identity, did_from_sk, ed25519_key_problem, gen_key, pubkey_from_did
+from .identity import (
+    Identity,
+    Signer,
+    did_from_sk,
+    ed25519_key_problem,
+    gen_key,
+    pubkey_from_did,
+)
 from .pq import (
     PQ_EXTENSION_KEY,
     PQ_ISSUER_AWARE_ATTR,
@@ -163,6 +170,7 @@ __all__ = [
     "PQKeyResolver",
     "PQUnavailableError",
     "ReceiptLog",
+    "Signer",
     "VerifyResult",
     "__version__",
     "answer_cosign_request",
@@ -203,55 +211,4 @@ __all__ = [
     "verify_reversal",
     "verify_signature",
     "witness_receipt",
-]
-
-from .identity import Signer
-from .task_acceptance import (
-    ExchangeResult,
-    artifact,
-    create_agreement,
-    criteria_digest,
-    digest,
-    export_bundle,
-    issue_decision,
-    issue_dispute,
-    record_delivery,
-    verify_exchange,
-)
-from .task_status_feed import (
-    SqliteTaskMonitorFeed,
-    SqliteTaskStatusFeed,
-    StatusFeedClient,
-    status_feed_server,
-)
-from .task_status_monitor import TaskStatusMonitor, verify_status_conflict
-from .task_status_publication import publish_status_evidence, verify_status_publication
-from .task_status_registration import verify_registration, verify_registration_challenge
-from .task_status_store import SqliteTaskStatusLog
-from .task_store import TaskLog
-
-__all__ += [
-    "ExchangeResult",
-    "Signer",
-    "SqliteTaskMonitorFeed",
-    "SqliteTaskStatusFeed",
-    "SqliteTaskStatusLog",
-    "StatusFeedClient",
-    "TaskLog",
-    "TaskStatusMonitor",
-    "artifact",
-    "create_agreement",
-    "criteria_digest",
-    "digest",
-    "export_bundle",
-    "issue_decision",
-    "issue_dispute",
-    "publish_status_evidence",
-    "record_delivery",
-    "status_feed_server",
-    "verify_exchange",
-    "verify_registration",
-    "verify_registration_challenge",
-    "verify_status_conflict",
-    "verify_status_publication",
 ]

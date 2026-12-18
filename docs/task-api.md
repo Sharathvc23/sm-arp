@@ -1,6 +1,6 @@
 # Task receipt API
 
-Candidate versions: Python `sm-arp 0.9.0rc1`; Node
+Candidate versions: Python `sm-arp-task 0.1.0rc1` (on `sm-arp 0.9.0rc1`); Node
 `@stellarminds/sm-arp 0.9.0-rc.1`. Use the
 [checkout examples](../examples/README.md) until registry publication is confirmed.
 The installed Python [task verifier command](task-cli.md) accepts caller-held
@@ -8,7 +8,7 @@ pins and artifact files and prints a structured verdict.
 
 ## Builders
 
-Python functions below are exported from `sm_arp`; Node functions from the npm
+Python functions below are exported from `sm_arp_task` (package `sm-arp-task`); receipts and identities come from `sm_arp`; Node functions from the npm
 package root. Builders return signed receipt objects. They validate structure and
 roles; use the exchange verifier before relying on the complete evidence.
 
@@ -102,8 +102,8 @@ pending bundle and decision content; competing changed decisions raise
 
 ## Experimental task status proof: Python and Node
 
-`sm_arp.task_status.TaskStatusLog(signer)` is an in-memory reference producer.
-For a durable local reference producer, use `sm_arp.SqliteTaskStatusLog(path, signer)`.
+`sm_arp_task.task_status.TaskStatusLog(signer)` is an in-memory reference producer.
+For a durable local reference producer, use `sm_arp_task.SqliteTaskStatusLog(path, signer)`.
 It retains the complete signed bundles, append-only events, latest-task pointers,
 and signed checkpoints in one SQLite file. It binds the file to the log key and
 audits stored commitments on open. `register_bundle` serializes competing writers
@@ -166,7 +166,7 @@ the same [Python-signed status cases](../vectors/task-status/0.1/python-signed.j
 
 ## Experimental evaluator attestation: Python and Node
 
-`sm_arp.task_evaluator` offers `evaluator_policy_digest`, `issue_evaluation`,
+`sm_arp_task.task_evaluator` offers `evaluator_policy_digest`, `issue_evaluation`,
 and `verify_evaluations`. The caller holds a policy that names permitted
 evaluator `did:key` values and implementation, input and environment digests
 for every agreement criterion. Pin its digest independently; pass it as
@@ -205,5 +205,5 @@ For cross-SDK exchanges, issue carried grants as `arp/0.2`. Python can also use
 qualifying `arp/0.1` grants; Node rejects that wire version.
 
 The Node SDK does not claim full Python-library parity or base-ARP badge coverage.
-[Capability metadata](../sm_arp/schemas/capabilities.json) records the candidate's
+[Capability metadata](../packages/sm-arp-task/sm_arp_task/schemas/capabilities.json) records the candidate's
 supported contracts and unchecked assurances.

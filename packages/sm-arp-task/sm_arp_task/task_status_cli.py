@@ -9,7 +9,8 @@ import sys
 import time
 from pathlib import Path
 
-from .identity import Identity
+from sm_arp.identity import Identity
+
 from .task_status_feed import (
     SqliteTaskMonitorFeed,
     SqliteTaskStatusFeed,
