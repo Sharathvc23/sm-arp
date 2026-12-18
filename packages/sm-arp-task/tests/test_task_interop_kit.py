@@ -10,7 +10,7 @@ from jsonschema import Draft202012Validator
 
 from interop.check import compare, run
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 
 
 def test_python_black_box_contract() -> None:

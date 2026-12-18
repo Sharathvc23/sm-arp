@@ -1,4 +1,6 @@
-# Publish sm-arp to PyPI on a version tag, via PyPI Trusted Publishing (OIDC).
+# Publish sm-arp (the receipt core) to PyPI on a version tag, via PyPI Trusted
+# Publishing (OIDC). The task profiles, sm-arp-task, release separately from
+# `task-v*` tags through release-task.yml; a `task-v*` tag does not match `v*`.
 #
 # No API token anywhere: PyPI is told (once, in its web UI) to trust THIS repo +
 # THIS workflow file, and the `id-token: write` permission below lets the job
@@ -8,7 +10,8 @@
 # Fires on a pushed version tag or a manual run, never on normal commits.
 #
 # Two ways to release:
-#   1. Push a tag like `v1.2.3` (the original path).
+#   1. Push a tag like `v1.2.3` (the original path). The run refuses unless
+#      pyproject.toml declares exactly the version the tag names.
 #   2. Run it by hand: Actions -> this workflow -> Run workflow, or
 #      `gh workflow run <file> -f version=1.2.3`. The run refuses unless
 #      pyproject.toml on the chosen ref declares exactly that version and no tag
@@ -51,7 +54,7 @@ jobs:
         env:
           WANT: ${{ inputs.version }}
         run: |
-          if ! printf '%s' "$WANT" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([.+-][0-9A-Za-z.+-]*)?$'; then
+          if ! printf '%s' "$WANT" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+((a|b|rc)[0-9]+)?(\.post[0-9]+)?(\.dev[0-9]+)?$'; then
             echo "::error::'$WANT' is not a version"; exit 1
           fi
           have=$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
@@ -60,6 +63,16 @@ jobs:
           fi
           if git ls-remote --exit-code --tags origin "refs/tags/v$WANT" >/dev/null; then
             echo "::error::tag v$WANT already exists; release it by tag, not by hand"; exit 1
+          fi
+
+      - name: Check the tag names this version (tag pushes only)
+        if: github.event_name == 'push'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          have=$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          if [ "$TAG" != "v$have" ]; then
+            echo "::error::tag $TAG does not match pyproject.toml version $have; refusing to publish"; exit 1
           fi
 
       - name: Build sdist + wheel

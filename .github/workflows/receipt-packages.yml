@@ -7,7 +7,41 @@ on:
 permissions:
   contents: read
 jobs:
-  candidate:
+  # sm-arp: the Python wheel and sdist and the @stellarminds/sm-arp tarball,
+  # released together from `v*` tags.
+  candidate-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: sdk/package-lock.json
+      - run: pip install build .
+      - run: python -m conformance.release_manifest --package sm-arp
+      - run: python -m build --outdir dist
+      - run: python -m conformance.package_check core dist/*.whl
+      - run: npm ci --ignore-scripts
+        working-directory: sdk
+      - run: node typescript/scripts/package-smoke.mjs
+        working-directory: sdk
+      - run: npm pack -w typescript --pack-destination ../dist
+        working-directory: sdk
+      - run: python -m conformance.artifact_manifest --package sm-arp dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sm-arp-candidate-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+
+  # sm-arp-task: the Python wheel and sdist and the @stellarminds/sm-arp-task
+  # tarball, released together from `task-v*` tags. The sm-arp wheel it is
+  # checked against is built into deps/ and is not part of this candidate.
+  candidate-task:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,21 +54,19 @@ jobs:
           cache: npm
           cache-dependency-path: sdk/package-lock.json
       - run: pip install build . ./packages/sm-arp-task
-      - run: python -m conformance.release_manifest
-      - run: python -m build --outdir dist
+      - run: python -m conformance.release_manifest --package sm-arp-task
+      - run: python -m build --wheel --outdir deps
       - run: python -m build packages/sm-arp-task --outdir dist
-      - run: python -m conformance.package_check dist/*.whl
+      - run: python -m conformance.package_check task deps/*.whl dist/*.whl
       - run: npm ci --ignore-scripts
-        working-directory: sdk
-      - run: node typescript/scripts/package-smoke.mjs
         working-directory: sdk
       - run: node typescript-task/scripts/package-smoke.mjs
         working-directory: sdk
-      - run: npm pack -w typescript -w typescript-task --pack-destination ../dist
+      - run: npm run build -w typescript && npm pack -w typescript-task --pack-destination ../dist
         working-directory: sdk
-      - run: python -m conformance.artifact_manifest dist
+      - run: python -m conformance.artifact_manifest --package sm-arp-task dist
       - uses: actions/upload-artifact@v4
         with:
-          name: receipt-candidate-${{ github.sha }}
+          name: sm-arp-task-candidate-${{ github.sha }}
           path: dist/
           if-no-files-found: error

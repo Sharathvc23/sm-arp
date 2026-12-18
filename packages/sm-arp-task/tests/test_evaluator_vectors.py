@@ -11,7 +11,7 @@ from sm_arp_task.task_evaluator import verify_evaluations
 
 from interop.generate_evaluator_vectors import generate
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 
 
 def test_python_signed_evaluator_vectors() -> None:
