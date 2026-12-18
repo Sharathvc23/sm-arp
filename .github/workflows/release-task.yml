@@ -1,0 +1,111 @@
+# Publish sm-arp-task (the task profiles, packages/sm-arp-task) to PyPI on a
+# `task-v*` tag, via PyPI Trusted Publishing (OIDC). The receipt core, sm-arp,
+# releases separately from `v*` tags through release.yml.
+#
+# PyPI must trust THIS workflow file for the sm-arp-task project: add a
+# publisher (or a pending publisher, before the first upload) with owner
+# Sharathvc23, repository sm-arp and workflow release-task.yml. See PUBLISHING.md.
+#
+# Two ways to release:
+#   1. Push a tag like `task-v0.1.0`. The run refuses unless
+#      packages/sm-arp-task/pyproject.toml declares exactly that version.
+#   2. Run it by hand with a version. The run refuses unless the package declares
+#      that version and no tag for it exists yet; it publishes, then creates the
+#      matching `task-v<version>` tag.
+#
+# Publish the sm-arp version this package requires first: PyPI does not check
+# that a dependency exists when it accepts an upload.
+name: release-task
+
+on:
+  push:
+    tags:
+      - "task-v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to publish. Must equal packages/sm-arp-task/pyproject.toml on the selected ref, e.g. 0.1.0"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Build + publish sm-arp-task to PyPI
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read # for actions/checkout
+      id-token: write # REQUIRED for Trusted Publishing.
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Read the package version
+        id: version
+        run: |
+          have=$(python -c 'import tomllib; print(tomllib.load(open("packages/sm-arp-task/pyproject.toml", "rb"))["project"]["version"])')
+          echo "have=$have" >> "$GITHUB_OUTPUT"
+
+      - name: Check the tag names this version (tag pushes only)
+        if: github.event_name == 'push'
+        env:
+          TAG: ${{ github.ref_name }}
+          HAVE: ${{ steps.version.outputs.have }}
+        run: |
+          if [ "$TAG" != "task-v$HAVE" ]; then
+            echo "::error::tag $TAG does not match packages/sm-arp-task version $HAVE; refusing to publish"; exit 1
+          fi
+
+      - name: Check the requested version (manual runs only)
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          WANT: ${{ inputs.version }}
+          HAVE: ${{ steps.version.outputs.have }}
+        run: |
+          if ! printf '%s' "$WANT" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+((a|b|rc)[0-9]+)?(\.post[0-9]+)?(\.dev[0-9]+)?$'; then
+            echo "::error::'$WANT' is not a version"; exit 1
+          fi
+          if [ "$HAVE" != "$WANT" ]; then
+            echo "::error::packages/sm-arp-task declares $HAVE, not $WANT; refusing to publish"; exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/task-v$WANT" >/dev/null; then
+            echo "::error::tag task-v$WANT already exists; release it by tag, not by hand"; exit 1
+          fi
+
+      - name: Build sdist + wheel
+        run: |
+          python -m pip install --upgrade build
+          python -m build packages/sm-arp-task --outdir dist
+
+      - name: Check the built distributions
+        run: |
+          python -m pip install --upgrade twine
+          python -m twine check dist/*
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true
+
+  tag:
+    name: Tag the published version
+    needs: publish
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create task-v<version> at the published commit
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "task-v$VERSION" "$GITHUB_SHA" -m "sm-arp-task $VERSION"
+          git push origin "task-v$VERSION"

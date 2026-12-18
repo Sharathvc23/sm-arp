@@ -1,4 +1,11 @@
-"""Verify the built wheel in an isolated environment outside the source tree."""
+"""Verify built wheels in isolated environments outside the source tree.
+
+``core`` takes the ``sm-arp`` wheel: it must hold only the receipt core, ship the
+inventoried sources unchanged and verify a receipt when installed alone.
+``task`` takes the ``sm-arp`` and ``sm-arp-task`` wheels: the task wheel must
+hold only the task profiles and depend on ``sm-arp``, and the two installed
+together must verify the task vectors, status monitor and evaluator.
+"""
 
 from __future__ import annotations
 
@@ -12,8 +19,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-
+from conformance.release_manifest import MANIFESTS, ROOT
 
 CORE_FORBIDDEN = ("sm_arp/tests/", "sm_arp/task_", "sm_arp/interop/", "sm_arp/schemas/")
 TASK_PREFIX = "packages/sm-arp-task/"
@@ -64,16 +70,15 @@ print("Installed sm-arp alone verified a receipt without the task package or jso
 """
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("wheels", type=Path, nargs="+")
-    args = parser.parse_args()
-    manifest = json.loads((ROOT / "release/manifest.json").read_text())["files"]
-    core_wheels = [w for w in args.wheels if w.name.startswith("sm_arp-")]
-    task_wheels = [w for w in args.wheels if w.name.startswith("sm_arp_task-")]
-    if len(core_wheels) != 1 or len(task_wheels) != 1 or len(args.wheels) != 2:
-        raise SystemExit("expected exactly one sm_arp and one sm_arp_task wheel")
-    core_wheel, task_wheel = core_wheels[0], task_wheels[0]
+def _one(wheels: list[Path], prefix: str) -> Path:
+    found = [w for w in wheels if w.name.startswith(prefix)]
+    if len(found) != 1:
+        raise SystemExit(f"expected exactly one {prefix}*.whl")
+    return found[0]
+
+
+def check_core(core_wheel: Path) -> None:
+    manifest = json.loads(MANIFESTS["sm-arp"].read_text())["files"]
     with zipfile.ZipFile(core_wheel) as archive:
         names = archive.namelist()
         if any(n.startswith(("nanda/", "conformance/", "arp_cli/", "sm_arp_task/")) for n in names):
@@ -85,6 +90,14 @@ def main() -> None:
         if any(r.startswith("jsonschema") and "extra ==" not in r for r in _requires(archive)):
             raise SystemExit("sm-arp must not require jsonschema outside an extra")
         _check_hashes(archive, manifest, "sm_arp/")
+    with tempfile.TemporaryDirectory(prefix="sm-arp-wheel-") as folder:
+        temp = Path(folder)
+        core_python = _venv(temp, "core", core_wheel)
+        subprocess.run([str(core_python), "-I", "-c", CORE_ONLY], cwd=temp, check=True)
+
+
+def check_task(core_wheel: Path, task_wheel: Path) -> None:
+    manifest = json.loads(MANIFESTS["sm-arp-task"].read_text())["files"]
     with zipfile.ZipFile(task_wheel) as archive:
         names = archive.namelist()
         if any(n.startswith(("sm_arp/", "sm_arp_task/tests/")) for n in names):
@@ -96,10 +109,8 @@ def main() -> None:
         ):
             raise SystemExit("sm-arp-task must depend on sm-arp")
         _check_hashes(archive, manifest, TASK_PREFIX + "sm_arp_task/")
-    with tempfile.TemporaryDirectory(prefix="sm-arp-wheel-") as folder:
+    with tempfile.TemporaryDirectory(prefix="sm-arp-task-wheel-") as folder:
         temp = Path(folder)
-        core_python = _venv(temp, "core", core_wheel)
-        subprocess.run([str(core_python), "-I", "-c", CORE_ONLY], cwd=temp, check=True)
         python = _venv(temp, "env", core_wheel, task_wheel)
         vectors = [
             json.loads(p.read_text())
@@ -218,6 +229,21 @@ print("Installed wheels verified task vectors, durable status monitor and evalua
             check=True,
         )
         assert json.loads(command.stdout)["accepted"]
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("package", choices=["core", "task"])
+    parser.add_argument("wheels", type=Path, nargs="+")
+    args = parser.parse_args()
+    if args.package == "core":
+        if len(args.wheels) != 1:
+            raise SystemExit("core takes the sm_arp wheel only")
+        check_core(_one(args.wheels, "sm_arp-"))
+    else:
+        if len(args.wheels) != 2:
+            raise SystemExit("task takes the sm_arp and sm_arp_task wheels")
+        check_task(_one(args.wheels, "sm_arp-"), _one(args.wheels, "sm_arp_task-"))
 
 
 if __name__ == "__main__":

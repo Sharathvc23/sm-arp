@@ -48,6 +48,27 @@ byte-for-byte unchanged.
   task code or schemas.
 - The capabilities file's TypeScript entry now names `@stellarminds/sm-arp-task` and
   the core range it requires; `release_manifest` checks both against the package files.
+- Release the two units separately. `sm-arp` (Python and `@stellarminds/sm-arp`) is
+  tagged `v<version>` and published by `release.yml`; `sm-arp-task` (Python and
+  `@stellarminds/sm-arp-task`) is tagged `task-v<version>` and published by the new
+  `release-task.yml`. Both workflows now refuse a tag that does not name the version
+  in `pyproject.toml`, and manual runs accept PEP 440 versions such as `0.9.0rc1`.
+- Replace `release/manifest.json` with one manifest per unit, `release/sm-arp.json` and
+  `release/sm-arp-task.json` (format `arp.release-manifest/0.2`). Each records its tag
+  and checks that the unit's Python and Node versions match. The core manifest now
+  also hashes the `vectors/arp` corpus.
+- `conformance.package_check` takes the unit first: `core` checks the `sm-arp` wheel
+  alone, `task` checks the `sm-arp-task` wheel installed with `sm-arp`.
+  `conformance.artifact_manifest` takes `--package`.
+- CI: a new `core-only` job runs the receipt core's tests on Python 3.11 and 3.12 with
+  `sm-arp-task` not installed. The Node job splits into `sdk-core` and `sdk-task`, and
+  the interop corpora and vector-drift checks run in `sdk-task`. `receipt-packages`
+  builds a separate candidate for each unit. The required `conformance (3.11)` and
+  `conformance (3.12)` checks are unchanged.
+- Move the four repository-level tests that use the task package
+  (`test_evaluator_vectors`, `test_receipt_release`, `test_task_interop_kit` and
+  `test_task_cli`) from `tests/` to `packages/sm-arp-task/tests/`, so `tests/` runs
+  without it. pytest now puts the repository root on `sys.path` (`pythonpath = ["."]`).
 
 ## 0.9.0rc1 — task receipts and Node SDK candidate
 
