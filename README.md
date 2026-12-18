@@ -3,8 +3,9 @@
 The portable, cryptographically signed receipt format AI agents emit when
 they act on behalf of humans. Runtime-agnostic, vendor-neutral, MIT-licensed.
 
-Record an agreement, bind delivered artifacts to its criteria, and retain the
-recipient’s signed acceptance, rejection or dispute. Verification runs offline.
+A receipt records what an agent did, for which principal and, under `arp/0.2`,
+the grant it relied on. Receipts are signed with Ed25519, chain by hash and
+verify offline.
 
 ## Status
 
@@ -15,68 +16,20 @@ recipient’s signed acceptance, rejection or dispute. Verification runs offline
 - **[spec/arp/0.1/pq-signatures.md](./spec/arp/0.1/pq-signatures.md)** — optional extension: a post-quantum (ML-DSA, FIPS 204) signature next to the Ed25519 one. The wire version stays `arp/0.1`.
 - **[THREATMODEL.md](./THREATMODEL.md)** — what a receipt does and does not prove, threats A1–A11, the delegation/transparency trust-rung roadmap, and a verifier checklist.
 
-## Task receipts: 0.9.0 candidates
+## Task receipts are a separate package
 
-Python `sm-arp-task 0.1.0rc1` (in [`packages/sm-arp-task`](packages/sm-arp-task),
-built on `sm-arp 0.9.0rc1`) and Node `@stellarminds/sm-arp-task 0.1.0-rc.1` (in
-[`sdk/typescript-task`](sdk/typescript-task), built on `@stellarminds/sm-arp 0.9.0-rc.1`)
-add `task-acceptance/0.1` over `arp/0.2`. In both languages the task code is a separate
-package: the receipt packages `sm-arp` and `@stellarminds/sm-arp` do not include or
-depend on it. These are source/build candidates;
-this section does not announce registry publication. Package and wire versions are
-separate.
-
-- **Agreement:** bind the task, parties and criteria; obtain the provider's co-signature.
-- **Delivery:** bind artifact bytes and delivery revisions to that agreement.
-- **Decision:** record the recipient or agreed assessor's acceptance, partial acceptance or rejection.
-- **Evidence:** attach original Agent Receipts 0.7.0 evidence through a verified reference.
-- **Verification:** supply trusted agreement/delivery hashes, artifact bytes and authority context.
-
-`verify_exchange(...).ok` reports validity of supplied evidence. Check `.accepted`
-for acceptance with matching artifact bytes. Criterion results are attestations;
-the verifier does not execute the criteria or prove real-world completion.
-
-The Python `sm-arp-task` candidate also installs an offline verifier command. Supply agreement
-and delivery chain-link hashes from your own trusted record and the artifact bytes:
-
-```sh
-arp-task verify exchange.json --agreement "$AGREEMENT_HASH" \
-  --delivery "$DELIVERY_HASH" --artifact "$ARTIFACT_DIGEST=./artifact.bin"
-```
-
-Exit `0` means accepted with matching artifact bytes; `1` means valid but not
-accepted; `2` means invalid, untrusted or an input error. The command checks
-Ed25519 signatures under a fixed classical policy. See the
-[command reference](docs/task-cli.md) for evidence options and assurance limits.
-
-Start with the [runnable Python and Node examples](examples/README.md),
-[task contract](spec/task-acceptance/0.1/spec.md), [API reference](docs/task-api.md),
-[foreign adapter](docs/agent-receipts-interop.md) and [interoperability kit](interop/README.md).
-The experimental Python and Node [task status proof](spec/task-status/0.1/spec.md) adds a
-signed checkpoint, latest registered task-bundle view, and monitor replay. It
-reports accepted status only as of that checkpoint and within registered bundles;
-it does not establish complete submission. Python includes a SQLite-backed
-reference producer and a
-[durable monitor worker](docs/task-status-monitor.md) with a checkpoint-pinned,
-authenticated feed, peer comparison and signed registration acknowledgments.
-Operators can reconcile signed attestations and fork evidence into private,
-immutable files for independent verification. The worker retains verified
-history before attesting; an independent operator
-must control its key and storage for independent assurance. The
-experimental Python and Node [evaluator attestation](spec/task-evaluation/0.1/spec.md) separately
-authenticates criterion results under caller-pinned evaluator policy and evidence
-bytes. The [assurance roadmap](docs/task-assurance-roadmap.md) covers privacy,
-durable services and cross-language verification.
-Python includes atomic `TaskLog` decision retries. Node does not implement SQLite
-storage, reversals or post-quantum verification. See the
-[capability matrix](docs/task-api.md#capability-matrix).
+Task acceptance, evaluator attestations and task status are built on these receipts in
+a separate package, `sm-arp-task` (Python) and `@stellarminds/sm-arp-task` (Node). It
+depends on `sm-arp`; `sm-arp` does not depend on it. See
+[`packages/sm-arp-task`](packages/sm-arp-task/README.md).
 
 ## Use it as a library
 
 The Python library `sm_arp` provides the base build/sign/verify/store API below.
-Its runtime dependencies are declared in `pyproject.toml`. The Node task SDK is
-tested against shared vectors and fresh exchanges from Python; its supported
-surface is listed separately in the capability matrix.
+Its runtime dependencies are declared in `pyproject.toml`. The Node SDK,
+`@stellarminds/sm-arp` in [`sdk/typescript`](sdk/typescript), issues, verifies and
+witnesses `arp/0.2` receipts; it does not support `arp/0.1`, reversals or
+post-quantum signatures.
 
 ```python
 from sm_arp import Identity, build_action, issue_receipt, verify_receipt, IssuerLog
