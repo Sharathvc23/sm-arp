@@ -1,0 +1,63 @@
+name: dependents
+
+# Runs the tests of the public packages built on sm-arp against this change, so
+# a pull request shows which of them it breaks or which need an update before
+# it merges. Each dependent is tested at the head of its default branch, with
+# this checkout of sm-arp installed whatever range the dependent declares.
+#
+#   ok               tests pass and the declared range admits this version
+#   needs update     tests pass, but the declared range shuts this version out
+#                    (expected when the version moves past a dependent's cap)
+#   breaks           tests fail here and pass against the base: the job fails
+#   already failing  tests fail against the base too
+#
+# The script is .github/scripts/dependents.py.
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dependent:
+    name: ${{ matrix.repo }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { repo: sm-authority, extras: dev }
+          - { repo: sm-dat, extras: "dev,pq" }
+          - { repo: sm-org-agent, extras: dev }
+          - { repo: sm-parc, extras: "dev,pq" }
+          - { repo: sm-oversight, extras: "dev,pq" }
+          - { repo: nest-adapters, extras: scenarios, groups: dev }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: arp
+      - name: Check out the base to compare with
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000')
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.event.before }}
+          path: base
+      - uses: actions/checkout@v4
+        with:
+          repository: Sharathvc23/${{ matrix.repo }}
+          path: dep
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install packaging
+      - name: Test ${{ matrix.repo }} against this sm-arp
+        run: |
+          args=(--dependent dep --arp arp --extras "${{ matrix.extras }}" --groups "${{ matrix.groups }}")
+          if [ -d base ]; then args+=(--base base); fi
+          python arp/.github/scripts/dependents.py "${args[@]}"
