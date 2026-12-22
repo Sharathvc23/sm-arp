@@ -356,9 +356,15 @@ def issue_receipt(
     :func:`verify_receipt` would reject is refused the same way: an ``amount``
     that is not a currency code and a whole number of cents, a member the schemas
     do not define, the category ``other`` without
-    ``machine_payload.action_type_label``, and so on. Two things a strict
+    ``machine_payload.action_type_label``, and so on. One thing a strict
     verifier rejects can still be written, as before, for tolerant verifiers: a
-    category this version does not know, and ``composition``.
+    category this version does not know.
+
+    ``composition`` is not a receipt member (the spec defines none), so a strict
+    verifier rejects every receipt that carries it. A non-empty value raises
+    :class:`ValueError`; carry such data in ``extensions`` under a namespaced key.
+    An empty value (``None``, ``{}``) is left out, as before. The keyword stays
+    so that existing calls that pass it empty keep working.
 
     ``extensions`` is the receipt's §12.1 extensions object (keys
     ``<namespace>.<field>``); it is part of the signed body.
@@ -397,6 +403,11 @@ def issue_receipt(
         raise ValueError("jurisdiction must be an object")
     if accessibility is not None and not isinstance(accessibility, dict):
         raise ValueError("accessibility must be an object")
+    if composition:
+        raise ValueError(
+            "composition is not a receipt member, and a strict verifier rejects a "
+            "receipt that carries one; put it in extensions under a namespaced key"
+        )
     if pq_signer is not None and extensions and PQ_EXTENSION_KEY in extensions:
         raise ValueError(f"extensions already has {PQ_EXTENSION_KEY!r}; pass pq_signer or it")
     if not isinstance(version, str) or version not in SUPPORTED_VERSIONS:
@@ -418,8 +429,6 @@ def issue_receipt(
         receipt["authority_chain"] = authority_chain
     if evidence:
         receipt["evidence"] = evidence
-    if composition:
-        receipt["composition"] = composition
     if previous_receipt_hash:
         receipt["previous_receipt_hash"] = previous_receipt_hash
     if jurisdiction:
@@ -445,8 +454,8 @@ def issue_receipt(
 
     sig = issuer.sign(canonical_bytes(receipt, include_signature=False))
     receipt["signature"] = base64.b64encode(sig).decode("ascii")
-    # Never issue what no verifier accepts. Tolerant, so that ``composition`` and a
-    # category this version does not know can still be written, as before.
+    # Never issue what no verifier accepts. Tolerant, so that a category this
+    # version does not know can still be written, as before.
     malformed = _check_structure(receipt, strict=False)
     if malformed is not None:
         raise ValueError(f"not a valid receipt: {malformed.detail}")

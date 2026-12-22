@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Receipt core
+- **`issue_receipt` refuses a non-empty `composition`** (`ValueError`). It is not a
+  receipt member: the spec defines none, the schemas reject it, and strict
+  `verify_receipt` rejected every receipt carrying it at stage `structure`, so the
+  library signed receipts no strict verifier accepts (Node's `issueReceipt` already
+  refused). Carry such data in `extensions` under a namespaced key. An empty value
+  (`None`, `{}`) is still left out, and the keyword stays, so calls that pass it
+  empty are unchanged. Receipts issued before keep verifying as they did (tolerant
+  accepts them, strict rejects them).
+
 ### Wire: one spelling of a receipt hash
 
 A change to `arp/0.1` and `arp/0.2` (spec §6.4, `cosign.md` §3.4; issue #60).
