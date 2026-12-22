@@ -26,9 +26,9 @@ export type Receipt = {
 export interface IssueOptions {
   principal_did: string;
   action: Receipt["action"];
-  receipt_id?: string;
-  issued_at?: string;
-  previous_receipt_hash?: string;
+  receipt_id?: string | null;
+  issued_at?: string | null;
+  previous_receipt_hash?: string | null;
   /** The receipt's jurisdiction object (spec §8). Signed; checked against its schema. */
   jurisdiction?: {
     principal_residence?: string;
@@ -36,7 +36,7 @@ export interface IssueOptions {
     data_residency?: string[];
     applicable_regimes?: string[];
     consent_evidence_hash?: string;
-  };
+  } | null;
   /** The receipt's accessibility object (spec §9). Signed; checked against its schema. */
   accessibility?: {
     summary_language?: string;
@@ -48,8 +48,8 @@ export interface IssueOptions {
     };
     complexity_level?: "simple" | "moderate" | "complex";
     requires_review?: boolean;
-  };
-  extensions?: Record<string, unknown>;
+  } | null;
+  extensions?: Record<string, unknown> | null;
 }
 const HIGH = new Set([
   "purchase",
@@ -99,12 +99,35 @@ export function checkReceipt(r: Receipt): void {
   if (HIGH.has(r.action.category))
     need(r.action.granted_by_receipt_id, "receipt_authority_chain");
 }
+// Optional members given empty are treated as not given, as sm_arp.issue_receipt
+// does: receipt_id and issued_at take their defaults, the others are left out.
+// The same input then gives the same receipt in Python and Node.
+const STRING_OPTIONS = ["receipt_id", "issued_at", "previous_receipt_hash"];
+const OBJECT_OPTIONS = ["jurisdiction", "accessibility", "extensions"];
+function given(
+  options: IssueOptions,
+): Pick<IssueOptions, "principal_did" | "action"> & Record<string, any> {
+  const o: Record<string, any> = { ...options };
+  for (const k of [...STRING_OPTIONS, ...OBJECT_OPTIONS]) {
+    const v = o[k];
+    const empty =
+      v === undefined ||
+      v === null ||
+      (STRING_OPTIONS.includes(k) && v === "") ||
+      (OBJECT_OPTIONS.includes(k) &&
+        typeof v === "object" &&
+        !Array.isArray(v) &&
+        Object.keys(v).length === 0);
+    if (empty) delete o[k];
+  }
+  return snapshot(o, true) as IssueOptions & Record<string, any>;
+}
 export function issueReceipt(signer: Signer, options: IssueOptions): Receipt {
   const r: Receipt = {
     version: "arp/0.2",
     receipt_id: randomUUID(),
     issued_at: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
-    ...snapshot(options, true),
+    ...given(options),
     issuer_did: signer.did,
     signature: "",
   };

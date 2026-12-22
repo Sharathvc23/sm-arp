@@ -1,5 +1,18 @@
 # Changelog — sm-arp
 
+## Unreleased
+
+### Node receipt core
+- **`issueReceipt` treats an empty optional member as not given**, as
+  `sm_arp.issue_receipt` does, so the same input gives the same signed receipt in
+  Python and Node. `jurisdiction`, `accessibility` and `extensions` that are
+  `undefined`, `null` or `{}` are left out (they were signed in as `{}`, or refused);
+  `previous_receipt_hash` that is `undefined`, `null` or `""` is left out; and
+  `receipt_id` and `issued_at` that are `undefined`, `null` or `""` take their
+  defaults (they were refused). An object member that is not an object is still
+  refused. `IssueOptions` admits `null` for these members. The Python package is
+  unchanged; the Node package has not been published.
+
 ## 0.9.0 — the receipt core stands alone
 
 Released 2026-12-22. The first release since 0.8.0: `0.9.0rc1` below was a source

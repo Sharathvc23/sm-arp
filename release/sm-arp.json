@@ -22,7 +22,7 @@
     "sdk/typescript/src/crypto.ts": "sha256:ff224aa4ae7410967049f802708f7a0d4b496ef7f54c80889e1cb53fbda9dc6b",
     "sdk/typescript/src/index.ts": "sha256:cf2464664ecdf819f2b9e160e5bfc017ef2bccf05caaf559f2e79dc2c5d80026",
     "sdk/typescript/src/json.ts": "sha256:a0bdb1f1d39df92457e110aa57768668d74b9f37a737c1a438d06bbc323df350",
-    "sdk/typescript/src/receipt.ts": "sha256:85c1e22a264d0a9909e0d7d9aa60650125091c0cc412156d73c54301e35bef0a",
+    "sdk/typescript/src/receipt.ts": "sha256:b50bb7e0bf9a6b8ccc042de3c86a7cbc9cf023b4c4ea5c120a6f1889b7ada503",
     "sdk/typescript/src/schema.ts": "sha256:60d5380b1e59886a1550becdb6ec37ad747a7fd27df317201b19172f6050df67",
     "sm_arp/__init__.py": "sha256:4d9294f3ab649e43ffdf57f6c612ea1526be218c414f5b076c47e9be0ed5c21a",
     "sm_arp/_shape.py": "sha256:35d0bcb297e82e9b021a4699c79025f6a5258694acb466ca682f4e8216753298",
