@@ -994,10 +994,10 @@ def issue(
         None, "--counterparty-label", help="Human-readable counterparty name."
     ),
     amount_cents: int | None = typer.Option(
-        None, "--amount", help="Amount in cents (negative = outgoing)."
+        None, "--amount", help="Amount in the currency's minor unit (negative = outgoing)."
     ),
     currency: str = typer.Option(
-        "USD", "--currency", help="ISO 4217 currency (used only if --amount given)."
+        "USD", "--currency", help="ISO 4217 currency code (used only with --amount)."
     ),
     granted_by: str | None = typer.Option(
         None,

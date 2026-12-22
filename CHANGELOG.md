@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Wire: currencies are ISO 4217 currencies
+
+A change to `arp/0.1` and `arp/0.2` (spec §4.2; issue #57).
+
+- **`amount.currency` must be an ISO 4217 currency.** Three capital letters are no
+  longer enough: `BTC`, `ETH`, `XAU` or `XTS` are refused by `issue_receipt` and at
+  stage `structure` of `verify_receipt`. The list is
+  `spec/arp/0.1/iso4217.json` (ISO 4217 List One of 2026-09-17, 155 currencies);
+  `sm_arp.currencies.MINOR_UNITS` and the schema are generated from it by
+  `conformance/arp/_iso4217_gen.py`.
+- **`cents` is the currency's minor unit.** `arp inspect` now prints `JPY 1,500` and
+  `KWD 1.005` instead of assuming two decimal places.
+
 ### Wire: numbers and JSON text a signature can commit to
 
 A change to `arp/0.1` and `arp/0.2` (spec §6.1, §6.3; issues #56, #59).

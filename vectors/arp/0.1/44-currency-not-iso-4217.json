@@ -1,0 +1,29 @@
+{
+  "id": "44-currency-not-iso-4217",
+  "description": "action.amount.currency is `BTC`. Three capital letters, but not a currency ISO 4217 lists: an amount is money, in a currency of the list in `iso4217.json`. The signature is valid. A conforming verifier MUST reject.",
+  "spec_ref": "spec.md §4.2",
+  "expected_outcome": "schema_fail",
+  "verifier_mode": "strict",
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE="
+  },
+  "receipt": {
+    "version": "arp/0.1",
+    "receipt_id": "44444444-4444-4444-8444-444444444444",
+    "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+    "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+    "issued_at": "2026-05-21T22:45:00Z",
+    "action": {
+      "category": "purchase",
+      "human_summary": "Paid Toscanini's $9.50 for two scoops.",
+      "outcome": "completed",
+      "counterparty_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp",
+      "amount": {
+        "currency": "BTC",
+        "cents": -950
+      }
+    },
+    "signature": "9UEMfWsj2TwFoXTuEtc0xQ+CqH8TDjUShG9gUuP8OlglciCS0JKlFEFH18GLKg9jh1iqD8faWImUaCHIv9XbDw=="
+  }
+}

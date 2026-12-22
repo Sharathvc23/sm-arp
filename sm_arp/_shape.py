@@ -33,6 +33,7 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 from .bounded_json import MAX_SAFE_INTEGER
+from .currencies import MINOR_UNITS
 
 #: ``(value, where) -> why it is wrong``, or ``None`` when it is right. ``where``
 #: is the member's path in the receipt, for the message.
@@ -165,7 +166,20 @@ _RFC3339 = _text(
 )
 _SIGNATURE = _text(r"[A-Za-z0-9+/]{86}==", form="a base64 Ed25519 signature")
 _SHA256 = _text(r"sha256:[0-9a-f]{64}", form="sha256:<64 lowercase hex>")
-_CURRENCY = _text(r"[A-Z]{3}", form="an ISO 4217 currency code")
+
+
+def _currency(value: Any, where: str) -> str | None:
+    """An ISO 4217 currency, from the edition in ``currencies`` (spec §4.2): a
+    three-letter code alone is not enough, ``BTC`` and ``XAU`` are not money a
+    receipt can say was paid."""
+    if not isinstance(value, str):
+        return f"{where} is not a string"
+    if value not in MINOR_UNITS:
+        return f"{where} {value[:80]!r} is not an ISO 4217 currency code"
+    return None
+
+
+_CURRENCY = _currency
 _REGION = _text(r"[A-Z]{2}(-[A-Z0-9]{1,3})?", form="an ISO 3166 code")
 _LANGUAGE = _text(r"[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*", form="a BCP 47 language tag")
 _MEDIA_TYPE = _text(r"[a-zA-Z0-9!#$&^_.+-]+/[a-zA-Z0-9!#$&^_.+-]+", form="an IANA media type")

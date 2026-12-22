@@ -88,7 +88,7 @@ The `action` member describes what was done.
 |---|---|---|
 | `counterparty_did` | string | When the counterparty has a DID. |
 | `counterparty_label` | string | Human-readable name. Example: `"AMC Boston Common 19"`. |
-| `amount` | object | `{ "currency": "<ISO 4217 3-letter code>", "cents": <integer> }`. Negative `cents` indicates outgoing from the principal's perspective. |
+| `amount` | object | `{ "currency": "<ISO 4217 code>", "cents": <integer> }`: money, in a currency ISO 4217 lists (below). `cents` counts the currency's minor unit. Negative `cents` indicates outgoing from the principal's perspective. |
 | `machine_payload` | object | Structured action-specific details. Schema is free-form by category; future minor versions of ARP **MAY** introduce per-category schemas. |
 | `reversal_of_receipt_id` | string | When `category` involves undoing a prior action, the UUID of the receipt being reversed. The issuer **MUST** be the same as the original receipt's issuer; see the verifier rule below. |
 
@@ -99,6 +99,12 @@ The `action` member describes what was done.
 3. The original's `issuer_did` **MUST** equal the reversal's `issuer_did`.
 
 A verifier applying this rule **MUST** also reject a reversal whose `reversal_of_receipt_id` is its own `receipt_id` (a receipt cannot reverse itself) or is not a non-empty string. A verifier that does not hold the original cannot evaluate the rule. If it accepts such a reversal, that is its own policy decision, not the result of this check. The reference implementation applies the rule when it is given the originals it holds: `verify_receipt(r, originals={receipt_id: receipt, ...})`. Vector `29-reversal-issuer-mismatch` reverses vector 01 under a different issuer's key and is rejected by a verifier that holds vector 01.
+
+**Currencies.** `amount.currency` **MUST** be one of the codes in [`iso4217.json`](iso4217.json): the currencies of ISO 4217 List One, as published by its maintenance agency on the date that file records. The list leaves out what ISO 4217 codes but is not money a receipt can say was paid: funds codes (`USN`, `CLF`, …), which are units of account, and the codes with no minor unit: precious metals (`XAU`, …), `XDR`, the bond units, `XTS` (reserved for testing) and `XXX`. A code ISO 4217 does not list (a crypto-asset such as `BTC`, a stablecoin, a loyalty point) is not a currency. A verifier **MUST** reject a receipt whose `amount.currency` is not in the list it implements.
+
+`amount.cents` is a whole number of the currency's minor unit, 10^−n of it, with n the decimal places ISO 4217 gives the currency and `iso4217.json` records: `"cents": 950` is $9.50 in `USD` (n = 2), ¥950 in `JPY` (n = 0) and 0.950 KWD in `KWD` (n = 3). A receipt records the amount that settled, and a settled amount is always a whole number of minor units; a finer price that led to it (a metered rate, an exchange rate) belongs in `machine_payload`. The range of §6.1 bounds `cents`: about 90 trillion in a currency with two decimal places.
+
+When ISO 4217 adds or withdraws a currency, a revision of `iso4217.json` follows (`conformance/arp/_iso4217_gen.py` regenerates the schema and the library from it). A receipt in a code newer than a verifier's list is rejected by that verifier until it is updated, so an issuer **SHOULD NOT** write a new code before verifiers have the revision. Vectors `44` (`BTC`) and `45` (`XAU`) are rejected; `46` is an amount in yen.
 
 ### 4.3 Action category enumeration
 
@@ -488,6 +494,7 @@ A purchase action by a member agent on behalf of a human principal:
 - positive: signature verifies; schema passes; hash chain links
 - negative: forged signature, tampered body, wrong hash chain, oversized `human_summary`, invalid `principal_did`, missing required field, mismatched `reversal_of_receipt_id` issuer (`29`, run with the positive corpus as the originals the verifier holds), a valid signature in a non-canonical base64 spelling (`30`), an issuer key nobody holds (`31`), a `did:key` and a `receipt_id` followed by a line feed (`32`, `33`), an `issued_at` that names no instant (`34`), an `amount.cents` one beyond −(2^53 − 1) whose signature also covers its rounded neighbour (`42`)
 - the edge of the number range (§6.1): `amount.cents` of exactly −(2^53 − 1) verifies (`43`)
+- currencies (§4.2): `BTC` and `XAU` are rejected (`44`, `45`); an amount in yen, a currency with no minor unit, verifies (`46`)
 - freshness (§3.3): stale and forward-dated `issued_at` (`26`, `27`) and the inclusive window edge (`28`), each carrying a `verifier_now` reference instant; vectors without `verifier_now` are verified after the fact, with no window
 - forward-compat: unknown extension key (tolerant verifier accepts), unknown category (strict rejects, tolerant accepts as `other`)
 - accessibility: receipts with `alt_summaries` for multiple languages, `requires_review=true`

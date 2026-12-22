@@ -1254,6 +1254,46 @@ def vector_43_amount_cents_at_safe_integer_limit() -> None:
     )
 
 
+def vector_44_currency_not_iso_4217() -> None:
+    _malformed(
+        "44-currency-not-iso-4217",
+        "44444444-4444-4444-8444-444444444444",
+        "action.amount.currency is `BTC`. Three capital letters, but not a currency "
+        "ISO 4217 lists: an amount is money, in a currency of the list in "
+        "`iso4217.json`. The signature is valid. A conforming verifier MUST reject.",
+        "spec.md §4.2",
+        lambda r: r["action"]["amount"].update(currency="BTC"),
+    )
+
+
+def vector_45_currency_is_a_metal() -> None:
+    _malformed(
+        "45-currency-is-a-metal",
+        "45454545-4545-4545-8545-454545454545",
+        "action.amount.currency is `XAU`, gold. ISO 4217 gives it a code but no "
+        "minor unit: it is not a currency, and `cents` of it mean nothing. The "
+        "signature is valid. A conforming verifier MUST reject.",
+        "spec.md §4.2",
+        lambda r: r["action"]["amount"].update(currency="XAU"),
+    )
+
+
+def vector_46_amount_in_yen() -> None:
+    r = _purchase_for("46464646-4646-4646-8646-464646464646", -1500)
+    r["action"]["human_summary"] = "Paid ¥1,500 for two scoops."
+    r["action"]["amount"]["currency"] = "JPY"
+    sign_receipt(ISSUER_SK, r)
+    emit(
+        "46-amount-in-yen",
+        "action.amount is -1500 JPY. `cents` counts the currency's minor unit, and "
+        "the yen has none: this is ¥1,500, not ¥15.00. A conforming verifier MUST "
+        "accept.",
+        "spec.md §4.2",
+        "verify_pass",
+        r,
+    )
+
+
 def main() -> int:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     print(f"Generating ARP v0.1 conformance vectors in {OUTPUT_DIR}\n")
@@ -1303,8 +1343,11 @@ def main() -> int:
     vector_41_evidence_hash_not_a_sha256()
     vector_42_amount_cents_beyond_safe_integer()
     vector_43_amount_cents_at_safe_integer_limit()
+    vector_44_currency_not_iso_4217()
+    vector_45_currency_is_a_metal()
+    vector_46_amount_in_yen()
 
-    print("\nDone. 43 vectors generated.")
+    print("\nDone. 46 vectors generated.")
     return 0
 
 

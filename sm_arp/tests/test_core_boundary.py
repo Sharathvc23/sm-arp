@@ -30,6 +30,7 @@ CORE = {
     "_shape",
     "timestamps",
     "bounded_json",
+    "currencies",
 }
 
 # Imported only by the task profiles. sm-arp must never need them.

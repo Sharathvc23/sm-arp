@@ -14,6 +14,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from conformance.arp import PQKeyResolver, compute_chain_link, verify_receipt
+from sm_arp.currencies import MINOR_UNITS
 
 # Minimal ANSI styling — keeps render.py free of the CLI framework so the
 # module can be reused outside the CLI (e.g. a future web Agency Log).
@@ -69,10 +70,14 @@ def _format_timestamp(iso: str) -> str:
 
 
 def _format_amount(amount: dict) -> str:
+    """``cents`` counts the currency's minor unit (spec §4.2): JPY has none, KWD
+    has three decimal places."""
     cents = amount.get("cents", 0)
     currency = amount.get("currency", "")
+    places = MINOR_UNITS.get(currency, 2)
     sign = "-" if cents < 0 else "+"
-    return f"{sign}{currency} {abs(cents) / 100:,.2f}"
+    whole, part = divmod(abs(int(cents)), 10**places)
+    return f"{sign}{currency} {whole:,}" + (f".{part:0{places}d}" if places else "")
 
 
 def _format_jurisdiction(j: dict) -> str:

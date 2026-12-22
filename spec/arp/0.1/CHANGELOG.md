@@ -5,6 +5,15 @@ fluid working draft until v0.1 RC: changes accumulate here against the latest `m
 
 ## Unreleased — key rule for verifiers; neutral badge path
 
+- **§4.2: an amount is money in an ISO 4217 currency** (issue #57). `amount.currency`
+  was any three capital letters, so `BTC` passed. It is now a code from
+  [`iso4217.json`](iso4217.json), the currencies of ISO 4217 List One (published
+  2026-09-17), without funds codes, metals, `XDR`, `XTS` and `XXX`; the schema's
+  `iso4217Currency` is an `enum` generated from it. `cents` is defined as the
+  currency's ISO 4217 minor unit (0 for JPY, 3 for KWD), which is what it always
+  meant; a finer price belongs in `machine_payload`. No `arp/0.3`, no new amount
+  shape. Vectors `44-currency-not-iso-4217`, `45-currency-is-a-metal` and
+  `46-amount-in-yen`; the corpus is 46 vectors.
 - **§6.1, §6.3: a signature commits to every number, and to one reading of the text**
   (issues #56, #59). JCS writes numbers as doubles, so an `amount.cents` beyond
   ±(2^53 − 1) shared its canonical bytes, and its signature, with a neighbouring
@@ -13,7 +22,7 @@ fluid working draft until v0.1 RC: changes accumulate here against the latest `m
   with two members of the same name, and an issuer keeps to stated size limits
   (1 MiB, depth 24, 20,000 values), which a verifier may enforce. `amount.cents` in
   `common.schema.json` carries the range. Vectors `42-amount-cents-beyond-safe-integer`
-  and `43-amount-cents-at-safe-integer-limit` (the corpus is 43 vectors), and the
+  and `43-amount-cents-at-safe-integer-limit`, and the
   JSON-text vectors in `vectors/arp/0.1-json/`.
 - **§3: a verifier MUST reject a receipt the schemas reject.** The schemas were stated
   as a requirement on emitters (§2), and the reference library checked the required
