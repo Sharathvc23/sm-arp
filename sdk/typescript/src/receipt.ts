@@ -101,26 +101,40 @@ export function checkReceipt(r: Receipt): void {
 }
 // Optional members given empty are treated as not given, as sm_arp.issue_receipt
 // does: receipt_id and issued_at take their defaults, the others are left out.
-// The same input then gives the same receipt in Python and Node.
+// The same input then gives the same receipt in Python and Node. Emptiness is
+// judged on the JSON snapshot, so a value that is not JSON (a Map, a Date, a
+// Buffer, a class instance) is still refused, never dropped.
 const STRING_OPTIONS = ["receipt_id", "issued_at", "previous_receipt_hash"];
+// Python refuses any of these that is not an object.
 const OBJECT_OPTIONS = ["jurisdiction", "accessibility", "extensions"];
+// Python leaves out any of these that is falsy, whatever its type.
+const FALSY_OPTIONS = ["authority_chain", "evidence", "composition"];
+const OPTIONS = [...STRING_OPTIONS, ...OBJECT_OPTIONS, ...FALSY_OPTIONS];
+function isEmptyJson(v: unknown): boolean {
+  return (
+    v === "" ||
+    (Array.isArray(v) && v.length === 0) ||
+    (typeof v === "object" &&
+      v !== null &&
+      !Array.isArray(v) &&
+      Object.keys(v).length === 0)
+  );
+}
 function given(
   options: IssueOptions,
 ): Pick<IssueOptions, "principal_did" | "action"> & Record<string, any> {
   const o: Record<string, any> = { ...options };
-  for (const k of [...STRING_OPTIONS, ...OBJECT_OPTIONS]) {
-    const v = o[k];
-    const empty =
-      v === undefined ||
-      v === null ||
-      (STRING_OPTIONS.includes(k) && v === "") ||
-      (OBJECT_OPTIONS.includes(k) &&
-        typeof v === "object" &&
-        !Array.isArray(v) &&
-        Object.keys(v).length === 0);
-    if (empty) delete o[k];
+  for (const k of OPTIONS) if (o[k] === undefined || o[k] === null) delete o[k];
+  const j: Record<string, any> = snapshot(o, true);
+  for (const k of STRING_OPTIONS) if (j[k] === "") delete j[k];
+  for (const k of OBJECT_OPTIONS) {
+    const v = j[k];
+    if (isEmptyJson(v) && typeof v === "object" && !Array.isArray(v))
+      delete j[k];
   }
-  return snapshot(o, true) as IssueOptions & Record<string, any>;
+  for (const k of FALSY_OPTIONS) if (k in j && isEmptyJson(j[k])) delete j[k];
+  return j as Pick<IssueOptions, "principal_did" | "action"> &
+    Record<string, any>;
 }
 export function issueReceipt(signer: Signer, options: IssueOptions): Receipt {
   const r: Receipt = {

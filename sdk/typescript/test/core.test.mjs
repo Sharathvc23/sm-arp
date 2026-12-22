@@ -161,9 +161,34 @@ test("an empty optional member is not given, as in Python", () => {
     checkReceipt(r);
     assert.match(r.receipt_id, /^[0-9a-f-]{36}$/);
   }
-  // What Python refuses, Node refuses too: an object member that is not an object.
+  for (const k of ["authority_chain", "evidence", "composition"]) {
+    for (const v of [undefined, null, [], {}, ""]) {
+      assert.deepEqual(issueReceipt(principal, { ...base, [k]: v }), plain, k);
+    }
+  }
+  // What Python refuses, Node refuses too: an object member that is not an
+  // object, including one that is not JSON at all. Nothing is dropped silently.
+  class Locus {
+    constructor() {
+      Object.defineProperty(this, "action_locus", { value: "DE-BY" });
+    }
+  }
+  const notObjects = [[], "", "x", 1, true];
+  const notJson = [
+    new Map([["principal_residence", "US-CA"]]),
+    new Set(["x"]),
+    new Date(0),
+    /x/,
+    Buffer.alloc(0),
+    new Locus(),
+  ];
   for (const k of ["jurisdiction", "accessibility", "extensions"]) {
-    for (const v of [[], "", "x", 1]) {
+    for (const v of [...notObjects, ...notJson]) {
+      assert.throws(() => issueReceipt(principal, { ...base, [k]: v }), k);
+    }
+  }
+  for (const k of ["authority_chain", "evidence", "composition"]) {
+    for (const v of notJson) {
       assert.throws(() => issueReceipt(principal, { ...base, [k]: v }), k);
     }
   }
