@@ -4,11 +4,11 @@ from typing import Any
 
 import pytest
 from sm_arp_task import TaskLog
-from sm_arp_task.bounded_json import loads
 from sm_arp_task.task_acceptance import payload
 from sm_arp_task.tests.test_task_acceptance import AT, REQUESTER, fixture
 
 from sm_arp import AppendRefused, chain_link
+from sm_arp.bounded_json import loads
 
 
 def test_durable_decision_retries(tmp_path: Path) -> None:

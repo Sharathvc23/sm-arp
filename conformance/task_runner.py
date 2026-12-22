@@ -11,10 +11,10 @@ from typing import Any
 
 import jcs
 from sm_arp_task import verify_exchange
-from sm_arp_task.bounded_json import MAX_BYTES, loads, snapshot
 from sm_arp_task.interop.agent_receipts import verify_external
 
 from sm_arp import chain_link
+from sm_arp.bounded_json import MAX_BYTES, loads, snapshot
 
 
 def execute(request: dict[str, Any]) -> dict[str, Any]:

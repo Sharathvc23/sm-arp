@@ -47,6 +47,7 @@ Outputs to ``vectors/arp/0.1/``.
 from __future__ import annotations
 
 import base64
+import copy
 import hashlib
 import json
 import sys
@@ -1205,6 +1206,54 @@ def vector_41_evidence_hash_not_a_sha256() -> None:
     )
 
 
+def _purchase_for(receipt_id: str, cents: int) -> dict:
+    r = base_receipt(
+        receipt_id=receipt_id,
+        issued_at="2026-05-21T22:45:00Z",
+        category="purchase",
+        human_summary="Paid Toscanini's for two scoops.",
+    )
+    r["action"]["counterparty_did"] = COUNTERPARTY_DID
+    r["action"]["amount"] = {"currency": "USD", "cents": cents}
+    return r
+
+
+def vector_42_amount_cents_beyond_safe_integer() -> None:
+    r = _purchase_for("42424242-4242-4242-8242-424242424242", -(2**53 + 1))
+    # Signed the way a JCS writer that does not refuse the value signs it: the
+    # integer becomes its nearest double, -9007199254740992. The same signature
+    # would then also cover cents = -9007199254740992 (spec §6.1).
+    rounded = copy.deepcopy(r)
+    rounded["action"]["amount"]["cents"] = float(-(2**53 + 1))
+    signature = ISSUER_SK.sign(signing_bytes(rounded))
+    r["signature"] = base64.b64encode(signature).decode("ascii")
+    emit(
+        "42-amount-cents-beyond-safe-integer",
+        "action.amount.cents is -9007199254740993, one beyond -(2^53 - 1). RFC 8785 "
+        "writes every number as an IEEE-754 double, and this one as "
+        "-9007199254740992, so the signature, made over those bytes, would equally "
+        "cover cents = -9007199254740992: it does not commit to the amount. A "
+        "conforming verifier MUST reject, before it checks the signature.",
+        "spec.md §6.1",
+        "schema_fail",
+        r,
+    )
+
+
+def vector_43_amount_cents_at_safe_integer_limit() -> None:
+    r = _purchase_for("43434343-4343-4343-8343-434343434343", -(2**53 - 1))
+    sign_receipt(ISSUER_SK, r)
+    emit(
+        "43-amount-cents-at-safe-integer-limit",
+        "action.amount.cents is -9007199254740991, -(2^53 - 1): the largest amount "
+        "a receipt can carry, exactly representable as a double. A conforming "
+        "verifier MUST accept.",
+        "spec.md §6.1",
+        "verify_pass",
+        r,
+    )
+
+
 def main() -> int:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     print(f"Generating ARP v0.1 conformance vectors in {OUTPUT_DIR}\n")
@@ -1252,8 +1301,10 @@ def main() -> int:
     vector_39_region_code_in_lower_case()
     vector_40_extension_key_without_namespace()
     vector_41_evidence_hash_not_a_sha256()
+    vector_42_amount_cents_beyond_safe_integer()
+    vector_43_amount_cents_at_safe_integer_limit()
 
-    print("\nDone. 41 vectors generated.")
+    print("\nDone. 43 vectors generated.")
     return 0
 
 

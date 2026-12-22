@@ -21,6 +21,7 @@ from conformance.arp import (
     compute_chain_link,
     verify_receipt,
 )
+from sm_arp import bounded_json
 
 app = typer.Typer(
     name="arp",
@@ -45,8 +46,11 @@ def _load(path: Path) -> dict | list:
         typer.secho(f"error: {path} is not a file", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=2)
     try:
-        return json.loads(path.read_text())
-    except json.JSONDecodeError as e:
+        # Duplicate member names are refused (spec §6.3 step 1): a dict keeps
+        # only one of them, and the signature may cover the other.
+        loaded: dict | list = bounded_json.loads_document(path.read_text())
+        return loaded
+    except (ValueError, UnicodeError) as e:
         typer.secho(f"error: {path}: invalid JSON: {e}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=2) from e
 

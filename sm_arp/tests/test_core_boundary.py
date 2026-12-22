@@ -19,7 +19,18 @@ PACKAGE = Path(sm_arp.__file__).parent
 
 # Everything sm-arp contains: receipts, identity, co-signing, post-quantum
 # signatures, logs and reputation. A new module must be added here on purpose.
-CORE = {"__init__", "receipts", "identity", "cosign", "pq", "store", "vrp", "_shape", "timestamps"}
+CORE = {
+    "__init__",
+    "receipts",
+    "identity",
+    "cosign",
+    "pq",
+    "store",
+    "vrp",
+    "_shape",
+    "timestamps",
+    "bounded_json",
+}
 
 # Imported only by the task profiles. sm-arp must never need them.
 TASK_ONLY = ("sm_arp_task", "jsonschema")

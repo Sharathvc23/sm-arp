@@ -12,7 +12,8 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from .bounded_json import loads
+from sm_arp.bounded_json import loads
+
 from .task_acceptance import verify_exchange
 from .task_support import rfc3339
 

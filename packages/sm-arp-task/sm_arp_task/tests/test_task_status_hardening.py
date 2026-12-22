@@ -14,7 +14,6 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from sm_arp_task.bounded_json import MAX_BYTES, loads
 from sm_arp_task.task_acceptance import (
     artifact,
     create_agreement,
@@ -54,6 +53,7 @@ from sm_arp import (
     issue_receipt,
     witness_receipt,
 )
+from sm_arp.bounded_json import MAX_BYTES, loads
 
 REQUESTER = Identity.from_seed(b"r" * 32)
 PROVIDER = Identity.from_seed(b"p" * 32)

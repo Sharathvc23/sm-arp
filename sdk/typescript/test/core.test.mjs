@@ -228,3 +228,34 @@ test("the core package carries no task profile code or schemas", () => {
   );
   assert.deepEqual(Object.keys(pkg.dependencies), ["ajv"]);
 });
+
+test("JSON-text vectors: duplicate members and unsafe integers are refused", () => {
+  const dir = new URL("vectors/arp/0.1-json/", root);
+  const files = readdirSync(dir).filter((f) => f.endsWith(".json"));
+  assert.ok(files.length >= 3);
+  for (const file of files) {
+    const v = JSON.parse(readFileSync(new URL(file, dir)));
+    if (v.expected_outcome === "parse_fail") {
+      assert.throws(() => parseJson(v.receipt_text, true), {
+        message: v.reason,
+      });
+    } else {
+      assert.equal(v.expected_outcome, "verify_pass");
+      const r = parseJson(v.receipt_text, true);
+      assert.equal(verifySignature(r), true, v.id);
+    }
+  }
+});
+test("no receipt carries a whole number beyond 2^53 - 1", () => {
+  const r = read(
+    "vectors/arp/0.1/43-amount-cents-at-safe-integer-limit.json",
+  ).receipt;
+  assert.equal(r.action.amount.cents, -(2 ** 53 - 1));
+  assert.equal(verifySignature(r), true);
+  for (const cents of [-(2 ** 53), 2 ** 53, 1e23]) {
+    const bad = structuredClone(r);
+    bad.action.amount.cents = cents;
+    assert.throws(() => canonicalReceipt(bad), { message: "unsafe_integer" });
+    assert.equal(verifySignature(bad), false);
+  }
+});

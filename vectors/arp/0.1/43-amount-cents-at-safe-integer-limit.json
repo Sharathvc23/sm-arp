@@ -1,0 +1,29 @@
+{
+  "id": "43-amount-cents-at-safe-integer-limit",
+  "description": "action.amount.cents is -9007199254740991, -(2^53 - 1): the largest amount a receipt can carry, exactly representable as a double. A conforming verifier MUST accept.",
+  "spec_ref": "spec.md §6.1",
+  "expected_outcome": "verify_pass",
+  "verifier_mode": "strict",
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE="
+  },
+  "receipt": {
+    "version": "arp/0.1",
+    "receipt_id": "43434343-4343-4343-8343-434343434343",
+    "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+    "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+    "issued_at": "2026-05-21T22:45:00Z",
+    "action": {
+      "category": "purchase",
+      "human_summary": "Paid Toscanini's for two scoops.",
+      "outcome": "completed",
+      "counterparty_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp",
+      "amount": {
+        "currency": "USD",
+        "cents": -9007199254740991
+      }
+    },
+    "signature": "ekpJ7VQFEpZ7JuJecgskh/s5FRssX1f2RfwItMBmZKVselfllpo7r/FqN/wlzOve6e+inDsy/nTzL1L3XT/NBA=="
+  }
+}

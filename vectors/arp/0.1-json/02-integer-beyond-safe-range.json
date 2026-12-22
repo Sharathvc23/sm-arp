@@ -1,0 +1,12 @@
+{
+  "id": "02-integer-beyond-safe-range",
+  "description": "action.amount.cents is written as -9007199254740993, one beyond -(2^53 - 1). A parser that reads numbers as doubles reads -9007199254740992, and the signature verifies over that: it does not commit to the amount written. A conforming verifier MUST reject the text when it parses it.",
+  "spec_ref": "spec.md §6.1, §6.3",
+  "expected_outcome": "parse_fail",
+  "reason": "unsafe_integer",
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE="
+  },
+  "receipt_text": "{\"version\":\"arp/0.1\",\"receipt_id\":\"02020202-0202-4202-8202-020202020202\",\"issuer_did\":\"did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3\",\"principal_did\":\"did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX\",\"issued_at\":\"2026-05-21T22:45:00Z\",\"action\":{\"category\":\"purchase\",\"human_summary\":\"Paid Toscanini's for two scoops.\",\"outcome\":\"completed\",\"counterparty_did\":\"did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp\",\"amount\":{\"currency\":\"USD\",\"cents\":-9007199254740993}},\"signature\":\"NgKELtZNObpQInPZ2cTK2o8hUAlOYUyXKn5xh0SFMOj/323kekwT5y7aenex/FreWyjvkKJLiYjtEM3V2KXnDw==\"}"
+}

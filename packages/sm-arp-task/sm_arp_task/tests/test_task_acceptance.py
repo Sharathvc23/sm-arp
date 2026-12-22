@@ -9,7 +9,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from sm_arp_task.bounded_json import loads, snapshot
 from sm_arp_task.task_acceptance import (
     EXTENSION,
     artifact,
@@ -35,6 +34,7 @@ from sm_arp import (
     verify_receipt,
     witness_receipt,
 )
+from sm_arp.bounded_json import loads, snapshot
 
 REQUESTER = Identity.from_seed(b"r" * 32)
 PROVIDER = Identity.from_seed(b"p" * 32)

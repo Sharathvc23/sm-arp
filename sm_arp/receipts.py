@@ -32,9 +32,9 @@ from dataclasses import field as dc_field
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, cast
 
-import jcs
 from cryptography.exceptions import InvalidSignature
 
+from . import bounded_json
 from . import pq as _pq
 from ._shape import shape_problem
 from .identity import Signer as ReceiptSigner
@@ -213,8 +213,9 @@ def canonical_bytes(receipt: dict[str, Any], *, include_signature: bool) -> byte
     body = detach_witnesses(receipt)
     if not include_signature:
         body.pop("signature", None)
-    # jcs is untyped (no py.typed); canonicalize returns bytes at runtime.
-    return cast(bytes, jcs.canonicalize(body))
+    # Refuses a number JCS cannot write exactly, and a body beyond the limits
+    # (§6.1): two such bodies could share canonical bytes, and so a signature.
+    return bounded_json.canonicalize(body)
 
 
 def chain_link(receipt: dict[str, Any]) -> str:
@@ -426,6 +427,11 @@ def issue_receipt(
     if extensions:
         receipt["extensions"] = dict(extensions)
 
+    try:
+        bounded_json.check(receipt, allow_floats=True)
+    except ValueError as e:
+        raise ValueError(f"not a valid receipt: {e} (spec §6.1)") from None
+
     if pq_signer is not None:
         # Nested signing (pq-signatures.md §4): the ML-DSA signature goes first, over
         # the body without `signature` and without any entry's `sig`; the Ed25519
@@ -609,6 +615,11 @@ VERIFIER_MODES = ("strict", "tolerant")
 def _check_structure(r: dict[str, Any], *, strict: bool) -> VerifyResult | None:
     if not isinstance(r, dict):
         return VerifyResult(False, "structure", "receipt is not an object")
+    try:
+        # §6.1: only numbers JCS writes exactly, within the size limits.
+        bounded_json.check(r, allow_floats=True)
+    except ValueError as e:
+        return VerifyResult(False, "structure", f"receipt is not portable JSON: {e}")
     for field in _REQUIRED_TOP:
         if field not in r:
             return VerifyResult(False, "structure", f"missing required field {field!r}")

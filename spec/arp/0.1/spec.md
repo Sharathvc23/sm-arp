@@ -229,6 +229,10 @@ The Receipt **MUST** be signed with the issuer agent's Ed25519 private key. The 
 
 For a receipt with no `evidence.witness_signatures` — every receipt an issuer emits, since witnesses are appended later — step 3 is a no-op and `C` is unchanged from earlier drafts of this section; no existing signature is affected.
 
+**Numbers.** JCS writes every number as an IEEE-754 double (RFC 8785 §3.2.2.3). A double holds every integer within ±(2^53 − 1) exactly, and no other integer reliably: 9007199254740993 and 9007199254740992 are written alike, so one signature would cover both, and two receipts that differ in an amount would share a chain link. Every number in a receipt, wherever it appears (`amount.cents`, `machine_payload`, `extensions`, …), that is a whole number **MUST** therefore lie within −9007199254740991 … 9007199254740991, the I-JSON range (RFC 7493 §2.2), however it is written (`1e23` is a whole number). NaN and infinity are not JSON. An issuer **MUST NOT** sign a receipt that breaks this, and a verifier **MUST** reject one, before it checks the signature. Vectors `42` and `43` are a receipt one beyond the range and one at its edge.
+
+**Size.** An issuer **MUST NOT** write a receipt larger than these limits, and a verifier **MAY** reject one that is: 1,048,576 bytes of JSON text, 24 levels of nesting, 20,000 JSON values. A verifier that canonicalizes and hashes whatever it is sent is otherwise open to denial of service. Both reference implementations reject beyond them.
+
 ### 6.2 Signing
 
 1. Sign `C` (as bytes) with Ed25519 using the issuer's private key. The signature is exactly 64 bytes.
@@ -241,7 +245,7 @@ The issuer's public key is derived from `issuer_did` per `spec/0.2/did-key.md` (
 
 A verifier **MUST**:
 
-1. Parse the Receipt JSON.
+1. Parse the Receipt JSON. **MUST** reject the text if an object in it has two members with the same name (RFC 8259 §4 leaves this to the parser): a parser that keeps one of them may keep the one that was not signed, and a reader using another parser sees a different receipt. **MUST** reject a whole number beyond the range of §6.1 as it is parsed, since a parser that reads numbers as doubles has already rounded it. The vectors in `vectors/arp/0.1-json/` hold receipts as JSON text for this step.
 2. Resolve `issuer_did` to a public key using the did:key method. **MUST** reject a key that encodes a point of small order (one of the 14 encodings of the eight points of order 1, 2, 4 or 8) or whose y-coordinate is not below 2^255 - 19 (RFC 8032 §5.1.3): such a key identifies nobody, and one constant signature verifies every message under a small-order key. The same rule applies to every Ed25519 key a verifier resolves from a `did:key` (a witness, a grantor, an attestation authority).
 3. Compute the canonical string `C` per §6.1.
 4. Decode the `signature` base64 to 64 bytes. **MUST** reject if the text is not the canonical encoding of the decoded bytes: standard alphabet, `=` padding, no whitespace, and the unused bits of the last character set to zero (RFC 4648 §3.5). Encoding the decoded bytes again **MUST** reproduce the text exactly. A 64-byte signature otherwise has 16 spellings that decode to the same bytes, and because the signature is inside the bytes a chain link hashes (§6.4), each spelling would give the same receipt a different hash. Vector `30-noncanonical-signature-encoding` is such a receipt.
@@ -482,11 +486,14 @@ A purchase action by a member agent on behalf of a human principal:
 
 - core categories (`purchase`, `message_sent`, `decision_made`, `data_shared`, `record_filed`, `attestation_issued`, `vote_cast`)
 - positive: signature verifies; schema passes; hash chain links
-- negative: forged signature, tampered body, wrong hash chain, oversized `human_summary`, invalid `principal_did`, missing required field, mismatched `reversal_of_receipt_id` issuer (`29`, run with the positive corpus as the originals the verifier holds), a valid signature in a non-canonical base64 spelling (`30`), an issuer key nobody holds (`31`), a `did:key` and a `receipt_id` followed by a line feed (`32`, `33`), an `issued_at` that names no instant (`34`)
+- negative: forged signature, tampered body, wrong hash chain, oversized `human_summary`, invalid `principal_did`, missing required field, mismatched `reversal_of_receipt_id` issuer (`29`, run with the positive corpus as the originals the verifier holds), a valid signature in a non-canonical base64 spelling (`30`), an issuer key nobody holds (`31`), a `did:key` and a `receipt_id` followed by a line feed (`32`, `33`), an `issued_at` that names no instant (`34`), an `amount.cents` one beyond −(2^53 − 1) whose signature also covers its rounded neighbour (`42`)
+- the edge of the number range (§6.1): `amount.cents` of exactly −(2^53 − 1) verifies (`43`)
 - freshness (§3.3): stale and forward-dated `issued_at` (`26`, `27`) and the inclusive window edge (`28`), each carrying a `verifier_now` reference instant; vectors without `verifier_now` are verified after the fact, with no window
 - forward-compat: unknown extension key (tolerant verifier accepts), unknown category (strict rejects, tolerant accepts as `other`)
 - accessibility: receipts with `alt_summaries` for multiple languages, `requires_review=true`
 - jurisdiction: GDPR-tagged data_shared, multi-jurisdiction data_residency
+
+What a parser must refuse cannot be held in a vector whose receipt is already a JSON value. `vectors/arp/0.1-json/` holds receipts as JSON text (`receipt_text`) for §6.3 step 1: two members with the same name, an integer beyond the range of §6.1, and one at its edge; `conformance/arp/test_json_text.py` runs them.
 
 The optional post-quantum signatures extension (§12.4) has its own vectors in `vectors/arp/0.1-pq-signatures/`. They are not part of the corpus above; `conformance.md` §2.1 describes them.
 

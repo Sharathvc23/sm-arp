@@ -18,10 +18,12 @@ import struct
 from pathlib import Path
 
 import base58
+import jcs
 import pytest
 from cryptography.exceptions import InvalidSignature
 
 from sm_arp import Identity, canonical_bytes, pubkey_from_did
+from sm_arp.bounded_json import MAX_SAFE_INTEGER
 from sm_arp.vrp import behavioral_merkle_root
 
 VECTORS = Path(__file__).parent / "vectors"
@@ -108,8 +110,15 @@ def test_rfc8032_s_plus_l_is_rejected() -> None:
 @pytest.mark.parametrize(("hex64", "expected"), RFC8785_NUMBERS)
 def test_rfc8785_appendix_b_numbers(hex64: str, expected: str) -> None:
     value = struct.unpack(">d", bytes.fromhex(hex64))[0]
-    body = canonical_bytes({"n": value}, include_signature=False)
-    assert body == b'{"n":' + expected.encode() + b"}"
+    expected_body = b'{"n":' + expected.encode() + b"}"
+    if value.is_integer() and abs(value) > MAX_SAFE_INTEGER:
+        # A receipt keeps to the I-JSON range (spec §6.1), so canonical_bytes
+        # refuses these; the JCS writer underneath still matches RFC 8785.
+        with pytest.raises(ValueError, match="unsafe_integer"):
+            canonical_bytes({"n": value}, include_signature=False)
+        assert jcs.canonicalize({"n": value}) == expected_body
+        return
+    assert canonical_bytes({"n": value}, include_signature=False) == expected_body
 
 
 def test_rfc8785_key_order_is_by_utf16_code_units() -> None:

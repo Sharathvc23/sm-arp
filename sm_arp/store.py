@@ -27,6 +27,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, ClassVar
 
+from . import bounded_json
 from .receipts import chain_link
 
 _CHAIN_LINK_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
@@ -171,7 +172,7 @@ class ReceiptLog:
             (issuer, rid),
         ).fetchone()
         if row is not None:
-            stored = json.loads(row["receipt_json"])
+            stored = bounded_json.loads(row["receipt_json"], allow_floats=True)
             if chain_link(stored) != link:
                 raise AppendRefused(
                     "rewrite",
@@ -271,7 +272,7 @@ class ReceiptLog:
                 f"SELECT receipt_json FROM receipts {where} ORDER BY issued_at DESC LIMIT ?",
                 (*args, limit),
             ).fetchall()
-        return [json.loads(r["receipt_json"]) for r in rows]
+        return [bounded_json.loads(r["receipt_json"], allow_floats=True) for r in rows]
 
     def list_recent(self, limit: int = 100) -> list[dict[str, Any]]:
         return self._q("", (), limit)

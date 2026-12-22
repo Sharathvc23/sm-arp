@@ -32,6 +32,8 @@ import re
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from .bounded_json import MAX_SAFE_INTEGER
+
 #: ``(value, where) -> why it is wrong``, or ``None`` when it is right. ``where``
 #: is the member's path in the receipt, for the message.
 Check = Callable[[Any, str], "str | None"]
@@ -75,10 +77,14 @@ def _one_of(*allowed: str) -> Check:
 def _integer(value: Any, where: str) -> str | None:
     """A JSON Schema ``integer``: a whole number, however the JSON text spelled it
     (``5`` and ``5.0`` are the same number and canonicalize to the same bytes).
-    ``true`` and ``false`` are not numbers."""
+    ``true`` and ``false`` are not numbers. It lies within ±(2^53 - 1), the
+    integers an IEEE-754 double holds exactly: beyond them two integers can share
+    canonical bytes, and so a signature (spec §6.1)."""
     if isinstance(value, bool):
         return f"{where} is not an integer"
     if isinstance(value, int) or (isinstance(value, float) and value.is_integer()):
+        if abs(value) > MAX_SAFE_INTEGER:
+            return f"{where} is outside -(2^53 - 1) .. 2^53 - 1"
         return None
     return f"{where} is not an integer"
 

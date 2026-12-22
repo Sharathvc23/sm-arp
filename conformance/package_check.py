@@ -83,7 +83,7 @@ def check_core(core_wheel: Path) -> None:
         names = archive.namelist()
         if any(n.startswith(("nanda/", "conformance/", "arp_cli/", "sm_arp_task/")) for n in names):
             raise SystemExit("sm-arp wheel contains development or unrelated packages")
-        if any(n.startswith(CORE_FORBIDDEN) or n == "sm_arp/bounded_json.py" for n in names):
+        if any(n.startswith(CORE_FORBIDDEN) for n in names):
             raise SystemExit("sm-arp wheel contains task-profile code")
         if "sm_arp/py.typed" not in names:
             raise SystemExit("sm-arp wheel is missing the typing marker")
