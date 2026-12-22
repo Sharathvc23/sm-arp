@@ -31,7 +31,7 @@
     "sm_arp/currencies.py": "sha256:3c565781b1d44646fb666bd1b0709aa9e215c256f644d73981f93c8416f2ce24",
     "sm_arp/identity.py": "sha256:aa321d252c11858269419cf7d2795d05d6ac3fa93207bbfc28706d0cc78e037e",
     "sm_arp/pq.py": "sha256:4b6b53627d2b8197e62f604332e608457ae9b2685833baf0c407b533aedb3bee",
-    "sm_arp/receipts.py": "sha256:7fa673d4fe7891de4644b7a0212caea9af45385bd928046664743b0909fe575d",
+    "sm_arp/receipts.py": "sha256:4bd649d62967162d73c2afe4b4c367fcd1b846251f233ad4b17b4db731f4c905",
     "sm_arp/store.py": "sha256:db851d812a3560a80d84ff10dbe53dda40f4df4dfebba36cb75ebdbf65be0a9b",
     "sm_arp/timestamps.py": "sha256:c8efb3d5f6958fa11d65dc114a75462ca84f4ea8ab2045a70876a2fca6df87e9",
     "sm_arp/vrp.py": "sha256:1f8e873ff8345a64490067f6e87af7c03588ae16cbf2ff3e97de86f5be194b15",

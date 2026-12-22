@@ -421,13 +421,32 @@ def test_unknown_top_level_member_strict_rejects_tolerant_accepts() -> None:
 
 def test_extensions_are_the_sanctioned_carrier_not_unknown_members() -> None:
     issuer = Identity.generate()
-    r = issue_receipt(
-        issuer, principal_did=issuer.did, action=_action(), composition={"x": 1}
-    )  # `composition` is not a §3.2 member either
-    assert verify_receipt(r, mode="strict").stage == "structure"
     r = issue_receipt(issuer, principal_did=issuer.did, action=_action())
     r["extensions"] = {"acme.example.workflow-id": "WF-1"}
     assert verify_receipt(r, mode="strict").stage == "signature"  # structure accepted
+
+
+@pytest.mark.parametrize("value", [{"x": 1}, ["x"], "x", 1, True])
+def test_issue_refuses_a_composition_member(value: Any) -> None:
+    """``composition`` is not a receipt member (§3.2): a strict verifier rejects any
+    receipt that carries one, so issuing one is refused, not signed."""
+    issuer = Identity.generate()
+    with pytest.raises(ValueError, match="composition is not a receipt member"):
+        issue_receipt(issuer, principal_did=issuer.did, action=_action(), composition=value)
+
+
+@pytest.mark.parametrize("value", [None, {}, [], ""])
+def test_issue_leaves_an_empty_composition_out(value: Any) -> None:
+    issuer = Identity.from_seed(b"c" * 32)
+    kw: dict[str, Any] = {
+        "principal_did": issuer.did,
+        "action": _action(),
+        "receipt_id": "1d2e3f40-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+        "issued_at": "2026-12-11T00:00:00Z",
+    }
+    r = issue_receipt(issuer, composition=value, **kw)
+    assert r == issue_receipt(issuer, **kw) and "composition" not in r
+    assert verify_receipt(r, mode="strict").ok
 
 
 @pytest.mark.parametrize("mode", ["Strict", "lenient", "", "permissive"])
