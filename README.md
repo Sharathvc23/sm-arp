@@ -88,6 +88,21 @@ modes. Tolerant mode forgives two things only: a top-level member and a category
 version does not know. `issue_receipt` raises `ValueError` rather than sign a receipt
 the structure stage would reject.
 
+To record where an action happened, or to annotate a receipt for assistive tooling,
+pass the §8 and §9 objects to `issue_receipt`; both are signed with the rest:
+
+```python
+r = issue_receipt(
+    me,
+    principal_did=me.did,
+    action=build_action(category="data_shared", human_summary="shared my calendar"),
+    jurisdiction={"principal_residence": "US-CA", "action_locus": "DE-BY",
+                  "data_residency": ["DE"], "applicable_regimes": ["gdpr"]},
+    accessibility={"summary_language": "en",
+                   "alt_summaries": [{"lang": "de", "summary": "Kalender geteilt"}]},
+)
+```
+
 The receipt logs are append-only. `IssuerLog` (an issuer's own log) refuses a receipt
 that rewrites one it holds, forks the chain, or does not extend the issuer's current
 head. `AgencyLog` (a principal's log, which holds partial chains) refuses rewrites and

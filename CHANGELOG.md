@@ -21,6 +21,12 @@ byte-for-byte unchanged. Task-profile changes are recorded in
   `arp-task` and `arp-status` commands come with that package. No published release
   contained them in `sm-arp`, so there is no compatibility shim.
 - `sm-arp` no longer depends on `jsonschema`. Only the task profiles used it.
+- `issue_receipt` takes `jurisdiction=` (§8) and `accessibility=` (§9). The receipt
+  always carried both, and the verifier and schemas checked them, but writing them
+  meant assembling and signing the receipt by hand. They are copied into the signed
+  body; a member or value their schemas reject is refused with `ValueError`, and an
+  empty object is left out, as for `evidence`. No wire change: a receipt issued
+  without them is byte-for-byte what it was.
 - Add `sm_arp/tests/test_core_boundary.py`. It requires `sm_arp` to contain only
   receipt-core modules, forbids imports of `sm_arp_task` or `jsonschema`, and checks
   that `import sm_arp` loads neither.
@@ -34,6 +40,8 @@ byte-for-byte unchanged. Task-profile changes are recorded in
   `schemas/arp`. It now also exports `keyFromDid`, `publicKey`, `verifyBytes`,
   `need`, `Invalid`, `LIMITS`, `snapshot`, `checkReceipt`, `checkAuthority`,
   `instant`, `micros`, `dateMicros` and `arpTime`.
+- `IssueOptions` types `jurisdiction` and `accessibility`, so `issueReceipt` takes
+  them like the Python `issue_receipt`; both are signed and schema-checked.
 - Its install smoke check installs `@stellarminds/sm-arp` alone, issues, verifies and
   witnesses a receipt, and fails if the tarball carries task code or schemas.
 
