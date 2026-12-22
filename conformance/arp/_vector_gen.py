@@ -1294,6 +1294,111 @@ def vector_46_amount_in_yen() -> None:
     )
 
 
+# edwards25519 group order (RFC 8032 §5.1).
+GROUP_ORDER = 2**252 + 27742317777372353535851937790883648493
+#: The encoding of a point of order 8 (one of the small-order encodings of §6.3).
+ORDER_8_POINT = bytes.fromhex("26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05")
+
+
+def _issuer_scalar() -> int:
+    """The issuer's secret scalar a (RFC 8032 §5.1.5), from its public seed."""
+    h = bytearray(hashlib.sha512(ISSUER_SEED).digest()[:32])
+    h[0] &= 248
+    h[31] &= 127
+    h[31] |= 64
+    return int.from_bytes(h, "little")
+
+
+def _zero_nonce_signature(message: bytes) -> bytes:
+    """What a signer whose nonce r is 0 writes: R = the identity point, S = k*a.
+    It satisfies [S]B = R + [k]A, and it hands out a = S / k mod L."""
+    r_point = bytes([1]) + bytes(31)
+    k = int.from_bytes(hashlib.sha512(r_point + ISSUER_PK + message).digest(), "little")
+    s = (k % GROUP_ORDER) * _issuer_scalar() % GROUP_ORDER
+    return r_point + s.to_bytes(32, "little")
+
+
+def vector_47_signature_r_is_identity() -> None:
+    r = base_receipt(
+        receipt_id="47474747-4747-4747-8747-474747474747",
+        issued_at="2026-05-21T21:45:00Z",
+        category="message_sent",
+        human_summary="Sent the signed contract to the counterparty.",
+    )
+    r["action"]["counterparty_did"] = COUNTERPARTY_DID
+    signature = _zero_nonce_signature(signing_bytes(r))
+    r["signature"] = base64.b64encode(signature).decode("ascii")
+    emit(
+        "47-signature-r-is-identity",
+        "Signed by the issuer with a nonce of zero: R is the identity point and "
+        "S = k*a mod L, which satisfies the Ed25519 equation. Such a signature hands "
+        "out the issuer's secret scalar (a = S/k mod L), and some libraries accept "
+        "it while others refuse it. A conforming verifier MUST reject an R of small "
+        "order.",
+        "spec.md §6.3 step 5",
+        "signature_fail",
+        r,
+    )
+
+
+def vector_48_signature_r_of_order_8() -> None:
+    r = _message_receipt(
+        receipt_id="48484848-4848-4848-8848-484848484848",
+        issued_at="2026-05-21T21:45:00Z",
+        human_summary="Sent the signed contract to the counterparty.",
+    )
+    signature = base64.b64decode(r["signature"])
+    r["signature"] = base64.b64encode(ORDER_8_POINT + signature[32:]).decode("ascii")
+    emit(
+        "48-signature-r-of-order-8",
+        "The signature's R is a point of order 8. No signature with such an R "
+        "satisfies the cofactorless equation, but a verifier that multiplies by the "
+        "cofactor can accept one. A conforming verifier MUST reject an R of small "
+        "order.",
+        "spec.md §6.3 step 5",
+        "signature_fail",
+        r,
+    )
+
+
+def vector_49_signature_s_not_reduced() -> None:
+    r = _message_receipt(
+        receipt_id="49494949-4949-4949-8949-494949494949",
+        issued_at="2026-05-21T21:45:00Z",
+        human_summary="Sent the signed contract to the counterparty.",
+    )
+    signature = base64.b64decode(r["signature"])
+    s = int.from_bytes(signature[32:], "little") + GROUP_ORDER
+    r["signature"] = base64.b64encode(signature[:32] + s.to_bytes(32, "little")).decode("ascii")
+    emit(
+        "49-signature-s-not-reduced",
+        "A valid signature with L added to its S. A verifier that reduces S modulo "
+        "L accepts it, so the receipt would have two signatures and two chain links "
+        "(§6.4). A conforming verifier MUST reject an S that is not below L.",
+        "spec.md §6.3 step 5",
+        "signature_fail",
+        r,
+    )
+
+
+def vector_50_issuer_key_not_on_curve() -> None:
+    off_curve = (2).to_bytes(32, "little")  # y = 2: no x satisfies the curve equation
+    r = _message_receipt(
+        receipt_id="50505050-5050-4050-8050-505050505050",
+        issued_at="2026-05-21T21:45:00Z",
+        human_summary="Agreed to the terms on behalf of the principal.",
+    )
+    r["issuer_did"] = did_key_from_pubkey(off_curve)
+    emit(
+        "50-issuer-key-not-on-curve",
+        "issuer_did encodes y = 2, for which no point of edwards25519 exists: the "
+        "did:key names nobody. A conforming verifier MUST refuse to resolve it.",
+        "spec.md §6.3 step 2",
+        "signature_fail",
+        r,
+    )
+
+
 def main() -> int:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     print(f"Generating ARP v0.1 conformance vectors in {OUTPUT_DIR}\n")
@@ -1346,8 +1451,12 @@ def main() -> int:
     vector_44_currency_not_iso_4217()
     vector_45_currency_is_a_metal()
     vector_46_amount_in_yen()
+    vector_47_signature_r_is_identity()
+    vector_48_signature_r_of_order_8()
+    vector_49_signature_s_not_reduced()
+    vector_50_issuer_key_not_on_curve()
 
-    print("\nDone. 46 vectors generated.")
+    print("\nDone. 50 vectors generated.")
     return 0
 
 

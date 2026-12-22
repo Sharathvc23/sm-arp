@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+### Wire: one Ed25519 rule
+
+A change to `arp/0.1` and `arp/0.2` (spec §6.3; issue #58).
+
+- **A signature's `R` must be a point of more than small order, and its `S` below L.**
+  OpenSSL accepts a signature whose `R` is the identity point, which is what a signer
+  with a zero nonce writes (and which reveals its key); libsodium refuses it. Both
+  SDKs now check `R` and `S` before the equation, for receipts, witnesses, VRP
+  attestations and corroboration: `sm_arp.identity.verify_ed25519` and
+  `ed25519_signature_problem` in Python, `verifyBytes` in Node.
+- **A `did:key` must decode to a point of the curve.** `pubkey_from_did` and Node's
+  `keyFromDid` refused small-order keys and y >= p; an encoding with no point (y = 2,
+  for one) now fails too, instead of resolving to a key no signature verifies under.
+- `sm-arp-task` still verifies its own evaluator and status signatures with
+  `cryptography` directly, while it supports `sm-arp` 0.9.0; it adopts the rule when it
+  requires the next `sm-arp`.
+
 ### Wire: currencies are ISO 4217 currencies
 
 A change to `arp/0.1` and `arp/0.2` (spec §4.2; issue #57).

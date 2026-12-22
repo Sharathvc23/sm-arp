@@ -29,15 +29,41 @@ function base58(bytes: Uint8Array): string {
   }
   return result;
 }
+const P = 2n ** 255n - 19n;
+// The order of the edwards25519 base point (RFC 8032 §5.1).
+const L = 2n ** 252n + 27742317777372353535851937790883648493n;
+function powmod(base: bigint, exp: bigint, mod: bigint): bigint {
+  let result = 1n;
+  base %= mod;
+  while (exp > 0n) {
+    if (exp & 1n) result = (result * base) % mod;
+    base = (base * base) % mod;
+    exp >>= 1n;
+  }
+  return result;
+}
+const D = (((-121665n * powmod(121666n, P - 2n, P)) % P) + P) % P;
+const SQRT_MINUS_ONE = powmod(2n, (P - 1n) / 4n, P);
+const little = (bytes: Uint8Array): bigint =>
+  BigInt("0x" + (Buffer.from(bytes).reverse().toString("hex") || "0"));
+// Spec §6.3: a key, or a signature's R, is a point of edwards25519 (y < p, an x
+// for y, x = 0 only with a clear sign bit; RFC 8032 §5.1.3) of more than small order.
+function isPoint(raw: Uint8Array): boolean {
+  const y = Buffer.from(raw);
+  const sign = y[31] >> 7;
+  y[31] &= 127;
+  if (SMALL.has(y.toString("hex"))) return false;
+  const v = little(y);
+  if (v >= P) return false;
+  const x2 =
+    (((((v * v - 1n) % P) + P) % P) * powmod(D * v * v + 1n, P - 2n, P)) % P;
+  let x = powmod(x2, (P + 3n) / 8n, P);
+  if ((x * x - x2) % P !== 0n) x = (x * SQRT_MINUS_ONE) % P;
+  return (x * x - x2) % P === 0n && !(x === 0n && sign === 1);
+}
 export function publicKey(raw: Uint8Array): KeyObject {
   need(raw.length === 32, "invalid_key");
-  const y = Buffer.from(raw);
-  y[31] &= 127;
-  need(!SMALL.has(y.toString("hex")), "invalid_key");
-  need(
-    BigInt("0x" + Buffer.from(y).reverse().toString("hex")) < 2n ** 255n - 19n,
-    "invalid_key",
-  );
+  need(isPoint(raw), "invalid_key");
   return createPublicKey({
     key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), raw]),
     format: "der",
@@ -124,6 +150,9 @@ export function verifyBytes(
   return (
     raw.length === 64 &&
     raw.toString("base64") === signature &&
+    // Spec §6.3 step 5: R a point of more than small order, S below L.
+    isPoint(raw.subarray(0, 32)) &&
+    little(raw.subarray(32)) < L &&
     verify(null, bytes, key, raw)
   );
 }

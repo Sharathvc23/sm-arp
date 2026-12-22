@@ -70,7 +70,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
-from .identity import did_from_sk, pubkey_from_did
+from .identity import did_from_sk, pubkey_from_did, verify_ed25519
 from .receipts import b64decode_canonical, canonical_bytes
 
 _ED25519_MULTICODEC = b"\xed\x01"
@@ -655,7 +655,7 @@ def is_corroborated(receipt: dict[str, Any]) -> bool:
         if not isinstance(signature, str) or len(signature) > _MAX_SIGNATURE_CHARS:
             continue
         try:
-            key.verify(b64decode_canonical(signature), payload)
+            verify_ed25519(key, b64decode_canonical(signature), payload)
             return True
         except (InvalidSignature, ValueError, TypeError, binascii.Error):
             continue
@@ -1056,7 +1056,8 @@ def verify_attestation(
         if not isinstance(signature, str) or len(signature) > _MAX_SIGNATURE_CHARS:
             raise ValueError("signature is not a base64 Ed25519 signature")
         pubkey = pubkey_from_did_key(str(att.get("attested_by", "")))
-        Ed25519PublicKey.from_public_bytes(pubkey).verify(
+        verify_ed25519(
+            Ed25519PublicKey.from_public_bytes(pubkey),
             b64decode_canonical(signature),
             jcs.canonicalize(claim),
         )
