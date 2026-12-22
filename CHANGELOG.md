@@ -10,9 +10,10 @@ A change to `arp/0.1` and `arp/0.2` (spec §6.1, §6.3; issues #56, #59).
   numbers as doubles, so `amount.cents = 9007199254740993` and `9007199254740992`
   canonicalized to the same bytes and one signature verified both. `issue_receipt`
   now raises `ValueError` for such a receipt, `verify_receipt` rejects it at stage
-  `structure`, and `canonical_bytes` refuses it whatever `jcs` version is installed.
-  The same holds for size limits of 1 MiB, nesting depth 24 and 20,000 values. The
-  TypeScript SDK already behaved this way.
+  `structure`, and `verify_signature` refuses it whatever `jcs` version is
+  installed. The same holds for size limits of 1 MiB, nesting depth 24 and 20,000
+  values. The TypeScript SDK already behaved this way. `canonical_bytes` itself is
+  unchanged: other packages canonicalize their own objects with it.
 - **`sm_arp.bounded_json`** moves from `sm-arp-task` into the core: `loads` (bounded,
   duplicate member names refused), `loads_document` (duplicates refused, no size
   limit, for files and logs holding many receipts), `check`, `canonicalize` and

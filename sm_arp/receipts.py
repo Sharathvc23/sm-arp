@@ -32,6 +32,7 @@ from dataclasses import field as dc_field
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, cast
 
+import jcs
 from cryptography.exceptions import InvalidSignature
 
 from . import bounded_json
@@ -213,9 +214,10 @@ def canonical_bytes(receipt: dict[str, Any], *, include_signature: bool) -> byte
     body = detach_witnesses(receipt)
     if not include_signature:
         body.pop("signature", None)
-    # Refuses a number JCS cannot write exactly, and a body beyond the limits
-    # (§6.1): two such bodies could share canonical bytes, and so a signature.
-    return bounded_json.canonicalize(body)
+    # jcs is untyped (no py.typed); canonicalize returns bytes at runtime. The
+    # limits of §6.1 are applied where a receipt is issued and verified, not here:
+    # callers canonicalize objects other than receipts with this function too.
+    return cast(bytes, jcs.canonicalize(body))
 
 
 def chain_link(receipt: dict[str, Any]) -> str:
@@ -747,6 +749,9 @@ def _verify_ed25519(r: dict[str, Any]) -> VerifyResult:
     except Exception as e:
         return VerifyResult(False, "signature", f"signature not base64: {e}")
     try:
+        # §6.1: a number JCS cannot write exactly has no canonical bytes of its own;
+        # two receipts differing in it would share this signature.
+        bounded_json.check(r, allow_floats=True)
         canonical = canonical_bytes(r, include_signature=False)
     except _CANONICALIZATION_ERRORS as e:
         return VerifyResult(False, "signature", f"receipt cannot be canonicalized: {e}")

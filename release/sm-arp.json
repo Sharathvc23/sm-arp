@@ -30,7 +30,7 @@
     "sm_arp/cosign.py": "sha256:1651af4112a9a51e037c08893848ab9b2dc43a725e39273ab2f945bf4a27952d",
     "sm_arp/identity.py": "sha256:c6deab023634a0b22f72b13fd24b0fca0df5d22d6ecad9a9d713e3431510fa10",
     "sm_arp/pq.py": "sha256:4b6b53627d2b8197e62f604332e608457ae9b2685833baf0c407b533aedb3bee",
-    "sm_arp/receipts.py": "sha256:3cbee0d28d79ce078e7f85715f7e16996819974cb6ba402b983be38d5d9bc347",
+    "sm_arp/receipts.py": "sha256:d5ce47b60ed2a240372ae7f8e022a98e5e0f9c519ff02ca6f6606b8895e8a431",
     "sm_arp/store.py": "sha256:db851d812a3560a80d84ff10dbe53dda40f4df4dfebba36cb75ebdbf65be0a9b",
     "sm_arp/timestamps.py": "sha256:c8efb3d5f6958fa11d65dc114a75462ca84f4ea8ab2045a70876a2fca6df87e9",
     "sm_arp/vrp.py": "sha256:28675c2e34c4ce1491f96cec719bef4fd2262f2130ee9c462b4dde46b1f63f6b",
