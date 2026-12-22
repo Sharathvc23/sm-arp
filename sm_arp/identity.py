@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 import base58
+from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import (
     Ed25519PrivateKey,
     Ed25519PublicKey,
@@ -35,6 +36,29 @@ _SMALL_ORDER_Y = frozenset(
     )
 )
 _FIELD_PRIME = 2**255 - 19
+#: The order of the edwards25519 base point (RFC 8032 §5.1).
+_GROUP_ORDER = 2**252 + 27742317777372353535851937790883648493
+_D = -121665 * pow(121666, -1, _FIELD_PRIME) % _FIELD_PRIME
+_SQRT_MINUS_ONE = pow(2, (_FIELD_PRIME - 1) // 4, _FIELD_PRIME)
+
+
+def _point_problem(encoded: bytes) -> str | None:
+    """Why the 32 bytes do not encode an edwards25519 point usable in a signature
+    or a key, or ``None`` (RFC 8032 §5.1.3, spec §6.3): y below p, an x that
+    exists for it (with x = 0 only for a clear sign bit), and not of small order."""
+    if bytes(encoded[:31]) + bytes([encoded[31] & 0x7F]) in _SMALL_ORDER_Y:
+        return "is a small-order point"
+    y = int.from_bytes(encoded, "little") & ((1 << 255) - 1)
+    if y >= _FIELD_PRIME:
+        return "is not canonically encoded (y >= p)"
+    p = _FIELD_PRIME
+    x2 = (y * y - 1) * pow(_D * y * y + 1, p - 2, p) % p
+    x = pow(x2, (p + 3) // 8, p)
+    if (x * x - x2) % p:
+        x = x * _SQRT_MINUS_ONE % p
+    if (x * x - x2) % p or (x == 0 and encoded[31] >> 7):
+        return "is not a point of the curve"
+    return None
 
 
 def ed25519_key_problem(public_key: bytes) -> str | None:
@@ -43,15 +67,46 @@ def ed25519_key_problem(public_key: bytes) -> str | None:
     Refused: anything but 32 bytes; an encoding of a small-order point (it
     identifies nobody, and a constant signature verifies every message under
     it); a y-coordinate that is not below the field prime (RFC 8032 §5.1.3 makes
-    decoding fail; some libraries reduce it instead, so verifiers would disagree).
+    decoding fail; some libraries reduce it instead, so verifiers would disagree);
+    a y-coordinate with no point on the curve (it names nobody either).
     """
     if len(public_key) != 32:
         return f"an Ed25519 public key is 32 bytes, got {len(public_key)}"
-    if bytes(public_key[:31]) + bytes([public_key[31] & 0x7F]) in _SMALL_ORDER_Y:
+    problem = _point_problem(public_key)
+    if problem == "is a small-order point":
         return "Ed25519 public key is a small-order point; it identifies nobody"
-    if int.from_bytes(public_key, "little") & ((1 << 255) - 1) >= _FIELD_PRIME:
-        return "Ed25519 public key is not canonically encoded (y >= p)"
+    if problem is not None:
+        return f"Ed25519 public key {problem}"
     return None
+
+
+def ed25519_signature_problem(signature: bytes) -> str | None:
+    """Why a 64-byte Ed25519 signature is refused before the equation is checked,
+    or ``None`` (spec §6.3 step 5): its R must be a point of the curve and not of
+    small order, and its S must be below the group order L. Libraries differ on
+    each of these, so without them one receipt verifies in one implementation and
+    not in another; an R of order 1 also reveals the signer's key."""
+    if len(signature) != 64:
+        return f"an Ed25519 signature is 64 bytes, got {len(signature)}"
+    if int.from_bytes(signature[32:], "little") >= _GROUP_ORDER:
+        return "Ed25519 signature S is not below the group order"
+    problem = _point_problem(signature[:32])
+    if problem is not None:
+        return f"Ed25519 signature R {problem}"
+    return None
+
+
+def verify_ed25519(key: Ed25519PublicKey, signature: bytes, data: bytes) -> None:
+    """Verify ``signature`` over ``data`` under ``key`` by the one rule of spec
+    §6.3: the key and R are points of the curve and not of small order, S < L,
+    and [S]B = R + [k]A (cofactorless, as RFC 8032 §5.1.7 computes it). Raises
+    ``cryptography.exceptions.InvalidSignature`` otherwise."""
+    if (
+        ed25519_key_problem(key.public_bytes_raw()) is not None
+        or ed25519_signature_problem(signature) is not None
+    ):
+        raise InvalidSignature
+    key.verify(signature, data)
 
 
 def gen_key() -> bytes:

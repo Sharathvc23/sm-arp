@@ -26,6 +26,7 @@ from cryptography.exceptions import InvalidSignature
 
 from conformance.arp import (
     _canonical_bytes_for_signing,
+    _ed25519_signature_problem,
     _pubkey_from_did,
     compute_chain_link,
     verify_receipt,
@@ -134,6 +135,8 @@ def witness_verifies(receipt: dict[str, Any], entry: object) -> bool:
         raw = base64.b64decode(signature, validate=True)
         if base64.b64encode(raw).decode("ascii") != signature:
             return False
+        if len(raw) != 64 or _ed25519_signature_problem(raw) is not None:
+            return False  # §6.3 step 5 applies to a witness signature too
         _pubkey_from_did(did).verify(raw, _canonical_bytes_for_signing(receipt))
     except (InvalidSignature, ValueError, TypeError):
         return False

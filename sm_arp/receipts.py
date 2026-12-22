@@ -39,7 +39,7 @@ from . import bounded_json
 from . import pq as _pq
 from ._shape import shape_problem
 from .identity import Signer as ReceiptSigner
-from .identity import pubkey_from_did
+from .identity import ed25519_signature_problem, pubkey_from_did, verify_ed25519
 from .pq import PQ_EXTENSION_KEY, PQKeyResolver
 from .timestamps import in_utc_range
 
@@ -748,6 +748,9 @@ def _verify_ed25519(r: dict[str, Any]) -> VerifyResult:
         sig = b64decode_canonical(signature)
     except Exception as e:
         return VerifyResult(False, "signature", f"signature not base64: {e}")
+    problem = ed25519_signature_problem(sig)
+    if problem is not None:
+        return VerifyResult(False, "signature", problem)
     try:
         # §6.1: a number JCS cannot write exactly has no canonical bytes of its own;
         # two receipts differing in it would share this signature.
@@ -756,7 +759,7 @@ def _verify_ed25519(r: dict[str, Any]) -> VerifyResult:
     except _CANONICALIZATION_ERRORS as e:
         return VerifyResult(False, "signature", f"receipt cannot be canonicalized: {e}")
     try:
-        pubkey.verify(sig, canonical)
+        verify_ed25519(pubkey, sig, canonical)
     except InvalidSignature:
         return VerifyResult(False, "signature", "Ed25519 signature does not verify")
     return VerifyResult.accepted()

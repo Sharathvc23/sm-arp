@@ -284,12 +284,46 @@ def _pubkey_from_did(did_key: object) -> Ed25519PublicKey:
     if base58.b58encode(decoded).decode("ascii") != body:
         raise ValueError("issuer_did is not the canonical spelling of its key")
     pubkey32 = decoded[2:]
-    masked = pubkey32[:31] + bytes([pubkey32[31] & 0x7F])
-    if masked in _ED25519_SMALL_ORDER_Y:
-        raise ValueError("issuer_did is a small-order Ed25519 point; it identifies nobody")
-    if int.from_bytes(masked, "little") >= 2**255 - 19:
-        raise ValueError("issuer_did is not a canonical Ed25519 encoding (y >= p)")
+    problem = _ed25519_point_problem(pubkey32)
+    if problem is not None:
+        raise ValueError(f"issuer_did {problem}")
     return Ed25519PublicKey.from_public_bytes(pubkey32)
+
+
+_P = 2**255 - 19
+#: The order of the edwards25519 base point (RFC 8032 §5.1).
+_L = 2**252 + 27742317777372353535851937790883648493
+_EDWARDS_D = -121665 * pow(121666, -1, _P) % _P
+
+
+def _ed25519_signature_problem(signature: bytes) -> str | None:
+    """§6.3 step 5: R a point of the curve and not of small order, S below L. A
+    library may accept either; the cofactorless equation is then exact."""
+    r_problem = _ed25519_point_problem(signature[:32])
+    if r_problem is not None:
+        return f"signature R {r_problem}"
+    if int.from_bytes(signature[32:], "little") >= _L:
+        return "signature S is not below L"
+    return None
+
+
+def _ed25519_point_problem(encoded: bytes) -> str | None:
+    """Why 32 bytes are not a point a key or a signature's R may be (§6.3): one of
+    the small-order encodings, y >= p, or no x on the curve for y (RFC 8032
+    §5.1.3, x = 0 only with a clear sign bit). ``None`` when they are."""
+    masked = encoded[:31] + bytes([encoded[31] & 0x7F])
+    if masked in _ED25519_SMALL_ORDER_Y:
+        return "is a small-order Ed25519 point; it identifies nobody"
+    y = int.from_bytes(masked, "little")
+    if y >= _P:
+        return "is not a canonical Ed25519 encoding (y >= p)"
+    x2 = (y * y - 1) * pow(_EDWARDS_D * y * y + 1, _P - 2, _P) % _P
+    x = pow(x2, (_P + 3) // 8, _P)
+    if (x * x - x2) % _P:
+        x = x * pow(2, (_P - 1) // 4, _P) % _P
+    if (x * x - x2) % _P or (x == 0 and encoded[31] >> 7):
+        return "is not a point of edwards25519"
+    return None
 
 
 def _canonical_issuer(did_key: object) -> bool:
@@ -349,6 +383,9 @@ def verify_signature(receipt: dict[str, Any]) -> VerificationResult:
         return VerificationResult(
             False, "signature", f"receipt cannot be canonicalized: {e}", classical_ok=False
         )
+    sig_problem = _ed25519_signature_problem(sig_bytes)
+    if sig_problem is not None:
+        return VerificationResult(False, "signature", sig_problem, classical_ok=False)
     try:
         pubkey.verify(sig_bytes, canonical)
     except InvalidSignature:

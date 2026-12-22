@@ -1,0 +1,25 @@
+{
+  "id": "50-issuer-key-not-on-curve",
+  "description": "issuer_did encodes y = 2, for which no point of edwards25519 exists: the did:key names nobody. A conforming verifier MUST refuse to resolve it.",
+  "spec_ref": "spec.md §6.3 step 2",
+  "expected_outcome": "signature_fail",
+  "verifier_mode": "strict",
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE="
+  },
+  "receipt": {
+    "version": "arp/0.1",
+    "receipt_id": "50505050-5050-4050-8050-505050505050",
+    "issuer_did": "did:key:z6Mkeb4rtEhc8DUtvt5ehaVjdx3TLbQPpnTArkXhqfb1Mq75",
+    "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+    "issued_at": "2026-05-21T21:45:00Z",
+    "action": {
+      "category": "message_sent",
+      "human_summary": "Agreed to the terms on behalf of the principal.",
+      "outcome": "completed",
+      "counterparty_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp"
+    },
+    "signature": "qULUhlMH8c7QP3Jw6b8WG3qHl/LtjSAZ7a6A4JsIxiUNVNI1UIb1eALvlFvOoy68tjeLAYu2XWUx6o93snPZCA=="
+  }
+}

@@ -5,6 +5,14 @@ fluid working draft until v0.1 RC: changes accumulate here against the latest `m
 
 ## Unreleased — key rule for verifiers; neutral badge path
 
+- **§6.3: one Ed25519 rule** (issue #58). Step 2 now also refuses a `did:key` that
+  does not decode to a point of the curve. Step 5 states the check exactly: `R` decodes
+  to a point that is not of small order, `S` is below L, and the equation is the
+  cofactorless one of RFC 8032 §5.1.7. Before, a signature written with a zero nonce
+  (`R` the identity point) verified in the Python library, which delegates to OpenSSL,
+  and is refused by libsodium. Vectors `47-signature-r-is-identity`,
+  `48-signature-r-of-order-8`, `49-signature-s-not-reduced` and
+  `50-issuer-key-not-on-curve`; the corpus is 50 vectors.
 - **§4.2: an amount is money in an ISO 4217 currency** (issue #57). `amount.currency`
   was any three capital letters, so `BTC` passed. It is now a code from
   [`iso4217.json`](iso4217.json), the currencies of ISO 4217 List One (published
@@ -13,7 +21,7 @@ fluid working draft until v0.1 RC: changes accumulate here against the latest `m
   currency's ISO 4217 minor unit (0 for JPY, 3 for KWD), which is what it always
   meant; a finer price belongs in `machine_payload`. No `arp/0.3`, no new amount
   shape. Vectors `44-currency-not-iso-4217`, `45-currency-is-a-metal` and
-  `46-amount-in-yen`; the corpus is 46 vectors.
+  `46-amount-in-yen`.
 - **§6.1, §6.3: a signature commits to every number, and to one reading of the text**
   (issues #56, #59). JCS writes numbers as doubles, so an `amount.cents` beyond
   ±(2^53 − 1) shared its canonical bytes, and its signature, with a neighbouring

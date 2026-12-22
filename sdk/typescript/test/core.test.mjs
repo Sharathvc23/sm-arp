@@ -277,3 +277,26 @@ test("an amount is in an ISO 4217 currency", () => {
   for (const currency of ["BTC", "ETH", "XAU", "XTS", "XXX", "usd"])
     assert.throws(() => issue(currency), { message: "receipt_structure" });
 });
+test("one Ed25519 rule: R and the key are points of more than small order, S < L", () => {
+  for (const [id, keyOk] of [
+    ["47-signature-r-is-identity", true],
+    ["48-signature-r-of-order-8", true],
+    ["49-signature-s-not-reduced", true],
+    ["50-issuer-key-not-on-curve", false],
+  ]) {
+    const r = read(`vectors/arp/0.1/${id}.json`).receipt;
+    assert.equal(verifySignature(r), false, id);
+    if (keyOk) keyFromDid(r.issuer_did);
+    else
+      assert.throws(() => keyFromDid(r.issuer_did), { message: "invalid_key" });
+  }
+  for (let i = 0; i < 50; i++) {
+    const signer = new Identity();
+    const message = Buffer.from(`message ${i}`);
+    const signature = Buffer.from(signer.sign(message)).toString("base64");
+    assert.equal(
+      core.verifyBytes(keyFromDid(signer.did), message, signature),
+      true,
+    );
+  }
+});
