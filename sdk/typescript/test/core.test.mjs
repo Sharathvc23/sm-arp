@@ -93,6 +93,46 @@ test("a receipt issued here verifies, chains and takes a witness", () => {
   const tampered = { ...r, action: { ...r.action, human_summary: "x" } };
   assert.equal(verifySignature(tampered), false);
 });
+test("jurisdiction and accessibility are signed and schema-checked", () => {
+  const principal = new Identity(Buffer.alloc(32, "j"));
+  const base = {
+    principal_did: principal.did,
+    issued_at: "2026-12-11T00:00:00Z",
+    action: {
+      category: "appointment_booked",
+      human_summary: "Booked a visit",
+      outcome: "completed",
+    },
+  };
+  const r = issueReceipt(principal, {
+    ...base,
+    jurisdiction: { principal_residence: "US-CA", action_locus: "DE-BY" },
+    accessibility: { summary_language: "en", requires_review: false },
+  });
+  checkReceipt(r);
+  assert.deepEqual(r.jurisdiction, {
+    principal_residence: "US-CA",
+    action_locus: "DE-BY",
+  });
+  assert.equal(r.accessibility.summary_language, "en");
+  const moved = {
+    ...r,
+    jurisdiction: { ...r.jurisdiction, action_locus: "FR" },
+  };
+  assert.equal(verifySignature(moved), false);
+  assert.throws(() =>
+    issueReceipt(principal, {
+      ...base,
+      jurisdiction: { action_locus: "Bavaria" },
+    }),
+  );
+  assert.throws(() =>
+    issueReceipt(principal, {
+      ...base,
+      accessibility: { complexity_level: "hard" },
+    }),
+  );
+});
 test("Python-signed receipts keep their signatures and chain links", () => {
   const r = read("vectors/task-acceptance/0.1/accepted.json").bundle.agreement;
   const signer = new Identity(Buffer.alloc(32, "r"));

@@ -29,6 +29,26 @@ export interface IssueOptions {
   receipt_id?: string;
   issued_at?: string;
   previous_receipt_hash?: string;
+  /** The receipt's jurisdiction object (spec §8). Signed; checked against its schema. */
+  jurisdiction?: {
+    principal_residence?: string;
+    action_locus?: string;
+    data_residency?: string[];
+    applicable_regimes?: string[];
+    consent_evidence_hash?: string;
+  };
+  /** The receipt's accessibility object (spec §9). Signed; checked against its schema. */
+  accessibility?: {
+    summary_language?: string;
+    alt_summaries?: { lang: string; summary: string }[];
+    screen_reader_hints?: {
+      aria_label?: string;
+      pronunciation?: Record<string, string>;
+      priority?: "routine" | "notable" | "urgent";
+    };
+    complexity_level?: "simple" | "moderate" | "complex";
+    requires_review?: boolean;
+  };
   extensions?: Record<string, unknown>;
 }
 const HIGH = new Set([

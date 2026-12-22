@@ -334,6 +334,8 @@ def issue_receipt(
     issued_at: str | None = None,
     composition: dict[str, Any] | None = None,
     extensions: dict[str, Any] | None = None,
+    jurisdiction: dict[str, Any] | None = None,
+    accessibility: dict[str, Any] | None = None,
     pq_signer: Signer | Sequence[Signer] | None = None,
     include_pq_pub: bool = True,
     version: str = ARP_VERSION,
@@ -358,6 +360,15 @@ def issue_receipt(
     ``extensions`` is the receipt's §12.1 extensions object (keys
     ``<namespace>.<field>``); it is part of the signed body.
 
+    ``jurisdiction`` is the receipt's §8 object (``principal_residence``,
+    ``action_locus``, ``data_residency``, ``applicable_regimes``,
+    ``consent_evidence_hash``) and ``accessibility`` its §9 object
+    (``summary_language``, ``alt_summaries``, ``screen_reader_hints``,
+    ``complexity_level``, ``requires_review``). Both are part of the signed body,
+    and a member or value their schemas reject is refused with ``ValueError``,
+    as for ``action``. Like ``evidence``, an empty object is left out. Omit a
+    jurisdiction value the runtime is unsure of rather than guess it (§8).
+
     ``pq_signer`` makes the receipt a **hybrid** receipt
     (``spec/arp/0.1/pq-signatures.md``): an ML-DSA signer (or several) from the
     ``pq`` extra signs the receipt as well, and the signatures are stored in
@@ -379,6 +390,10 @@ def issue_receipt(
         raise ValueError(f"issued_at {iso!r} must be RFC 3339 UTC second precision")
     if extensions is not None and not isinstance(extensions, dict):
         raise ValueError("extensions must be an object")
+    if jurisdiction is not None and not isinstance(jurisdiction, dict):
+        raise ValueError("jurisdiction must be an object")
+    if accessibility is not None and not isinstance(accessibility, dict):
+        raise ValueError("accessibility must be an object")
     if pq_signer is not None and extensions and PQ_EXTENSION_KEY in extensions:
         raise ValueError(f"extensions already has {PQ_EXTENSION_KEY!r}; pass pq_signer or it")
     if not isinstance(version, str) or version not in SUPPORTED_VERSIONS:
@@ -404,6 +419,10 @@ def issue_receipt(
         receipt["composition"] = composition
     if previous_receipt_hash:
         receipt["previous_receipt_hash"] = previous_receipt_hash
+    if jurisdiction:
+        receipt["jurisdiction"] = deepcopy(jurisdiction)
+    if accessibility:
+        receipt["accessibility"] = deepcopy(accessibility)
     if extensions:
         receipt["extensions"] = dict(extensions)
 
