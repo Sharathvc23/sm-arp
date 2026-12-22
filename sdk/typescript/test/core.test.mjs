@@ -133,6 +133,41 @@ test("jurisdiction and accessibility are signed and schema-checked", () => {
     }),
   );
 });
+test("an empty optional member is not given, as in Python", () => {
+  const principal = new Identity(Buffer.alloc(32, "e"));
+  const base = {
+    principal_did: principal.did,
+    receipt_id: "1d2e3f40-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+    issued_at: "2026-12-11T00:00:00Z",
+    action: {
+      category: "message_sent",
+      human_summary: "Sent the weekly report",
+      outcome: "completed",
+    },
+  };
+  const plain = issueReceipt(principal, base);
+  for (const k of ["jurisdiction", "accessibility", "extensions"]) {
+    for (const v of [undefined, null, {}]) {
+      assert.deepEqual(issueReceipt(principal, { ...base, [k]: v }), plain, k);
+    }
+  }
+  for (const v of [undefined, null, ""]) {
+    const r = issueReceipt(principal, { ...base, previous_receipt_hash: v });
+    assert.deepEqual(r, plain);
+  }
+  const { receipt_id, issued_at, ...rest } = base;
+  for (const v of [undefined, null, ""]) {
+    const r = issueReceipt(principal, { ...rest, receipt_id: v, issued_at: v });
+    checkReceipt(r);
+    assert.match(r.receipt_id, /^[0-9a-f-]{36}$/);
+  }
+  // What Python refuses, Node refuses too: an object member that is not an object.
+  for (const k of ["jurisdiction", "accessibility", "extensions"]) {
+    for (const v of [[], "", "x", 1]) {
+      assert.throws(() => issueReceipt(principal, { ...base, [k]: v }), k);
+    }
+  }
+});
 test("Python-signed receipts keep their signatures and chain links", () => {
   const r = read("vectors/task-acceptance/0.1/accepted.json").bundle.agreement;
   const signer = new Identity(Buffer.alloc(32, "r"));
