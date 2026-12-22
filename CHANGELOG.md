@@ -9,9 +9,13 @@
   `undefined`, `null` or `{}` are left out (they were signed in as `{}`, or refused);
   `previous_receipt_hash` that is `undefined`, `null` or `""` is left out; and
   `receipt_id` and `issued_at` that are `undefined`, `null` or `""` take their
-  defaults (they were refused). An object member that is not an object is still
-  refused. `IssueOptions` admits `null` for these members. The Python package is
-  unchanged; the Node package has not been published.
+  defaults (they were refused). `authority_chain`, `evidence` and `composition`
+  that are `undefined`, `null`, `""`, `[]` or `{}` are left out too. Emptiness is
+  judged on the JSON value, so a member that is not JSON (a `Map`, `Date`, `Set`,
+  `Buffer`, `RegExp` or class instance) is refused as before, never dropped, and an
+  object member that is not an object is still refused. `IssueOptions` admits
+  `null` for these members. The Python package is unchanged; the Node package has
+  not been published.
 
 ## 0.9.0 — the receipt core stands alone
 
