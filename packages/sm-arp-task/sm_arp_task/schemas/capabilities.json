@@ -2,8 +2,8 @@
   "format": "arp.implementation-capabilities/0.1",
   "release_status": "candidate",
   "packages": {
-    "python": {"name": "sm-arp-task", "version": "0.1.0rc1", "runtime": ">=3.11", "requires": "sm-arp>=0.9.0rc1,<0.10"},
-    "typescript": {"name": "@stellarminds/sm-arp-task", "version": "0.1.0-rc.1", "runtime": "node>=22", "requires": "@stellarminds/sm-arp@>=0.9.0-rc.1 <0.10.0"}
+    "python": {"name": "sm-arp-task", "version": "0.1.0rc1", "runtime": ">=3.11", "requires": "sm-arp>=0.9.0,<0.10"},
+    "typescript": {"name": "@stellarminds/sm-arp-task", "version": "0.1.0-rc.1", "runtime": "node>=22", "requires": "@stellarminds/sm-arp@>=0.9.0 <0.10.0"}
   },
   "wire": {"python": ["arp/0.1", "arp/0.2"], "typescript": ["arp/0.2"]},
   "profiles": ["task-acceptance/0.1"],

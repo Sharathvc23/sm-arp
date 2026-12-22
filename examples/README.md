@@ -1,6 +1,6 @@
 # Runnable examples
 
-The task examples require the Python `sm-arp 0.9.0rc1` + `sm-arp-task 0.1.0rc1` / Node `@stellarminds/sm-arp 0.9.0-rc.1` + `@stellarminds/sm-arp-task 0.1.0-rc.1` source candidates.
+The task examples require the Python `sm-arp 0.9.0` + `sm-arp-task 0.1.0rc1` / Node `@stellarminds/sm-arp 0.9.0` + `@stellarminds/sm-arp-task 0.1.0-rc.1` source candidates.
 Python ≥3.11; Node ≥22. From this checkout:
 
 ```bash

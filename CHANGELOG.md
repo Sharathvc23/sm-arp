@@ -1,6 +1,9 @@
 # Changelog — sm-arp
 
-## Unreleased — the receipt core stands alone
+## 0.9.0 — the receipt core stands alone
+
+Released 2026-12-22. The first release since 0.8.0: `0.9.0rc1` below was a source
+candidate and was never published, so its changes ship in 0.9.0 too.
 
 The task profiles move out of `sm-arp` into their own package, `sm-arp-task`, which
 depends on `sm-arp`. No wire change: receipts, bundles, vectors and schemas are
@@ -33,7 +36,7 @@ byte-for-byte unchanged. Task-profile changes are recorded in
 
 ### Node receipt core
 
-- `@stellarminds/sm-arp 0.9.0-rc.1` (`sdk/typescript`) keeps identities, canonical
+- `@stellarminds/sm-arp 0.9.0` (`sdk/typescript`) keeps identities, canonical
   JSON and `arp/0.2` receipts; the task code moves to `@stellarminds/sm-arp-task`.
   The Node package was never published, so there is no compatibility re-export.
 - `schema.ts` no longer compiles the task profile schemas, and the package ships only

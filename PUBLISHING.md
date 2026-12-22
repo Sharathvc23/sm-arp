@@ -1,8 +1,8 @@
 # Building and publishing receipt packages
 
-Current source candidates: Python `sm-arp 0.9.0rc1` (receipts), Python
+Current source versions: Python `sm-arp 0.9.0` (receipts), Python
 `sm-arp-task 0.1.0rc1` (task profiles, in `packages/sm-arp-task`), Node
-`@stellarminds/sm-arp 0.9.0-rc.1` (receipts, in `sdk/typescript`) and Node
+`@stellarminds/sm-arp 0.9.0` (receipts, in `sdk/typescript`) and Node
 `@stellarminds/sm-arp-task 0.1.0-rc.1` (task profiles, in `sdk/typescript-task`). Merging code or building a candidate does not
 publish any of them to a registry. Confirm registry availability separately.
 

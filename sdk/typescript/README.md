@@ -7,5 +7,5 @@ Node ≥22.
 Task acceptance, evaluator attestations and task status live in the separate
 package [`@stellarminds/sm-arp-task`](../typescript-task), which depends on this one.
 
-Source candidate `0.9.0-rc.1`; registry publication is a separate step. See
+Version `0.9.0`; npm publication is a separate step from the PyPI release. See
 [PUBLISHING.md](../../PUBLISHING.md).
