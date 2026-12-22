@@ -1,0 +1,29 @@
+{
+  "id": "46-amount-in-yen",
+  "description": "action.amount is -1500 JPY. `cents` counts the currency's minor unit, and the yen has none: this is ¥1,500, not ¥15.00. A conforming verifier MUST accept.",
+  "spec_ref": "spec.md §4.2",
+  "expected_outcome": "verify_pass",
+  "verifier_mode": "strict",
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE="
+  },
+  "receipt": {
+    "version": "arp/0.1",
+    "receipt_id": "46464646-4646-4646-8646-464646464646",
+    "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+    "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+    "issued_at": "2026-05-21T22:45:00Z",
+    "action": {
+      "category": "purchase",
+      "human_summary": "Paid ¥1,500 for two scoops.",
+      "outcome": "completed",
+      "counterparty_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp",
+      "amount": {
+        "currency": "JPY",
+        "cents": -1500
+      }
+    },
+    "signature": "REe/iNd/518kuf51mLePMrkQ+8m4kLSlFNcKJUhJVb/BBr1BYuOY8g4qCjivJOaZaDnaqHD9rdP2I5UHTBw6Cw=="
+  }
+}

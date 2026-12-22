@@ -259,3 +259,21 @@ test("no receipt carries a whole number beyond 2^53 - 1", () => {
     assert.equal(verifySignature(bad), false);
   }
 });
+test("an amount is in an ISO 4217 currency", () => {
+  const signer = new Identity(Buffer.alloc(32, "a"));
+  const issue = (currency) =>
+    issueReceipt(signer, {
+      principal_did: signer.did,
+      issued_at: "2026-12-11T00:00:00Z",
+      action: {
+        category: "message_sent",
+        human_summary: "Sent the invoice",
+        outcome: "completed",
+        amount: { currency, cents: 1500 },
+      },
+    });
+  for (const currency of ["USD", "JPY", "KWD", "INR"])
+    assert.equal(issue(currency).action.amount.currency, currency);
+  for (const currency of ["BTC", "ETH", "XAU", "XTS", "XXX", "usd"])
+    assert.throws(() => issue(currency), { message: "receipt_structure" });
+});

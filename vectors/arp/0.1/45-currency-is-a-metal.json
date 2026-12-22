@@ -1,0 +1,29 @@
+{
+  "id": "45-currency-is-a-metal",
+  "description": "action.amount.currency is `XAU`, gold. ISO 4217 gives it a code but no minor unit: it is not a currency, and `cents` of it mean nothing. The signature is valid. A conforming verifier MUST reject.",
+  "spec_ref": "spec.md §4.2",
+  "expected_outcome": "schema_fail",
+  "verifier_mode": "strict",
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE="
+  },
+  "receipt": {
+    "version": "arp/0.1",
+    "receipt_id": "45454545-4545-4545-8545-454545454545",
+    "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+    "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+    "issued_at": "2026-05-21T22:45:00Z",
+    "action": {
+      "category": "purchase",
+      "human_summary": "Paid Toscanini's $9.50 for two scoops.",
+      "outcome": "completed",
+      "counterparty_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp",
+      "amount": {
+        "currency": "XAU",
+        "cents": -950
+      }
+    },
+    "signature": "E5UbJbMxbsdMYmviWredyytEG1JB/4Y7PUkqpwNU8Sp9bb8hDpaBE6DOS5PPnFPJBMxXmxTdGfae8WSV2iZIBA=="
+  }
+}

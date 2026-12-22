@@ -304,7 +304,6 @@ def test_every_named_pattern_rejects_a_trailing_newline() -> None:
         "rfc3339Timestamp": "2026-06-07T00:00:00+02:00",
         "base64Ed25519Signature": "A" * 86 + "==",
         "sha256Hash": "sha256:" + "0" * 64,
-        "iso4217Currency": "USD",
         "iso3166Code": "US-CA",
         "bcp47LanguageTag": "en-US",
         "ianaMediaType": "application/json",
