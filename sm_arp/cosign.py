@@ -93,8 +93,24 @@ MAX_RECEIPT_DEPTH = 64
 #: A base64 Ed25519 signature is 88 characters. Longer text is refused undecoded.
 _MAX_SIGNATURE_CHARS = 88
 
-_HEX64 = re.compile(r"^[0-9a-f]{64}$")
 _LINK_MEMBERS = frozenset({"v", "receipt_hash", "receipt_id", "issuer_did"})
+
+_CITED_HASH = re.compile(r"(?:sha256:)?([0-9a-f]{64})")
+
+
+def cited_digest(value: object) -> str | None:
+    """The 64 hex digits of a receipt hash as a record cites it, or ``None``.
+
+    A receipt is cited by ``sha256:<64 lowercase hex>``, its chain link
+    (``spec.md`` §6.4). The ``receipt_hash`` members of this extension were
+    defined, in ``arp/0.1`` and ``arp/0.2``, as the digits alone, which
+    :func:`sm_arp.receipt_hash` still writes for them: a reader takes both
+    spellings and compares the digits (``cosign.md`` §3.4)."""
+    if not isinstance(value, str):
+        return None
+    match = _CITED_HASH.fullmatch(value)
+    return match.group(1) if match else None
+
 
 #: The application's answer to "did this happen as described?": ``True`` to
 #: co-sign, ``False`` to decline, ``None`` when it cannot say yet.
@@ -634,7 +650,7 @@ def apply_cosign_response(
         own_hash = receipt_hash(receipt)
     except (ValueError, TypeError, AttributeError, RecursionError, OverflowError):
         return CosignOutcome("invalid_response", "malformed", "the receipt cannot be hashed")
-    if declared is not None and declared != own_hash:
+    if declared is not None and cited_digest(declared) != own_hash:
         return CosignOutcome(
             "invalid_response", "wrong_receipt", "the response is about another receipt"
         )
@@ -818,7 +834,7 @@ def verify_counterpart(
     strict, with ``verify_options``), then, at stage ``counterpart``:
 
     1. the link is an object with exactly ``v`` (``1``), ``receipt_hash`` (64
-       lowercase hex), ``receipt_id`` and ``issuer_did``;
+       lowercase hex, with or without ``sha256:``), ``receipt_id`` and ``issuer_did``;
     2. it names ``original``: same ``receipt_id``, same ``issuer_did``, and
        ``receipt_hash`` equal to :func:`sm_arp.receipt_hash` of it;
     3. ``original`` is not itself a counterpart. A pair is a pair;
@@ -854,9 +870,9 @@ def verify_counterpart(
     version = link["v"]
     if type(version) is not int or version != COUNTERPART_VERSION:  # not True, not 1.0
         return _fail(f"unsupported link version {version!r}")
-    digest = link["receipt_hash"]
-    if not isinstance(digest, str) or not _HEX64.fullmatch(digest):
-        return _fail("receipt_hash is not 64 lowercase hex characters")
+    digest = cited_digest(link["receipt_hash"])
+    if digest is None:
+        return _fail("receipt_hash is not sha256:<64 lowercase hex> or the 64 hex digits alone")
     if not isinstance(link["receipt_id"], str) or not isinstance(link["issuer_did"], str):
         return _fail("the link's receipt_id and issuer_did are strings")
 

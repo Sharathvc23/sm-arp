@@ -59,7 +59,7 @@ def _receipts(vector: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def test_corpus_is_complete() -> None:
-    assert [p.stem[:5] for p in ALL_VECTORS] == [f"cs-{n:02d}" for n in range(1, 12)]
+    assert [p.stem[:5] for p in ALL_VECTORS] == [f"cs-{n:02d}" for n in range(1, 14)]
     outcomes = {_load(p)["expected_outcome"] for p in ALL_VECTORS}
     assert outcomes == set(EXCHANGE_OUTCOMES) | set(PAIR_OUTCOMES)
 
@@ -137,7 +137,11 @@ def test_the_link_schema_rejects_what_the_rule_rejects() -> None:
         {**link, "v": "1"},
         {**link, "note": "extra"},
         {**link, "receipt_hash": link["receipt_hash"].upper()},
-        {**link, "receipt_hash": "sha256:" + link["receipt_hash"]},
+        {**link, "receipt_hash": "sha256:" + link["receipt_hash"].upper()},
+        {**link, "receipt_hash": "sha512:" + link["receipt_hash"]},
+        {**link, "receipt_hash": "sha256:sha256:" + link["receipt_hash"]},
         {k: v for k, v in link.items() if k != "issuer_did"},
     ):
         assert not validator.is_valid(bad), bad
+    # §3.4: the chain-link spelling is accepted beside the digits alone.
+    assert validator.is_valid({**link, "receipt_hash": "sha256:" + link["receipt_hash"]})

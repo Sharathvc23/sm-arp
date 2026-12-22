@@ -30,6 +30,7 @@ from sm_arp import (
     verify_counterpart,
     verify_receipt,
 )
+from sm_arp.cosign import cited_digest
 from sm_arp.tests.unchecked import issue_unchecked
 from sm_arp.vrp import cosign_receipt
 
@@ -426,7 +427,8 @@ def test_a_malformed_link_is_a_verdict_not_an_error() -> None:
         ({**good, "v": True}, "unsupported link version True"),
         ({**good, "v": "1"}, "unsupported link version '1'"),
         ({**good, "receipt_hash": good["receipt_hash"].upper()}, "64 lowercase hex"),
-        ({**good, "receipt_hash": "sha256:" + good["receipt_hash"]}, "64 lowercase hex"),
+        ({**good, "receipt_hash": "sha256:" + good["receipt_hash"].upper()}, "64 lowercase hex"),
+        ({**good, "receipt_hash": "sha512:" + good["receipt_hash"]}, "64 lowercase hex"),
         ({**good, "receipt_hash": 7}, "64 lowercase hex"),
         ({**good, "v": 1.0}, "unsupported link version 1.0"),
         ({**good, "receipt_id": [original["receipt_id"]]}, "receipt_id and issuer_did are strings"),
@@ -442,3 +444,24 @@ def test_a_malformed_link_is_a_verdict_not_an_error() -> None:
         assert not is_counterpart(junk) and counterpart_of(junk) is None
         assert not verify_counterpart(junk, original).ok
         assert not verify_counterpart(_linked(original), junk).ok
+
+
+def test_the_link_may_cite_the_original_by_its_chain_link() -> None:
+    """cosign.md §3.4: ``sha256:<hex>``, the spelling spec.md §6.4 gives every
+    citation of a receipt, is read beside the digits alone."""
+    original = _original()
+    good = counterpart_link(original)
+    receipt = _linked(original, link={**good, "receipt_hash": "sha256:" + good["receipt_hash"]})
+    verdict = verify_counterpart(receipt, original)
+    assert verdict.ok, verdict
+    assert cited_digest("sha256:" + good["receipt_hash"]) == good["receipt_hash"]
+    assert cited_digest(good["receipt_hash"]) == good["receipt_hash"]
+    for bad in (
+        None,
+        7,
+        "",
+        "sha256:",
+        "SHA256:" + good["receipt_hash"],
+        good["receipt_hash"][:-1],
+    ):
+        assert cited_digest(bad) is None

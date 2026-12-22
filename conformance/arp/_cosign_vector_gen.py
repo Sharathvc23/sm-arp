@@ -367,7 +367,49 @@ def main() -> int:
         ),
     )
 
-    print("\nDone. 11 vectors generated.")
+    original = payment("c0510012-0000-4000-8000-000000000012")
+    emit(
+        "cs-12-counterpart-link-with-chain-link-spelling",
+        "The counterpart's link cites the original as `sha256:<hex>`, the spelling "
+        "spec.md §6.4 gives every citation of a receipt, instead of the hex digits "
+        "alone. A reader takes both spellings and compares the digits. The pair "
+        "verifies.",
+        "cosign.md §3.4, spec.md §6.4",
+        "pair_accept",
+        original=original,
+        counterpart=counterpart(
+            "c0510012-0000-4000-8000-0000000000d2",
+            original,
+            link={
+                "v": 1,
+                "receipt_hash": "sha256:" + receipt_hash(original),
+                "receipt_id": original["receipt_id"],
+                "issuer_did": original["issuer_did"],
+            },
+        ),
+    )
+
+    r = payment("c0510013-0000-4000-8000-000000000013")
+    emit(
+        "cs-13-response-with-chain-link-spelling",
+        "The counterparty's response names the receipt as `sha256:<hex>` (spec.md "
+        "§6.4) instead of the hex digits alone. The issuer compares the digits and "
+        "attaches the co-signature.",
+        "cosign.md §3.4, spec.md §6.4",
+        "cosign_attached",
+        **exchange(
+            r,
+            {
+                "type": "arp.cosign.response/0.1",
+                "receipt_hash": "sha256:" + receipt_hash(r),
+                "status": "cosigned",
+                "witness": witness_entry(COUNTERPARTY_SK, COUNTERPARTY_DID, r),
+            },
+            attached=True,
+        ),
+    )
+
+    print("\nDone. 13 vectors generated.")
     return 0
 
 

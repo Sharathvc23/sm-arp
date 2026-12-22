@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Wire: one spelling of a receipt hash
+
+A change to `arp/0.1` and `arp/0.2` (spec §6.4, `cosign.md` §3.4; issue #60).
+
+- Every record cites a receipt as `sha256:<64 lowercase hex>`, its chain link.
+- `verify_counterpart` and `apply_cosign_response` (and the conformance harness) take a
+  `receipt_hash` written either way and compare the digits; `sm_arp.cosign.cited_digest`
+  reads one. What they write is unchanged, the digits alone, so `sm-arp` 0.9.0 still
+  reads it. `receipt_hash()` still returns the digits.
+- `sm_arp.vrp` reputation references cited a receipt by the SHA-256 of all of it,
+  witnesses included: a different digest under the same name, which changed whenever a
+  co-signature was added. They now carry the receipt's chain link. For a receipt with no
+  witnesses the value is the same.
+
 ### Wire: one Ed25519 rule
 
 A change to `arp/0.1` and `arp/0.2` (spec §6.3; issue #58).
