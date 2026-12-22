@@ -14,10 +14,11 @@ A change to `arp/0.1` and `arp/0.2` (spec §6.1, §6.3; issues #56, #59).
   installed. The same holds for size limits of 1 MiB, nesting depth 24 and 20,000
   values. The TypeScript SDK already behaved this way. `canonical_bytes` itself is
   unchanged: other packages canonicalize their own objects with it.
-- **`sm_arp.bounded_json`** moves from `sm-arp-task` into the core: `loads` (bounded,
-  duplicate member names refused), `loads_document` (duplicates refused, no size
-  limit, for files and logs holding many receipts), `check`, `canonicalize` and
-  `snapshot`. `sm_arp_task.bounded_json` re-exports it.
+- **`sm_arp.bounded_json`**, the task package's parser brought into the core: `loads`
+  (bounded, duplicate member names refused), `loads_document` (duplicates refused, no
+  size limit, for files and logs holding many receipts), `check`, `canonicalize` and
+  `snapshot`. `sm-arp-task` keeps its own copy while it supports `sm-arp` 0.9.0, which
+  lacks the module; a test holds the two copies to the same verdicts.
 - The `arp` CLI and `IssuerLog`/`AgencyLog` parse with it, so a receipt file with two
   members of the same name is refused instead of silently keeping the last.
 - Vectors `42` and `43` in `vectors/arp/0.1/`, and JSON-text vectors in

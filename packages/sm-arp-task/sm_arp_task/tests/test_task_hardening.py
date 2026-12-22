@@ -2,11 +2,11 @@ from typing import Any
 
 import pytest
 from sm_arp_task import TaskLog
+from sm_arp_task.bounded_json import MAX_BYTES, snapshot
 from sm_arp_task.task_support import rfc3339
 from sm_arp_task.tests.test_task_acceptance import AT, REQUESTER, fixture
 
 from sm_arp import AppendRefused
-from sm_arp.bounded_json import MAX_BYTES, snapshot
 
 
 @pytest.mark.parametrize(
@@ -36,7 +36,7 @@ def test_oversized_objects_rejected_before_serialization(monkeypatch: pytest.Mon
     def forbidden(*args: Any, **kwargs: Any) -> Any:
         raise AssertionError("oversized input reached allocation-heavy serialization")
 
-    monkeypatch.setattr("sm_arp.bounded_json.json.dumps", forbidden)
+    monkeypatch.setattr("sm_arp_task.bounded_json.json.dumps", forbidden)
     for value in [{"a": "x" * 600000, "b": "y" * 600000}, {"k" * (MAX_BYTES + 1): 1}]:
         with pytest.raises(ValueError, match="json_limit"):
             snapshot(value)

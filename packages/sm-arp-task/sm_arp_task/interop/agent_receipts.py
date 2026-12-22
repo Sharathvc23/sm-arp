@@ -17,9 +17,9 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from jsonschema import Draft202012Validator, FormatChecker
 
-from sm_arp.bounded_json import loads, snapshot
 from sm_arp.identity import ed25519_key_problem
 
+from ..bounded_json import loads, snapshot
 from ..task_support import rfc3339
 
 FORMAT = "agent-receipts"

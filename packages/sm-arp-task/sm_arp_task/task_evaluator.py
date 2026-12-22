@@ -18,10 +18,10 @@ from typing import Any, cast
 import jcs
 from cryptography.exceptions import InvalidSignature
 
-from sm_arp.bounded_json import loads, snapshot
 from sm_arp.identity import Signer, pubkey_from_did
 from sm_arp.receipts import b64decode_canonical, chain_link, now_iso
 
+from .bounded_json import loads, snapshot
 from .interop.agent_receipts import GrantResolver, KeyBindings
 from .task_acceptance import ExchangeResult, payload, verify_exchange
 from .task_support import reason_code, rfc3339

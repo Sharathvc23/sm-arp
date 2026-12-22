@@ -13,7 +13,6 @@ from typing import Any, cast
 import jcs
 from jsonschema import Draft202012Validator
 
-from sm_arp.bounded_json import loads, snapshot
 from sm_arp.identity import Signer
 from sm_arp.receipts import (
     build_action,
@@ -24,6 +23,7 @@ from sm_arp.receipts import (
 )
 from sm_arp.vrp import is_corroborated
 
+from .bounded_json import loads, snapshot
 from .interop.agent_receipts import GrantResolver, KeyBindings, reference, verify_external
 from .task_support import reason_code, rfc3339
 
