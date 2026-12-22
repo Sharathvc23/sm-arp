@@ -20,6 +20,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
+import jcs
 import pytest
 
 from sm_arp import (
@@ -27,9 +28,9 @@ from sm_arp import (
     PQ_ISSUER_AWARE_MARKER,
     Identity,
     PQKeyResolver,
-    canonical_bytes,
     pq_available,
 )
+from sm_arp.receipts import detach_witnesses
 
 if TYPE_CHECKING:
     from sm_signing import BindingStore, Signer
@@ -42,6 +43,27 @@ PQ_VECTORS_DIR = REPO_ROOT / "vectors" / "arp" / "0.1-pq-signatures"
 PQ_VECTOR_PATHS = sorted(PQ_VECTORS_DIR.glob("*.json"))
 
 NON_CLASSICAL_POLICIES = ("auto", "pq-required")
+
+
+def _raw_signing_bytes(receipt: dict[str, Any]) -> bytes:
+    """The §6.1 bytes, from the JCS writer itself: unlike ``canonical_bytes`` it
+    does not refuse a body outside the limits of §6.1, so that a test can put one
+    on the wire validly signed."""
+    body = detach_witnesses(receipt)
+    body.pop("signature", None)
+    # An integer beyond 2^53 - 1 is written as its nearest double, as every JCS
+    # writer that keeps to RFC 8785 without refusing it does.
+    return cast(bytes, jcs.canonicalize(_as_doubles(body)))
+
+
+def _as_doubles(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {k: _as_doubles(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_as_doubles(v) for v in value]
+    if isinstance(value, int) and not isinstance(value, bool) and abs(value) > 2**53 - 1:
+        return float(value)
+    return value
 
 
 def pq_usable() -> Exception | None:
@@ -110,7 +132,7 @@ def entry(receipt: dict[str, Any], index: int = 0) -> dict[str, Any]:
 def resign(receipt: dict[str, Any], issuer: Identity) -> dict[str, Any]:
     """(Re)compute the Ed25519 signature the way every issuer does, in place."""
     receipt.pop("signature", None)
-    sig = issuer.sign(canonical_bytes(receipt, include_signature=False))
+    sig = issuer.sign(_raw_signing_bytes(receipt))
     receipt["signature"] = base64.b64encode(sig).decode("ascii")
     return receipt
 

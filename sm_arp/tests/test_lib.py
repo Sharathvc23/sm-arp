@@ -373,6 +373,8 @@ def test_detached_rule_is_a_no_op_on_witnessless_receipts(path: Path) -> None:
     r = _load(path)["receipt"]
     if "witness_signatures" in (r.get("evidence") or {}):
         pytest.skip("witnessed vector — covered by the vector's own verdict")
+    if path.stem.startswith("42-"):
+        pytest.skip("a number beyond §6.1's range has no canonical bytes")
     body = {k: v for k, v in r.items() if k != "signature"}
     assert canonical_bytes(r, include_signature=False) == jcs.canonicalize(body)
     assert canonical_bytes(r, include_signature=True) == jcs.canonicalize(r)

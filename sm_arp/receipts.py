@@ -35,6 +35,7 @@ from typing import TYPE_CHECKING, Any, cast
 import jcs
 from cryptography.exceptions import InvalidSignature
 
+from . import bounded_json
 from . import pq as _pq
 from ._shape import shape_problem
 from .identity import Signer as ReceiptSigner
@@ -213,7 +214,9 @@ def canonical_bytes(receipt: dict[str, Any], *, include_signature: bool) -> byte
     body = detach_witnesses(receipt)
     if not include_signature:
         body.pop("signature", None)
-    # jcs is untyped (no py.typed); canonicalize returns bytes at runtime.
+    # jcs is untyped (no py.typed); canonicalize returns bytes at runtime. The
+    # limits of §6.1 are applied where a receipt is issued and verified, not here:
+    # callers canonicalize objects other than receipts with this function too.
     return cast(bytes, jcs.canonicalize(body))
 
 
@@ -426,6 +429,11 @@ def issue_receipt(
     if extensions:
         receipt["extensions"] = dict(extensions)
 
+    try:
+        bounded_json.check(receipt, allow_floats=True)
+    except ValueError as e:
+        raise ValueError(f"not a valid receipt: {e} (spec §6.1)") from None
+
     if pq_signer is not None:
         # Nested signing (pq-signatures.md §4): the ML-DSA signature goes first, over
         # the body without `signature` and without any entry's `sig`; the Ed25519
@@ -609,6 +617,11 @@ VERIFIER_MODES = ("strict", "tolerant")
 def _check_structure(r: dict[str, Any], *, strict: bool) -> VerifyResult | None:
     if not isinstance(r, dict):
         return VerifyResult(False, "structure", "receipt is not an object")
+    try:
+        # §6.1: only numbers JCS writes exactly, within the size limits.
+        bounded_json.check(r, allow_floats=True)
+    except ValueError as e:
+        return VerifyResult(False, "structure", f"receipt is not portable JSON: {e}")
     for field in _REQUIRED_TOP:
         if field not in r:
             return VerifyResult(False, "structure", f"missing required field {field!r}")
@@ -736,6 +749,9 @@ def _verify_ed25519(r: dict[str, Any]) -> VerifyResult:
     except Exception as e:
         return VerifyResult(False, "signature", f"signature not base64: {e}")
     try:
+        # §6.1: a number JCS cannot write exactly has no canonical bytes of its own;
+        # two receipts differing in it would share this signature.
+        bounded_json.check(r, allow_floats=True)
         canonical = canonical_bytes(r, include_signature=False)
     except _CANONICALIZATION_ERRORS as e:
         return VerifyResult(False, "signature", f"receipt cannot be canonicalized: {e}")

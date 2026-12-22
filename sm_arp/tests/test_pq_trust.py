@@ -56,6 +56,7 @@ from sm_arp import (
     Identity,
     PQKeyResolver,
     VerifyResult,
+    bounded_json,
     build_action,
     issue_receipt,
     pq_available,
@@ -65,6 +66,7 @@ from sm_arp import (
     verify_reversal,
     verify_signature,
 )
+from sm_arp.pq import PQ_POLICIES
 from sm_arp.tests.pq_support import (
     NON_CLASSICAL_POLICIES,
     container,
@@ -602,6 +604,15 @@ def test_oversized_and_overfull_containers_are_malformed(issuer: Identity, pq: S
 
     for mutate in (big_pub, huge_pub, big_sig, long_kid, too_many, too_deep):
         oversized = forge(hybrid, issuer, mutate)
+        try:
+            bounded_json.check(oversized, allow_floats=True)
+        except ValueError:
+            # Beyond the limits of a whole receipt (§6.1), not only of a container:
+            # refused before any signature is looked at, under every policy.
+            for policy in PQ_POLICIES:
+                res = verify_receipt(oversized, pq_policy=policy, pq_key_resolver=spy_resolver)
+                assert (res.ok, res.stage) == (False, "structure"), res
+            continue
         assert verify_receipt(oversized, pq_policy="classical").ok
         for policy in NON_CLASSICAL_POLICIES:
             res = verify_receipt(oversized, pq_policy=policy, pq_key_resolver=spy_resolver)

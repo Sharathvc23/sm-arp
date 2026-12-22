@@ -4,7 +4,7 @@
     ".github/workflows/receipt-packages.yml": "sha256:9691759ac6a06adc2fe53afe64ad507a19a70b5ca2cdb804ccdfe7c6ff0aee6c",
     ".github/workflows/release-task.yml": "sha256:ab52301ce15a42b8f337ec457e7fa13a2421967937ce282c754e2fc700ad1d7b",
     "conformance/artifact_manifest.py": "sha256:58d46295e41fba8297ab4b7197caf0b134804087f0c2335a30da7358ec3bb505",
-    "conformance/package_check.py": "sha256:5940ff584c3eb371e4c917cdaa6fd69845246774e2a1d92399e0be716d84dbb1",
+    "conformance/package_check.py": "sha256:288340cd60d2835f7a32bafe174315c041d8a12cb111763d29c044fa2b57d996",
     "conformance/release_manifest.py": "sha256:be154901b4bc4782cfbd9268ee74d9ffe6a5239b38e9b7e512a38859d4c726ad",
     "conformance/task_runner.py": "sha256:ca64c847fa7ec85510df06f902b373f201b6086f8075b260d826ee033a8ba044",
     "interop/adversarial.py": "sha256:1be6b3a65a87688e6f870fd5c12f0df9d038094d52906e861fb3b9c994e7ada3",

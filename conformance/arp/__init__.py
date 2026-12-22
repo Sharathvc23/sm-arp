@@ -722,6 +722,33 @@ def _authenticate(
     )
 
 
+#: The largest integer an IEEE-754 double holds exactly (RFC 7493 §2.2).
+MAX_SAFE_INTEGER = 2**53 - 1
+
+
+def _unsafe_number(receipt: object) -> str | None:
+    """The path of a whole number beyond ±(2^53 - 1) anywhere in ``receipt``, or
+    ``None`` (§6.1). JCS writes every number as a double, so two such integers can
+    share canonical bytes and a signature. A whole ``float`` counts: JSON has one
+    number type, and ``1e23`` is the integer 10^23 to a JavaScript verifier."""
+    stack: list[tuple[object, str]] = [(receipt, "$")]
+    while stack:
+        value, path = stack.pop()
+        if isinstance(value, dict):
+            stack.extend((v, f"{path}.{k}") for k, v in value.items())
+        elif isinstance(value, list):
+            stack.extend((v, f"{path}[{i}]") for i, v in enumerate(value))
+        elif isinstance(value, bool):
+            continue
+        elif (
+            isinstance(value, int | float)
+            and (isinstance(value, int) or value.is_integer())
+            and abs(value) > MAX_SAFE_INTEGER
+        ):
+            return path
+    return None
+
+
 def validate_schema(receipt: dict[str, Any]) -> VerificationResult:
     """Run the receipt against the JSON Schema for its ``version``. Returns
     failure on first error. A version this harness does not implement is a
@@ -737,6 +764,11 @@ def validate_schema(receipt: dict[str, Any]) -> VerificationResult:
             )
         # Not an object, or no version: let the schema say what is missing.
         validator = _VALIDATORS[SUPPORTED_VERSIONS[0]]
+    unsafe = _unsafe_number(receipt)
+    if unsafe is not None:
+        return VerificationResult(
+            False, "schema", f"{unsafe} is a whole number outside -(2^53 - 1) .. 2^53 - 1"
+        )
     try:
         errors = list(validator.iter_errors(receipt))
     except _UNPROCESSABLE as e:

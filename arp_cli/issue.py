@@ -8,7 +8,6 @@ without depending on a "_private" module.
 from __future__ import annotations
 
 import base64
-import json
 import re
 import secrets
 import uuid
@@ -17,11 +16,11 @@ from pathlib import Path
 from typing import Any
 
 import base58
-import jcs
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from conformance.arp import AUTHORITY_CATEGORIES, HIGH_STAKES_CATEGORIES, SUPPORTED_VERSIONS
+from sm_arp import bounded_json
 
 # ── seeds and identities ───────────────────────────────────────────
 
@@ -215,7 +214,7 @@ def sign(seed: bytes, receipt: dict[str, Any]) -> dict[str, Any]:
     """JCS-canonicalize the body sans-signature, Ed25519-sign, attach b64 sig."""
     sk, _ = keypair_from_seed(seed)
     body = {k: v for k, v in receipt.items() if k != "signature"}
-    canonical = jcs.canonicalize(body)
+    canonical = bounded_json.canonicalize(body)
     sig_bytes = sk.sign(canonical)
     assert len(sig_bytes) == 64
     receipt["signature"] = base64.b64encode(sig_bytes).decode("ascii")
@@ -227,8 +226,8 @@ def parse_payload(json_str: str | None) -> dict[str, Any] | None:
     if not json_str:
         return None
     try:
-        out = json.loads(json_str)
-    except json.JSONDecodeError as e:
+        out = bounded_json.loads(json_str, allow_floats=True)
+    except ValueError as e:
         raise ValueError(f"--payload is not valid JSON: {e}") from e
     if not isinstance(out, dict):
         raise ValueError("--payload must be a JSON object")

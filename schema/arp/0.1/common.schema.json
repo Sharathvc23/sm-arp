@@ -62,7 +62,9 @@
         "currency": { "$ref": "#/$defs/iso4217Currency" },
         "cents": {
           "type": "integer",
-          "description": "Integer amount in the smallest currency unit. Negative = outgoing from the principal's perspective."
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Integer amount in the smallest currency unit. Negative = outgoing from the principal's perspective. Within ±(2^53 − 1), the integers an IEEE-754 double holds exactly (spec §6.1)."
         }
       }
     },

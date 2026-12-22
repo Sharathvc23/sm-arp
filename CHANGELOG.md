@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+### Wire: numbers and JSON text a signature can commit to
+
+A change to `arp/0.1` and `arp/0.2` (spec §6.1, §6.3; issues #56, #59).
+
+- **A receipt with a whole number beyond ±(2^53 − 1) is refused.** RFC 8785 writes
+  numbers as doubles, so `amount.cents = 9007199254740993` and `9007199254740992`
+  canonicalized to the same bytes and one signature verified both. `issue_receipt`
+  now raises `ValueError` for such a receipt, `verify_receipt` rejects it at stage
+  `structure`, and `verify_signature` refuses it whatever `jcs` version is
+  installed. The same holds for size limits of 1 MiB, nesting depth 24 and 20,000
+  values. The TypeScript SDK already behaved this way. `canonical_bytes` itself is
+  unchanged: other packages canonicalize their own objects with it.
+- **`sm_arp.bounded_json`**, the task package's parser brought into the core: `loads`
+  (bounded, duplicate member names refused), `loads_document` (duplicates refused, no
+  size limit, for files and logs holding many receipts), `check`, `canonicalize` and
+  `snapshot`. `sm-arp-task` keeps its own copy while it supports `sm-arp` 0.9.0, which
+  lacks the module; a test holds the two copies to the same verdicts.
+- The `arp` CLI and `IssuerLog`/`AgencyLog` parse with it, so a receipt file with two
+  members of the same name is refused instead of silently keeping the last.
+- Vectors `42` and `43` in `vectors/arp/0.1/`, and JSON-text vectors in
+  `vectors/arp/0.1-json/`, run by both SDKs.
+
 ### Node receipt core
 - **`issueReceipt` treats an empty optional member as not given**, as
   `sm_arp.issue_receipt` does, so the same input gives the same signed receipt in

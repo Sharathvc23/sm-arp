@@ -174,6 +174,9 @@ REGIMES = "jurisdiction.applicable_regimes"
 MALFORMED: list[tuple[str, int, Change]] = [
     # action
     ("unknown member in action", 0, _set("action.order_id", "X")),
+    ("cents beyond 2^53 - 1", 0, _set("action.amount.cents", 2**53 + 1)),
+    ("cents far beyond 2^53 - 1", 0, _set("action.amount.cents", -(2**70))),
+    ("whole float cents beyond 2^53 - 1", 0, _set("action.amount.cents", 1e23)),
     ("empty human_summary", 0, _set("action.human_summary", "")),
     ("counterparty_label is not text", 0, _set("action.counterparty_label", 7)),
     ("counterparty_label is empty", 0, _set("action.counterparty_label", "")),
@@ -315,7 +318,8 @@ def test_a_receipt_with_every_member_verifies(base: int) -> None:
 WELL_FORMED: list[tuple[str, Change]] = [
     ("cents written with a decimal point", _set("action.amount.cents", -950.0)),
     ("cents of zero", _set("action.amount.cents", 0)),
-    ("a very large number of cents", _set("action.amount.cents", 2**70)),
+    ("the largest number of cents", _set("action.amount.cents", 2**53 - 1)),
+    ("the smallest number of cents", _set("action.amount.cents", -(2**53 - 1))),
     ("a payload on a category that needs none", _set(PAYLOAD, {"a": [1, {"b": None}]})),
     ("an empty payload", _set(PAYLOAD, {})),
     ("human_summary of 280 code points", _set("action.human_summary", "é" * 280)),

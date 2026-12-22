@@ -5,6 +5,16 @@ fluid working draft until v0.1 RC: changes accumulate here against the latest `m
 
 ## Unreleased — key rule for verifiers; neutral badge path
 
+- **§6.1, §6.3: a signature commits to every number, and to one reading of the text**
+  (issues #56, #59). JCS writes numbers as doubles, so an `amount.cents` beyond
+  ±(2^53 − 1) shared its canonical bytes, and its signature, with a neighbouring
+  amount. Every whole number in a receipt now lies within that range, and a verifier
+  rejects one that does not, before the signature. A verifier also rejects JSON text
+  with two members of the same name, and an issuer keeps to stated size limits
+  (1 MiB, depth 24, 20,000 values), which a verifier may enforce. `amount.cents` in
+  `common.schema.json` carries the range. Vectors `42-amount-cents-beyond-safe-integer`
+  and `43-amount-cents-at-safe-integer-limit` (the corpus is 43 vectors), and the
+  JSON-text vectors in `vectors/arp/0.1-json/`.
 - **§3: a verifier MUST reject a receipt the schemas reject.** The schemas were stated
   as a requirement on emitters (§2), and the reference library checked the required
   members and the identifiers only. A validly signed receipt with a fractional

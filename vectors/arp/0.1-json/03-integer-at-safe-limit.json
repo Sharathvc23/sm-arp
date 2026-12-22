@@ -1,0 +1,11 @@
+{
+  "id": "03-integer-at-safe-limit",
+  "description": "action.amount.cents is written as -9007199254740991, -(2^53 - 1), which a double holds exactly. A conforming verifier MUST parse the text and accept the receipt.",
+  "spec_ref": "spec.md §6.1, §6.3",
+  "expected_outcome": "verify_pass",
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE="
+  },
+  "receipt_text": "{\"version\":\"arp/0.1\",\"receipt_id\":\"03030303-0303-4303-8303-030303030303\",\"issuer_did\":\"did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3\",\"principal_did\":\"did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX\",\"issued_at\":\"2026-05-21T22:45:00Z\",\"action\":{\"category\":\"purchase\",\"human_summary\":\"Paid Toscanini's for two scoops.\",\"outcome\":\"completed\",\"counterparty_did\":\"did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp\",\"amount\":{\"currency\":\"USD\",\"cents\":-9007199254740991}},\"signature\":\"Q69Ua8sXkidBvXxRVxPYzDl+Qfue7P//OvyStn7qpebs0MUZjvUMY0H7HE3V5WD5guA/jl9Ix3HRs/R4x31TAQ==\"}"
+}
