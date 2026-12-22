@@ -11,8 +11,8 @@ and accepted?* It depends on `sm-arp`; `sm-arp` does not depend on it.
 
 | Language | Package | Location | Built on |
 |---|---|---|---|
-| Python | `sm-arp-task 0.1.0rc1` | [`packages/sm-arp-task`](.) | `sm-arp 0.9.0rc1` |
-| Node | `@stellarminds/sm-arp-task 0.1.0-rc.1` | [`sdk/typescript-task`](../../sdk/typescript-task) | `@stellarminds/sm-arp 0.9.0-rc.1` |
+| Python | `sm-arp-task 0.1.0rc1` | [`packages/sm-arp-task`](.) | `sm-arp 0.9.0` |
+| Node | `@stellarminds/sm-arp-task 0.1.0-rc.1` | [`sdk/typescript-task`](../../sdk/typescript-task) | `@stellarminds/sm-arp 0.9.0` |
 
 Both add `task-acceptance/0.1` over `arp/0.2`. These are source/build candidates;
 this page does not announce registry publication. Package and wire versions are

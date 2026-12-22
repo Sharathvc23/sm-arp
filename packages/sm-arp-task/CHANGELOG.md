@@ -12,13 +12,13 @@ bundles, vectors and schemas are byte-for-byte unchanged.
   contains the task-acceptance, evaluator and task-status code, the foreign-receipt
   adapter, the bounded JSON parser, their schemas and capability metadata, the
   `arp-task` and `arp-status` commands, and their tests. It depends on
-  `sm-arp>=0.9.0rc1,<0.10`; `sm-arp` does not depend on it. Import task names from
+  `sm-arp>=0.9.0,<0.10`; `sm-arp` does not depend on it. Import task names from
   `sm_arp_task` instead of `sm_arp`.
 - Strict RFC 3339 parsing (`rfc3339`) and the public reason codes (`reason_code`,
   `code_text`) move here, to `sm_arp_task.task_support`.
 - Node `@stellarminds/sm-arp-task 0.1.0-rc.1` (`sdk/typescript-task`) contains the
   task, status, evaluator and foreign-receipt code and the profile schemas. It depends
-  on `@stellarminds/sm-arp >=0.9.0-rc.1 <0.10.0`.
+  on `@stellarminds/sm-arp >=0.9.0 <0.10.0`.
 - A test requires this package to use only public `sm_arp` names. Its install checks
   install it with `sm-arp` and verify the Python-signed task, evaluator and status
   vectors.

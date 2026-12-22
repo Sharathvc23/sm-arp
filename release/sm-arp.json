@@ -6,7 +6,7 @@
     "conformance/artifact_manifest.py": "sha256:58d46295e41fba8297ab4b7197caf0b134804087f0c2335a30da7358ec3bb505",
     "conformance/package_check.py": "sha256:5940ff584c3eb371e4c917cdaa6fd69845246774e2a1d92399e0be716d84dbb1",
     "conformance/release_manifest.py": "sha256:be154901b4bc4782cfbd9268ee74d9ffe6a5239b38e9b7e512a38859d4c726ad",
-    "pyproject.toml": "sha256:9179bf2ebde64453fd3633d8eb7fee2b3ca19b73ca7b3016ef271a55d7ca0f91",
+    "pyproject.toml": "sha256:23af47c8254d2f43bd6cfd4117878002c7165718832d8b871b0b741cec80f23f",
     "schema/arp/0.1/accessibility.schema.json": "sha256:6c4358774b284bdba391ee648b058e2dac7b6aa0a0cfa0ebc4749dbee38a3ef7",
     "schema/arp/0.1/action.schema.json": "sha256:b5e1d014450ba28e096ce8f3246e186eb6a1a2dc13a53d8ebaea211c7ce854e5",
     "schema/arp/0.1/common.schema.json": "sha256:c2d310d15b0a7027d44a197bf1754d682b302a89d9315f75a654124f65f20f7b",
@@ -16,9 +16,9 @@
     "schema/arp/0.1/pq-signatures.schema.json": "sha256:2f6dbbbd0e18ff5e077cf4c8b0ac0c9ea17a5e916050f45056ccff4e68379ddb",
     "schema/arp/0.1/receipt.schema.json": "sha256:aea9a451e355c45c2221d138900ac5fb709fda7ecb2463475762db7010116147",
     "schema/arp/0.2/receipt.schema.json": "sha256:51238f8c5f06e0dc4566b456d04570a29d0f770fba55aaa594e51326565f5334",
-    "sdk/package-lock.json": "sha256:4a2436a0db24c6b2b28cf3008f68b7d53ac77595a614986df6b690a75cfd441a",
+    "sdk/package-lock.json": "sha256:13d8a06df3cd87faee54b885c0b5d66d7176866061761705af6c6ea2e0c08801",
     "sdk/package.json": "sha256:b105cf449a7944b59bbc7da7503617942267f7090a62ae82ed3ba87ca49870ce",
-    "sdk/typescript/package.json": "sha256:0e08de7152be36f855b4ccf1a522b988e2c8b7cb99475df185f64419911edea8",
+    "sdk/typescript/package.json": "sha256:2975c77228783e636b1de1d1baec85e5fcef97aea4b69494ea6e13e7c3faf3aa",
     "sdk/typescript/src/crypto.ts": "sha256:ff224aa4ae7410967049f802708f7a0d4b496ef7f54c80889e1cb53fbda9dc6b",
     "sdk/typescript/src/index.ts": "sha256:cf2464664ecdf819f2b9e160e5bfc017ef2bccf05caaf559f2e79dc2c5d80026",
     "sdk/typescript/src/json.ts": "sha256:a0bdb1f1d39df92457e110aa57768668d74b9f37a737c1a438d06bbc323df350",
@@ -144,12 +144,12 @@
   "packages": {
     "python": {
       "name": "sm-arp",
-      "version": "0.9.0rc1"
+      "version": "0.9.0"
     },
     "typescript": {
       "name": "@stellarminds/sm-arp",
-      "version": "0.9.0-rc.1"
+      "version": "0.9.0"
     }
   },
-  "tag": "v0.9.0rc1"
+  "tag": "v0.9.0"
 }

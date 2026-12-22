@@ -1,7 +1,7 @@
 # Task receipt API
 
-Candidate versions: Python `sm-arp-task 0.1.0rc1` (on `sm-arp 0.9.0rc1`); Node
-`@stellarminds/sm-arp-task 0.1.0-rc.1` (on `@stellarminds/sm-arp 0.9.0-rc.1`). Use the
+Candidate versions: Python `sm-arp-task 0.1.0rc1` (on `sm-arp 0.9.0`); Node
+`@stellarminds/sm-arp-task 0.1.0-rc.1` (on `@stellarminds/sm-arp 0.9.0`). Use the
 [checkout examples](../examples/README.md) until registry publication is confirmed.
 The installed Python [task verifier command](task-cli.md) accepts caller-held
 pins and artifact files and prints a structured verdict.
