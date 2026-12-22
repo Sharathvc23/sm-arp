@@ -129,7 +129,7 @@ issuer, so it does not matter who delivers it.
 ```json
 {
   "type": "arp.cosign.response/0.1",
-  "receipt_hash": "<64 lowercase hex>",
+  "receipt_hash": "<64 lowercase hex, or sha256:<64 lowercase hex> (§3.4)>",
   "status": "cosigned",
   "witness": { "witness_did": "did:key:z6Mk...", "signature": "<base64>" }
 }
@@ -178,9 +178,16 @@ way:
 ### 3.4 Receipt hash
 
 The **receipt hash** is the SHA-256 of the receipt's JCS bytes **including** its
-`signature` and **excluding** `evidence.witness_signatures`, as 64 lowercase hex
-characters. It is the digest of the hash-chain link (`spec.md` §6.4) without the
-`sha256:` prefix. A co-signature added later does not change it.
+`signature` and **excluding** `evidence.witness_signatures`: the digest of the
+hash-chain link (`spec.md` §6.4). A co-signature added later does not change it.
+
+`spec.md` §6.4 cites a receipt as `sha256:<64 lowercase hex>`. The two `receipt_hash`
+members of this companion were first defined as the 64 lowercase hex digits alone.
+In `arp/0.1` and `arp/0.2`, a reader **MUST** accept both spellings in either
+member and compare the digits. A writer **SHOULD** keep writing the digits alone
+until the verifiers it exchanges with read both, since a reader of the first
+definition rejects the prefix. A later version of this companion takes the
+prefixed spelling only. Vectors `cs-12` and `cs-13`.
 
 ### 3.5 Not at the same time
 
@@ -216,7 +223,7 @@ with one extension member.
 "extensions": {
   "stellarminds.ai.counterpart": {
     "v": 1,
-    "receipt_hash": "<64 lowercase hex>",
+    "receipt_hash": "<64 lowercase hex, or sha256:<64 lowercase hex> (§3.4)>",
     "receipt_id": "<the original's receipt_id>",
     "issuer_did": "<the original's issuer_did>"
   }
@@ -246,7 +253,7 @@ as a pair only if all of these hold:
 
 1. Both receipts verify per `spec.md` §6.3.
 2. The link has exactly the four members of §4.1, `v` is `1`, and `receipt_hash` is 64
-   lowercase hex characters.
+   lowercase hex characters, with or without the `sha256:` prefix (§3.4).
 3. The link names the original: `receipt_id` and `issuer_did` equal the original's, and
    `receipt_hash` equals the original's receipt hash.
 4. The original does not itself carry the link. A pair is a pair, not a chain.
@@ -368,6 +375,8 @@ corpus, and each is marked `"profile": "cosign"`. Every receipt in them is a val
 | `cs-09-counterpart-amount-mismatch` | The two amounts do not add up to zero. |
 | `cs-10-counterpart-of-counterpart` | The link points at a receipt that is itself a counterpart. |
 | `cs-11-empty-evidence-object` | A verifying co-signature for a receipt signed with `"evidence": {}`. It **MUST NOT** be attached; the receipt is unchanged. |
+| `cs-12-counterpart-link-with-chain-link-spelling` | A counterpart link that cites the original as `sha256:<hex>`. The pair verifies (§3.4). |
+| `cs-13-response-with-chain-link-spelling` | A `cosigned` response that names the receipt as `sha256:<hex>`. The co-signature is attached (§3.4). |
 
 ## 8. Reference implementation
 

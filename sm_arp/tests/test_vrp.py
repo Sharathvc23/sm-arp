@@ -141,3 +141,31 @@ def test_facet_is_contents_free() -> None:
     )
     facet = facet_from_ledger(ledger, ledger_uri="https://x")
     assert "receipts" not in facet and facet["scoring_method"] == "nanda-rep/0.1"
+
+
+def test_a_reference_cites_the_receipt_by_its_chain_link() -> None:
+    """spec.md §6.4: one receipt hash, written ``sha256:<hex>``. A witness added
+    to a receipt later does not change what a reference to it says."""
+    from sm_arp import chain_link
+
+    rs = [_r(i) for i in range(3)]
+    ledger = build_ledger(
+        subject=SUBJECT,
+        receipts=rs,
+        is_valid=_always,
+        as_of="2026-06-07T00:00:00Z",
+        inline=False,
+    )
+    assert [ref["receipt_hash"] for ref in ledger["receipts"]] == [chain_link(r) for r in rs]
+    witnessed = {
+        **rs[0],
+        "evidence": {"witness_signatures": [{"witness_did": "did:key:z", "signature": "x"}]},
+    }
+    again = build_ledger(
+        subject=SUBJECT,
+        receipts=[witnessed, *rs[1:]],
+        is_valid=_always,
+        as_of="2026-06-07T00:00:00Z",
+        inline=False,
+    )
+    assert again["receipts"][0]["receipt_hash"] == ledger["receipts"][0]["receipt_hash"]

@@ -5,6 +5,11 @@ fluid working draft until v0.1 RC: changes accumulate here against the latest `m
 
 ## Unreleased — key rule for verifiers; neutral badge path
 
+- **§6.4: one spelling of a receipt hash** (issue #60). The chain-link digest is the
+  receipt hash, and every record cites a receipt as `sha256:<64 lowercase hex>`. The two
+  co-signing members defined with the digits alone (`cosign.md` §3.4) are read in both
+  spellings in `arp/0.1` and `arp/0.2`; writers keep the digits until their peers read
+  both. Vectors `cs-12` and `cs-13`.
 - **§6.3: one Ed25519 rule** (issue #58). Step 2 now also refuses a `did:key` that
   does not decode to a point of the curve. Step 5 states the check exactly: `R` decodes
   to a point that is not of small order, `S` is below L, and the equation is the

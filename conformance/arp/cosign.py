@@ -46,7 +46,17 @@ COUNTERPART_CATEGORIES: dict[str, frozenset[str]] = {
     "attestation_received": frozenset({"attestation_issued"}),
 }
 
-_HEX64 = re.compile(r"^[0-9a-f]{64}$")
+_CITED = re.compile(r"(?:sha256:)?([0-9a-f]{64})")
+
+
+def _digits(value: object) -> str | None:
+    """§3.4: the hex digits of a cited receipt hash, written ``sha256:<hex>`` (the
+    chain link) or, as these members were first defined, the digits alone."""
+    if not isinstance(value, str):
+        return None
+    match = _CITED.fullmatch(value)
+    return match.group(1) if match else None
+
 
 #: The most grants a request or a response may carry (spec 0.2 §5 rule 1).
 MAX_CARRIED_GRANTS = 8
@@ -173,7 +183,7 @@ def check_cosign_response(receipt: dict[str, Any], response: object) -> tuple[st
     if not isinstance(response, dict) or response.get("type") != RESPONSE_TYPE:
         return "invalid_response", "not a co-sign response"
     declared = response.get("receipt_hash")
-    if declared is not None and declared != receipt_hash(receipt):
+    if declared is not None and _digits(declared) != receipt_hash(receipt):
         return "invalid_response", "the response is about another receipt"
     status = response.get("status")
     if status == "cosigned":
@@ -239,13 +249,14 @@ def verify_pair(
         return False, "item 2: the link does not have exactly the four members"
     if isinstance(link["v"], bool) or link["v"] != 1:
         return False, "item 2: unknown link version"
-    if not isinstance(link["receipt_hash"], str) or not _HEX64.fullmatch(link["receipt_hash"]):
-        return False, "item 2: receipt_hash is not 64 lowercase hex characters"
+    digits = _digits(link["receipt_hash"])
+    if digits is None:
+        return False, "item 2: receipt_hash is not sha256:<64 lowercase hex> or the digits alone"
 
     if (
         link["receipt_id"] != original["receipt_id"]
         or link["issuer_did"] != original["issuer_did"]
-        or link["receipt_hash"] != receipt_hash(original)
+        or digits != receipt_hash(original)
     ):
         return False, "item 3: the link does not name the original"
 

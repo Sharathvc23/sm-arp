@@ -71,7 +71,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey,
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 from .identity import did_from_sk, pubkey_from_did, verify_ed25519
-from .receipts import b64decode_canonical, canonical_bytes
+from .receipts import b64decode_canonical, canonical_bytes, chain_link
 
 _ED25519_MULTICODEC = b"\xed\x01"
 # An agent-facts attestation's lifecycle states (VRP 0.2 §A).
@@ -309,7 +309,10 @@ def build_ledger(
         receipts_field = [
             {
                 "receipt_id": r.get("receipt_id"),
-                "receipt_hash": "sha256:" + hashlib.sha256(jcs.canonicalize(r)).hexdigest(),
+                # The receipt's chain link (spec.md §6.4): the one way a record
+                # cites a receipt by hash. It leaves out detached witnesses, so a
+                # co-signature added later does not change the reference.
+                "receipt_hash": chain_link(r),
             }
             for r in receipts
         ]

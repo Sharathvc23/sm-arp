@@ -270,6 +270,8 @@ A verifier **SHOULD** additionally:
 
 When an issuer chooses to maintain a hash chain across its receipts, each receipt's `previous_receipt_hash` **MUST** equal the SHA-256 hash of the previous receipt **including its `signature`** and **excluding `evidence.witness_signatures`** (and excluding `evidence` itself if the removal leaves it empty — the same detached rule as §6.1 step 3), computed over the JCS-canonicalized bytes of what remains. The link is `sha256:<64 lowercase hex>`.
 
+This digest is **the receipt hash**, and `sha256:<64 lowercase hex>` is how every record cites a receipt by hash: a chain link, a reputation reference, a co-signing record, or any extension. A member defined after this revision **MUST** use that spelling. Two members of the co-signing companion were first defined with the 64 hex digits alone, `receipt_hash` in a co-sign response and in a counterpart link (`cosign.md` §3.4); for `arp/0.1` and `arp/0.2` a reader of those two **MUST** accept both spellings and compare the digits. The prefix names the algorithm, so a later hash can be added beside it without a second ambiguity.
+
 The chain link is defined over the detached form for the same reason the signature is: a witness is appended to the predecessor *after* the successor committed to its link. If witnesses were inside the link, every co-signature would retroactively break the chain behind it. Under this rule a predecessor may gain witnesses indefinitely and every successor still links.
 
 The chain is per-issuer. Different agents issue independent chains. The "first" receipt in a chain (genesis) **MUST** omit `previous_receipt_hash`; later receipts **MUST** include it.
