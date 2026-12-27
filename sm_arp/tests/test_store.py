@@ -6,6 +6,7 @@ FORK           two receipts by one issuer claiming one predecessor → refused (
 HEAD           IssuerLog: each receipt extends the issuer's current head
 PARTIAL VIEW   AgencyLog: partial / out-of-order chains are accepted
 MALFORMED      hostile field types are refused, not stored or crashed on
+LIMITS         a receipt outside §6.1 is refused; one already stored still reads
 ATOMIC         a refusal leaves the log unchanged; concurrent forks admit one
 """
 
@@ -324,6 +325,110 @@ def test_hostile_indexed_column_types_do_not_crash(log: ReceiptLog, issuer: Iden
     r = issue_unchecked(issuer, principal_did=issuer.did, action=action)
     log.append(r)
     assert log.get(r["receipt_id"]) == r
+
+
+# ── JSON limits (spec §6.1) ─────────────────────────────────────────────
+
+
+def _nested(depth: int) -> Any:
+    value: Any = 1
+    for _ in range(depth):
+        value = [value]
+    return value
+
+
+def _over_limit(issuer: Identity, value: Any) -> dict[str, Any]:
+    """A receipt, validly signed, carrying ``value`` in its extensions: what
+    sm-arp 0.9.0 issued, or another issuer can send."""
+    return issue_unchecked(
+        issuer,
+        principal_did=issuer.did,
+        action=build_action(category="vote_cast", human_summary="Voted."),
+        extensions={"example.com.value": value},
+    )
+
+
+@pytest.mark.parametrize(
+    "value",
+    [2**53, -(2**53), 10**30, _nested(30)],
+    ids=["2^53", "-2^53", "10^30", "too-deep"],
+)
+def test_receipt_outside_the_json_limits_is_refused(
+    log: ReceiptLog, issuer: Identity, value: Any
+) -> None:
+    err = _refused(log, _over_limit(issuer, value), "malformed")
+    assert "§6.1" in err.detail
+
+
+def _store_as_0_9_0(log: ReceiptLog, receipt: dict[str, Any]) -> None:
+    """Write a row the way sm-arp 0.9.0's ``append`` did, before it refused
+    receipts outside the limits of §6.1."""
+    action = receipt["action"]
+    with sqlite3.connect(log.path) as c:
+        c.execute(
+            "INSERT INTO receipts (receipt_id, issuer_did, principal_did, issued_at, "
+            "category, counterparty_did, previous_receipt_hash, chain_link, receipt_json) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                receipt["receipt_id"],
+                receipt["issuer_did"],
+                receipt["principal_did"],
+                receipt["issued_at"],
+                action["category"],
+                None,
+                receipt.get("previous_receipt_hash"),
+                "sha256:" + "0" * 64,
+                json.dumps(receipt, separators=(",", ":")),
+            ),
+        )
+
+
+def test_a_stored_receipt_outside_the_limits_does_not_break_reading(
+    tmp_path: Path, issuer: Identity
+) -> None:
+    """One such row used to make every listing that included it raise."""
+    log = AgencyLog(tmp_path / "log.sqlite")
+    good = _r(issuer, summary="Before.")
+    log.append(good)
+    big = _over_limit(issuer, 2**53)
+    _store_as_0_9_0(log, big)
+    assert log.count() == 2
+    for listing in (
+        log.list_recent(),
+        log.list_for_issuer(issuer.did),
+        log.list_for_principal(issuer.did),
+    ):
+        assert sorted(r["receipt_id"] for r in listing) == sorted(
+            [good["receipt_id"], big["receipt_id"]]
+        )
+    assert log.get(big["receipt_id"]) == big  # exactly as stored, 2^53 included
+    assert log.get(good["receipt_id"]) == good
+    # Still refused where it counts: when it is verified.
+    from sm_arp import verify_receipt
+
+    stored = log.get(big["receipt_id"])
+    assert stored is not None and verify_receipt(stored).stage == "structure"
+    # A re-append of it is refused, not crashed on, and leaves the row alone.
+    _refused(log, big, "malformed")
+    assert log.get(big["receipt_id"]) == big
+
+
+def test_a_stored_row_with_a_duplicate_member_is_still_refused(
+    tmp_path: Path, issuer: Identity
+) -> None:
+    """Rows are read as one JSON document: two members of one name are never
+    resolved silently (a row the log did not write)."""
+    log = AgencyLog(tmp_path / "log.sqlite")
+    r = _r(issuer)
+    log.append(r)
+    with sqlite3.connect(log.path) as c:
+        text = c.execute("SELECT receipt_json FROM receipts").fetchone()[0]
+        c.execute(
+            "UPDATE receipts SET receipt_json = ?",
+            (text[:-1] + ',"receipt_id":"x"}',),
+        )
+    with pytest.raises(ValueError, match="duplicate_json_key"):
+        log.get(r["receipt_id"])
 
 
 # ── atomicity ───────────────────────────────────────────────────────────
