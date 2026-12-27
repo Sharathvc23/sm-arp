@@ -24,7 +24,7 @@ from sm_arp.receipts import b64decode_canonical, chain_link, now_iso
 from .bounded_json import loads, snapshot
 from .interop.agent_receipts import GrantResolver, KeyBindings
 from .task_acceptance import ExchangeResult, payload, verify_exchange
-from .task_support import reason_code, rfc3339
+from .task_support import reason_code, rfc3339, verify_ed25519
 
 POLICY_FORMAT = "arp.task-evaluator-policy/0.1"
 EVALUATION_FORMAT = "arp.task-evaluation/0.1"
@@ -203,7 +203,9 @@ def _verified_signature(value: dict[str, Any]) -> bool:
         if len(signature) != 64:
             return False
         body = {key: item for key, item in value.items() if key != "signature"}
-        pubkey_from_did(value["evaluator_did"]).verify(signature, _DOMAIN + _canonical(body))
+        verify_ed25519(
+            pubkey_from_did(value["evaluator_did"]), signature, _DOMAIN + _canonical(body)
+        )
     except (InvalidSignature, ValueError, TypeError, KeyError, binascii.Error):
         return False
     return True

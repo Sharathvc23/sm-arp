@@ -11,7 +11,27 @@ import re
 from datetime import datetime
 from typing import Any
 
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+from sm_arp import identity as _identity
 from sm_arp.timestamps import in_utc_range
+
+
+def verify_ed25519(key: Ed25519PublicKey, signature: bytes, data: bytes) -> None:
+    """Verify an Ed25519 signature by the rule of spec §6.3, as the receipt core
+    and the Node SDKs do: the key and R are points not of small order, S < L,
+    then the equation. Raises ``cryptography.exceptions.InvalidSignature``.
+
+    sm-arp 0.9.0, which this package still accepts, has no such check; with it
+    the plain check is used, which accepts an R of small order (a signer with a
+    zero nonce writes one). Drop the fallback once this package requires a core
+    that has ``sm_arp.identity.verify_ed25519``."""
+    rule = getattr(_identity, "verify_ed25519", None)
+    if rule is None:
+        key.verify(signature, data)
+    else:
+        rule(key, signature, data)
+
 
 # A parser, callback, or remote feed can raise ValueError with arbitrary text.
 # Its spelling alone cannot establish that the text is one of our public codes.

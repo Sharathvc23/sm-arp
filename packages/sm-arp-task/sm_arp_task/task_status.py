@@ -25,7 +25,7 @@ from sm_arp.receipts import b64decode_canonical, chain_link, now_iso
 from .bounded_json import MAX_BYTES, loads, snapshot
 from .interop.agent_receipts import GrantResolver, KeyBindings
 from .task_acceptance import ExchangeResult, verify_exchange
-from .task_support import reason_code, rfc3339
+from .task_support import reason_code, rfc3339, verify_ed25519
 
 CHECKPOINT_FORMAT = "arp.task-status-checkpoint/0.1"
 PROOF_FORMAT = "arp.task-status-proof/0.1"
@@ -165,7 +165,7 @@ def _verify_signed(value: Any, expected_did: str, domain: bytes) -> bool:
         signature = b64decode_canonical(encoded)
         if len(signature) != 64:
             return False
-        pubkey_from_did(expected_did).verify(signature, _signed_body(value, domain))
+        verify_ed25519(pubkey_from_did(expected_did), signature, _signed_body(value, domain))
     except (InvalidSignature, ValueError, KeyError, binascii.Error):
         return False
     return True

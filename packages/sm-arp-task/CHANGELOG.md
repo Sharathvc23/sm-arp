@@ -27,6 +27,14 @@ bundles, vectors and schemas are byte-for-byte unchanged.
 - The package releases on its own, from `task-v<version>` tags through
   `release-task.yml`, with its own manifest, `release/sm-arp-task.json`.
 - It has its own README, changelog and threat model.
+- **Evaluator and status signatures are verified by the Ed25519 rule of spec §6.3**
+  (`task_support.verify_ed25519`), as receipts are and as the Node package verifies
+  them: the key and R are points not of small order and S < L, before the equation.
+  Python checked the equation alone, so an evaluator result, checkpoint or monitor
+  statement signed with a zero nonce (R the identity point) was accepted in Python
+  and refused in Node. With sm-arp 0.9.0, which has no such check, the plain check
+  is still used. The shared vectors add `zero-nonce-signature`,
+  `zero-nonce-checkpoint-signature` and `zero-nonce-monitor-signature`.
 
 ## Before the split: sm-arp 0.9.0rc1 — task receipts and Node SDK candidate
 
