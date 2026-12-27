@@ -15,14 +15,14 @@
     "interop/node-runner.mjs": "sha256:9f5c3444f3adbfa8eceaf00470c448e7b1298016d437da2b9f31043e7f31ecd2",
     "interop/runner.schema.json": "sha256:b94f12d2374485ccef0c58c4a44cb272fe103519926919869d01201758a174e4",
     "interop/vectors.json": "sha256:833e54ea35b7e59c687d722bf279579d248d299b9a0e7c41cf37fea481ff314e",
-    "packages/sm-arp-task/pyproject.toml": "sha256:8cb1e7b53eba464cb1b7a214f12c604e942260d713fcb2f64affd14f3216e13a",
+    "packages/sm-arp-task/pyproject.toml": "sha256:0a477343be49b72ae36da05514aa9ea2bb6828fdc63ea6e52a47636436c08641",
     "packages/sm-arp-task/sm_arp_task/__init__.py": "sha256:85ec6e3edeef9fd0b23750c52b6481ef542ae8ad3f005c5decebc5b64ea7c6d3",
     "packages/sm-arp-task/sm_arp_task/bounded_json.py": "sha256:271bac30abfeba46f791cbbbbf2113a66601e7f1fef77cfa40b99041a07da4fb",
     "packages/sm-arp-task/sm_arp_task/interop/__init__.py": "sha256:01d16223cdc191c23367d80d6f492b07ab039e21e3dcca5d929c6e4ffc3bc666",
     "packages/sm-arp-task/sm_arp_task/interop/agent_receipts.py": "sha256:289df2c6c1b2372f0f18972f48050de240485dc60d080e9d292266908a19e486",
     "packages/sm-arp-task/sm_arp_task/schemas/agent-receipts-provenance.json": "sha256:a13ef8e1895f5bd0d3f142b7059097225324b2018e14e2660b35c27e6df24ab0",
     "packages/sm-arp-task/sm_arp_task/schemas/agent-receipts-upstream.json": "sha256:b98262466ce2e29716ef9627a91a0d0f2590f36fa90683a268375ee2ffb308c9",
-    "packages/sm-arp-task/sm_arp_task/schemas/capabilities.json": "sha256:e9144ee499fd3c45cd30790d020a22b16273b48931a1ac350d9fcbef8c71315e",
+    "packages/sm-arp-task/sm_arp_task/schemas/capabilities.json": "sha256:283e2d5125641096067f0d6602ad4b6cfc210347896bc4c27a654578bfdca6e8",
     "packages/sm-arp-task/sm_arp_task/schemas/task-acceptance-0.1.json": "sha256:54d82f8703bca538adba0234489290839806e1548a873099d535c53480e9fdc8",
     "packages/sm-arp-task/sm_arp_task/task_acceptance.py": "sha256:921300de9df7d009bece262156804bb87d274a755e9a4deefbcdbcbf9ca2b1be",
     "packages/sm-arp-task/sm_arp_task/task_cli.py": "sha256:05fc2cd55afdc8db242f32b923276cb46b9ea4ed0a0dac1e1fd6b50fa57e70f9",
@@ -35,10 +35,10 @@
     "packages/sm-arp-task/sm_arp_task/task_status_registration.py": "sha256:bb57cd75c0719e72a8648316d97709f568a43420d9f860e87dd4e410f1f66a52",
     "packages/sm-arp-task/sm_arp_task/task_status_store.py": "sha256:1058fa07cfd36dd46cf557d78a74a2d0d6418ec33d0b21eea8e85f5b0e1e8c37",
     "packages/sm-arp-task/sm_arp_task/task_store.py": "sha256:d12ca8649770d86ccdf1d51a838abbc9cf808154d6d2f58c8324729cceab5837",
-    "packages/sm-arp-task/sm_arp_task/task_support.py": "sha256:4d9a17d356f7d0f6fd3310279e035c1ad3549fd8adba905e359450c420c701a1",
-    "sdk/package-lock.json": "sha256:13d8a06df3cd87faee54b885c0b5d66d7176866061761705af6c6ea2e0c08801",
+    "packages/sm-arp-task/sm_arp_task/task_support.py": "sha256:992129d6a984a9f2d6bcfa097be328ab2bce256f4740487495ed81b3f35737a0",
+    "sdk/package-lock.json": "sha256:5157c246ddc8c6d62f4cd2f83bf056d8e04ec0a1288bd63e4f8fa23b01de14d7",
     "sdk/package.json": "sha256:b105cf449a7944b59bbc7da7503617942267f7090a62ae82ed3ba87ca49870ce",
-    "sdk/typescript-task/package.json": "sha256:3d39721aa36c647e7673d16970f3befee5b9efb049d1baa6144715e45cefbe59",
+    "sdk/typescript-task/package.json": "sha256:9d4dfbf20f0c62343e9054343abaddf4c30616b5718c1f2527cc9c1acebb4ca4",
     "sdk/typescript-task/src/evaluator.ts": "sha256:5e49eb3cb1d08737c5b60bc2d9f74f2a1a281fd61e94cc9a456ee961483796d9",
     "sdk/typescript-task/src/foreign.ts": "sha256:8e418ec8012ed311478ac3203eb7673411359bfe26002ab5457d07e2c78c5616",
     "sdk/typescript-task/src/index.ts": "sha256:45dbd02c5b5e1a8147e0b8b7caa89af558480be13a104404cf6015eac8bd0ec6",
@@ -58,13 +58,13 @@
   "packages": {
     "python": {
       "name": "sm-arp-task",
-      "requires": "sm-arp>=0.9.0,<0.10",
+      "requires": "sm-arp>=0.9.1,<0.10",
       "runtime": ">=3.11",
       "version": "0.1.0rc1"
     },
     "typescript": {
       "name": "@stellarminds/sm-arp-task",
-      "requires": "@stellarminds/sm-arp@>=0.9.0 <0.10.0",
+      "requires": "@stellarminds/sm-arp@>=0.9.1 <0.10.0",
       "runtime": "node>=22",
       "version": "0.1.0-rc.1"
     }
@@ -75,11 +75,11 @@
   "requires": {
     "python": {
       "name": "sm-arp",
-      "version": "0.9.0"
+      "version": "0.9.1"
     },
     "typescript": {
       "name": "@stellarminds/sm-arp",
-      "version": "0.9.0"
+      "version": "0.9.1"
     }
   },
   "runner": "arp.interop-runner/0.1",

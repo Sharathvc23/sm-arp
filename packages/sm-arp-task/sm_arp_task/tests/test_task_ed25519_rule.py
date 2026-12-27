@@ -14,7 +14,6 @@ from cryptography.exceptions import InvalidSignature
 from sm_arp_task import task_evaluator, task_status, task_support
 
 from sm_arp import Identity
-from sm_arp import identity as core_identity
 from sm_arp.identity import pubkey_from_did
 
 ORDER = 2**252 + 27742317777372353535851937790883648493
@@ -85,15 +84,3 @@ def test_status_signatures_use_the_rule() -> None:
     forged = {**body, "signature": base64.b64encode(zero_nonce(message)).decode()}
     assert task_status._verify_signed(honest, SIGNER.did, domain)
     assert not task_status._verify_signed(forged, SIGNER.did, domain)
-
-
-def test_against_sm_arp_0_9_0_the_plain_check_is_used(monkeypatch: pytest.MonkeyPatch) -> None:
-    """sm-arp 0.9.0, which this package accepts, has no verify_ed25519: the
-    package still imports and verifies there, with the plain check."""
-    monkeypatch.delattr(core_identity, "verify_ed25519")
-    message = _evaluation_bytes()
-    key = pubkey_from_did(SIGNER.did)
-    task_support.verify_ed25519(key, SIGNER.sign(message), message)
-    task_support.verify_ed25519(key, zero_nonce(message), message)  # accepted there, as before
-    with pytest.raises(InvalidSignature):
-        task_support.verify_ed25519(key, SIGNER.sign(message + b"x"), message)

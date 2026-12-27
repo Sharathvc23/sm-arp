@@ -22,15 +22,9 @@ def verify_ed25519(key: Ed25519PublicKey, signature: bytes, data: bytes) -> None
     and the Node SDKs do: the key and R are points not of small order, S < L,
     then the equation. Raises ``cryptography.exceptions.InvalidSignature``.
 
-    sm-arp 0.9.0, which this package still accepts, has no such check; with it
-    the plain check is used, which accepts an R of small order (a signer with a
-    zero nonce writes one). Drop the fallback once this package requires a core
-    that has ``sm_arp.identity.verify_ed25519``."""
-    rule = getattr(_identity, "verify_ed25519", None)
-    if rule is None:
-        key.verify(signature, data)
-    else:
-        rule(key, signature, data)
+    The plain check accepts an R of small order, which a signer with a zero
+    nonce writes."""
+    _identity.verify_ed25519(key, signature, data)
 
 
 # A parser, callback, or remote feed can raise ValueError with arbitrary text.
