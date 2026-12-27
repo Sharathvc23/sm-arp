@@ -1,6 +1,10 @@
 # Changelog — sm-arp
 
-## Unreleased
+## 0.9.1 — one reading of a receipt's numbers, currencies and signatures
+
+Released 2026-12-27. Everything merged since 0.9.0. Receipts a verifier accepted
+under 0.9.0 and refuses now: a whole number beyond ±(2^53 − 1), an `amount.currency`
+that is not an ISO 4217 currency, and a signature whose `R` is a point of small order.
 
 ### Receipt core
 - **One stored receipt outside the JSON limits no longer breaks reading a log.**
@@ -52,9 +56,8 @@ A change to `arp/0.1` and `arp/0.2` (spec §6.3; issue #58).
 - **A `did:key` must decode to a point of the curve.** `pubkey_from_did` and Node's
   `keyFromDid` refused small-order keys and y >= p; an encoding with no point (y = 2,
   for one) now fails too, instead of resolving to a key no signature verifies under.
-- `sm-arp-task` still verifies its own evaluator and status signatures with
-  `cryptography` directly, while it supports `sm-arp` 0.9.0; it adopts the rule when it
-  requires the next `sm-arp`.
+- `sm-arp-task` verifies its evaluator and status signatures by the same rule. It
+  requires this release (`sm-arp>=0.9.1,<0.10`).
 
 ### Wire: currencies are ISO 4217 currencies
 
@@ -84,8 +87,8 @@ A change to `arp/0.1` and `arp/0.2` (spec §6.1, §6.3; issues #56, #59).
 - **`sm_arp.bounded_json`**, the task package's parser brought into the core: `loads`
   (bounded, duplicate member names refused), `loads_document` (duplicates refused, no
   size limit, for files and logs holding many receipts), `check`, `canonicalize` and
-  `snapshot`. `sm-arp-task` keeps its own copy while it supports `sm-arp` 0.9.0, which
-  lacks the module; a test holds the two copies to the same verdicts.
+  `snapshot`. `sm-arp-task` still keeps its own copy; a test holds the two copies to the
+  same verdicts.
 - The `arp` CLI and `IssuerLog`/`AgencyLog` parse with it, so a receipt file with two
   members of the same name is refused instead of silently keeping the last.
 - Vectors `42` and `43` in `vectors/arp/0.1/`, and JSON-text vectors in

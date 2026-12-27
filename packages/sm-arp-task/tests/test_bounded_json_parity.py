@@ -1,7 +1,7 @@
 """sm_arp_task.bounded_json is a copy of sm_arp.bounded_json's parser.
 
-The task package keeps its own copy while it supports sm-arp 0.9.0, which does
-not have the module. Both must decide every input the same way.
+The task package still keeps its own copy. Both must decide every input the
+same way.
 """
 
 from __future__ import annotations
