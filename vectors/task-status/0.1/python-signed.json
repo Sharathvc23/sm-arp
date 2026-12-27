@@ -1838,6 +1838,114 @@
       }
     },
     {
+      "id": "zero-nonce-checkpoint-signature",
+      "proof": {
+        "format": "arp.task-status-proof/0.1",
+        "checkpoint": {
+          "format": "arp.task-status-checkpoint/0.1",
+          "log_id": "did:key:z6MkmooV65Us2BuyBRp7yStfhYxXMHBS16Kmsd63xQ3FXRnB",
+          "policy": "validated-task-bundle/0.1",
+          "tree_size": 1,
+          "log_root": "sha256:9c71caa698ae137adadce0bea2e28ea443705067f05d935498d30f3d52652c1d",
+          "map_size": 1,
+          "map_root": "sha256:9c71caa698ae137adadce0bea2e28ea443705067f05d935498d30f3d52652c1d",
+          "observed_at": "2026-12-11T01:00:00Z",
+          "signature": "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADYEC1Sa0Q/e6Vv4mluhiTJkJ8JykW4sNaGCLRwjVYRAg=="
+        },
+        "view": {
+          "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+          "bundle_digest": "sha256:66e42e17d468e82fff258f8074dfbe0afe09626e3cffa5040841f2264fec96a3",
+          "record_digests": [
+            "sha256:7edab583f93ae0d53f4357cd64040563a87698937c850f2cf531de4f00432ae6",
+            "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+            "sha256:c84c712bf9a848958eb92b207e465b5108205bd090a7b3fa7860d8a07456a613"
+          ],
+          "event_index": 0
+        },
+        "event_path": [],
+        "map_index": 0,
+        "map_path": [],
+        "monitors": [
+          {
+            "format": "arp.task-status-monitor/0.1",
+            "checkpoint_digest": "sha256:9396a92f5910ec950d1538866f0f33832dfb4b864568fd5d50f4b7e90de2a260",
+            "monitor_did": "did:key:z6MkopQ6w7ro5qp75i9QoKuaVKeNCZNYKJKTgEhoE3v313RT",
+            "signature": "o3MSeN4MKQFMsam6Umfp5a9wsnHCMlKrFgOjn1xEhgCy9joTSrR4jsscM26DdQgG3tWqkoDkFBTnQvBlDaBRDA=="
+          }
+        ]
+      },
+      "expected": {
+        "proof_valid": false,
+        "accepted_as_of": null,
+        "state": "unknown",
+        "reason": "untrusted_checkpoint",
+        "coverage": "none",
+        "observed_as_of": null,
+        "log_id": null,
+        "monitors": 0
+      },
+      "expected_exchange": {
+        "ok": true,
+        "accepted": true,
+        "state": "accepted",
+        "reason": "verified"
+      }
+    },
+    {
+      "id": "zero-nonce-monitor-signature",
+      "proof": {
+        "format": "arp.task-status-proof/0.1",
+        "checkpoint": {
+          "format": "arp.task-status-checkpoint/0.1",
+          "log_id": "did:key:z6MkmooV65Us2BuyBRp7yStfhYxXMHBS16Kmsd63xQ3FXRnB",
+          "policy": "validated-task-bundle/0.1",
+          "tree_size": 1,
+          "log_root": "sha256:9c71caa698ae137adadce0bea2e28ea443705067f05d935498d30f3d52652c1d",
+          "map_size": 1,
+          "map_root": "sha256:9c71caa698ae137adadce0bea2e28ea443705067f05d935498d30f3d52652c1d",
+          "observed_at": "2026-12-11T01:00:00Z",
+          "signature": "mb0KCpryL5cS2UZ/XL0lp+qKr8bsTVL3ZvqcFvhr6DEl2L2/FDcWd+KljtKXvBJg8U+OtNJQ0IhH1oOb7TutCA=="
+        },
+        "view": {
+          "agreement": "sha256:84731590c32775aebf78c258e7703abf92db16f709f2f5e241e9ebee0dc58157",
+          "bundle_digest": "sha256:66e42e17d468e82fff258f8074dfbe0afe09626e3cffa5040841f2264fec96a3",
+          "record_digests": [
+            "sha256:7edab583f93ae0d53f4357cd64040563a87698937c850f2cf531de4f00432ae6",
+            "sha256:8db6b1c68113fb91217a6939f2eec143da99251ce78b09dd6c1581b127380093",
+            "sha256:c84c712bf9a848958eb92b207e465b5108205bd090a7b3fa7860d8a07456a613"
+          ],
+          "event_index": 0
+        },
+        "event_path": [],
+        "map_index": 0,
+        "map_path": [],
+        "monitors": [
+          {
+            "format": "arp.task-status-monitor/0.1",
+            "checkpoint_digest": "sha256:9396a92f5910ec950d1538866f0f33832dfb4b864568fd5d50f4b7e90de2a260",
+            "monitor_did": "did:key:z6MkopQ6w7ro5qp75i9QoKuaVKeNCZNYKJKTgEhoE3v313RT",
+            "signature": "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABKgvw+NPQw9/+WFS+GMa5kEPTzEPberYCaJ9e8au9TBw=="
+          }
+        ]
+      },
+      "expected": {
+        "proof_valid": false,
+        "accepted_as_of": null,
+        "state": "unknown",
+        "reason": "invalid_monitor",
+        "coverage": "none",
+        "observed_as_of": null,
+        "log_id": null,
+        "monitors": 0
+      },
+      "expected_exchange": {
+        "ok": true,
+        "accepted": true,
+        "state": "accepted",
+        "reason": "verified"
+      }
+    },
+    {
       "id": "log-as-its-own-monitor",
       "proof": {
         "format": "arp.task-status-proof/0.1",

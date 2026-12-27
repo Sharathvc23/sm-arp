@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import copy
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -18,6 +19,7 @@ from sm_arp_task.task_evaluator import (
 )
 
 from sm_arp import Identity
+from sm_arp.identity import pubkey_from_did
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "vectors/task-acceptance/0.1/accepted.json"
@@ -31,6 +33,22 @@ def respelled(signature: str) -> str:
     """The same 64 bytes in base64 with a non-zero unused bit: a second spelling."""
     alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
     return signature[:-3] + alphabet[alphabet.index(signature[-3]) ^ 1] + "=="
+
+
+def zero_nonce(seed: bytes, message: bytes) -> str:
+    """What a signer whose nonce is 0 writes: R = the identity point, S = k*a. It
+    satisfies the equation (OpenSSL accepts it) and hands out the signer's key;
+    spec §6.3 refuses an R of small order."""
+    order = 2**252 + 27742317777372353535851937790883648493
+    h = bytearray(hashlib.sha512(seed).digest()[:32])
+    h[0] &= 248
+    h[31] &= 127
+    h[31] |= 64
+    public = pubkey_from_did(Identity.from_seed(seed).did).public_bytes_raw()
+    r_point = bytes([1]) + bytes(31)
+    k = int.from_bytes(hashlib.sha512(r_point + public + message).digest(), "little")
+    s = (k % order) * int.from_bytes(h, "little") % order
+    return base64.b64encode(r_point + s.to_bytes(32, "little")).decode()
 
 
 def generate() -> dict[str, Any]:
@@ -127,6 +145,19 @@ def generate() -> dict[str, Any]:
         {
             "id": "respelled-signature",
             "evaluations": [{**passed, "signature": respelled(passed["signature"])}],
+        },
+        {
+            "id": "zero-nonce-signature",
+            "evaluations": [
+                {
+                    **passed,
+                    "signature": zero_nonce(
+                        b"e" * 32,
+                        b"ARP task evaluation 0.1\x00"
+                        + jcs.canonicalize({k: v for k, v in passed.items() if k != "signature"}),
+                    ),
+                }
+            ],
         },
         {
             "id": "at-future-bound",

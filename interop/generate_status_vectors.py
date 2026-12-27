@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import copy
+import hashlib
 import json
 from dataclasses import asdict
 from datetime import UTC, datetime
@@ -20,6 +21,7 @@ from sm_arp_task.task_status import (
     _canonical,
     _hash,
     _sign,
+    _signed_body,
     audit_and_witness,
     inclusion_proof,
     merkle_root,
@@ -27,6 +29,7 @@ from sm_arp_task.task_status import (
 )
 
 from sm_arp import Identity, chain_link
+from sm_arp.identity import pubkey_from_did
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "vectors/task-acceptance/0.1/accepted.json"
@@ -45,6 +48,22 @@ def respelled(signature: str) -> str:
 
 
 CHECKED_AT = datetime(2026, 12, 11, 1, 1, tzinfo=UTC)
+
+
+def zero_nonce(seed: bytes, message: bytes) -> str:
+    """What a signer whose nonce is 0 writes: R = the identity point, S = k*a. It
+    satisfies the equation (OpenSSL accepts it) and hands out the signer's key;
+    spec §6.3 refuses an R of small order."""
+    order = 2**252 + 27742317777372353535851937790883648493
+    h = bytearray(hashlib.sha512(seed).digest()[:32])
+    h[0] &= 248
+    h[31] &= 127
+    h[31] |= 64
+    public = pubkey_from_did(Identity.from_seed(seed).did).public_bytes_raw()
+    r_point = bytes([1]) + bytes(31)
+    k = int.from_bytes(hashlib.sha512(r_point + public + message).digest(), "little")
+    s = (k % order) * int.from_bytes(h, "little") % order
+    return base64.b64encode(r_point + s.to_bytes(32, "little")).decode()
 
 
 def generate() -> dict[str, Any]:
@@ -177,6 +196,29 @@ def generate() -> dict[str, Any]:
                     {
                         **historical["monitors"][0],
                         "signature": respelled(historical["monitors"][0]["signature"]),
+                    }
+                ],
+            ),
+        },
+        {
+            "id": "zero-nonce-checkpoint-signature",
+            "proof": altered(
+                historical,
+                ("checkpoint", "signature"),
+                zero_nonce(b"l" * 32, _signed_body(historical["checkpoint"], _CHECKPOINT_DOMAIN)),
+            ),
+        },
+        {
+            "id": "zero-nonce-monitor-signature",
+            "proof": altered(
+                historical,
+                ("monitors",),
+                [
+                    {
+                        **historical["monitors"][0],
+                        "signature": zero_nonce(
+                            b"m" * 32, _signed_body(historical["monitors"][0], _MONITOR_DOMAIN)
+                        ),
                     }
                 ],
             ),
