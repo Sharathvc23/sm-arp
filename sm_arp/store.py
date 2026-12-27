@@ -33,11 +33,24 @@ from .receipts import chain_link
 _CHAIN_LINK_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 
 
+def _stored(text: str) -> dict[str, Any]:
+    """A receipt as the log stored it. Rows are read as one JSON document, not
+    as untrusted receipts: duplicate member names and non-finite numbers are
+    refused, but not the limits of spec §6.1. A row outside them (one written
+    before ``append`` refused such receipts, as by sm-arp 0.9.0) comes back as
+    it was stored, and is refused when it is verified, instead of making every
+    listing that includes it raise."""
+    value: dict[str, Any] = bounded_json.loads_document(text)
+    return value
+
+
 class AppendRefused(ValueError):
     """:meth:`ReceiptLog.append` refused a receipt. ``reason`` is one of:
 
     * ``"malformed"``: a field the log keys or chains on is missing or the wrong
-      type, or ``previous_receipt_hash`` is present but not ``sha256:<64 hex>``;
+      type, ``previous_receipt_hash`` is present but not ``sha256:<64 hex>``, or
+      the receipt is not JSON within the limits of spec §6.1 (an integer beyond
+      ±(2^53 - 1), a non-finite number, too large or too deeply nested);
     * ``"rewrite"``: the log already holds a receipt with this
       ``(issuer_did, receipt_id)`` and different issuer-signed content, or the
       re-append would drop witness co-signatures the log already holds;
@@ -147,6 +160,12 @@ class ReceiptLog:
         """Append inside a caller-owned transaction; callers verify signatures."""
         if not isinstance(receipt, dict):
             raise AppendRefused("malformed", "receipt is not an object")
+        try:
+            bounded_json.check(receipt, allow_floats=True)
+        except ValueError as exc:
+            raise AppendRefused(
+                "malformed", f"receipt is outside the JSON limits of spec §6.1 ({exc})"
+            ) from None
         fields: dict[str, str] = {}
         for name in ("receipt_id", "issuer_did", "principal_did", "issued_at"):
             value = receipt.get(name)
@@ -172,7 +191,7 @@ class ReceiptLog:
             (issuer, rid),
         ).fetchone()
         if row is not None:
-            stored = bounded_json.loads(row["receipt_json"], allow_floats=True)
+            stored = _stored(row["receipt_json"])
             if chain_link(stored) != link:
                 raise AppendRefused(
                     "rewrite",
@@ -272,7 +291,7 @@ class ReceiptLog:
                 f"SELECT receipt_json FROM receipts {where} ORDER BY issued_at DESC LIMIT ?",
                 (*args, limit),
             ).fetchall()
-        return [bounded_json.loads(r["receipt_json"], allow_floats=True) for r in rows]
+        return [_stored(r["receipt_json"]) for r in rows]
 
     def list_recent(self, limit: int = 100) -> list[dict[str, Any]]:
         return self._q("", (), limit)

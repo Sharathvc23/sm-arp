@@ -3,6 +3,19 @@
 ## Unreleased
 
 ### Receipt core
+- **One stored receipt outside the JSON limits no longer breaks reading a log.**
+  The logs read every stored row with the per-receipt limits of spec §6.1, which
+  `append` did not apply, so one row holding, for example, an integer beyond
+  ±(2^53 - 1) made `list_recent`, `list_for_issuer` and `list_for_principal` raise
+  `ValueError` for the whole listing and `get` raise for that receipt. Logs written
+  by sm-arp 0.9.0 can hold such rows. Rows are now read as one JSON document
+  (`bounded_json.loads_document`: duplicate member names and non-finite numbers are
+  still refused), so they come back exactly as stored and are refused where they
+  are verified.
+- **`ReceiptLog.append` refuses a receipt outside the JSON limits of spec §6.1**
+  (`AppendRefused`, reason `"malformed"`), as `issue_receipt` and `verify_receipt`
+  already do, so no new such row is stored. `IssuerLog`, `AgencyLog` and
+  `sm_arp_task.TaskLog` inherit it.
 - **`issue_receipt` refuses a non-empty `composition`** (`ValueError`). It is not a
   receipt member: the spec defines none, the schemas reject it, and strict
   `verify_receipt` rejected every receipt carrying it at stage `structure`, so the
