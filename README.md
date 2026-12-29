@@ -106,9 +106,11 @@ r = issue_receipt(
 The receipt logs are append-only. `IssuerLog` (an issuer's own log) refuses a receipt
 that rewrites one it holds, forks the chain, or does not extend the issuer's current
 head. `AgencyLog` (a principal's log, which holds partial chains) refuses rewrites and
-forks. Re-appending an identical receipt is a no-op, and a copy that only adds witness
-co-signatures updates the stored one. Refusals raise `AppendRefused` (a `ValueError`)
-with a `.reason`. `append` does not verify signatures, so verify before you append.
+forks. Re-appending an identical receipt is a no-op. A log keeps every witness
+co-signature it is given that verifies, one for each witness: a copy that adds one
+updates the stored receipt, and a copy without one removes nothing. Refusals raise
+`AppendRefused` (a `ValueError`) with a `.reason`. `append` does not verify the issuer's
+signature, so verify before you append.
 `verify_direct_grant(action, grant, at=...)` is the stricter, fully authenticated
 single-grant check (see below). Witness co-signatures in `evidence.witness_signatures`
 are **detached evidence** (spec §5.1): appending one after issuance leaves the issuer

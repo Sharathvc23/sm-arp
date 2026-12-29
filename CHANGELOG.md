@@ -1,5 +1,50 @@
 # Changelog — sm-arp
 
+## Unreleased — witnesses in a log, times and sizes read one way
+
+No wire change: receipts, signed bytes, schemas and vectors are byte-for-byte unchanged.
+
+### Receipt logs
+- **A witness entry that does not verify can no longer keep a genuine one out.**
+  `evidence.witness_signatures` is outside the issuer's signature (spec §5.1), so
+  anyone who passes a receipt on can add an entry to it. `ReceiptLog.append` stored
+  whatever entries came with the first copy, and then refused every copy without them
+  as a `"rewrite"`: one junk entry blocked each later copy, with its real
+  co-signatures, for good. A log now holds the union of the entries that verify over
+  the receipt, one for each witness, and no others. `IssuerLog`, `AgencyLog` and
+  `sm_arp_task.TaskLog` inherit it. For callers:
+  - appending a copy without a witness the log holds is no longer refused: it changes
+    nothing, and the log keeps the witness;
+  - two copies that each carry a different witness both append, in either order;
+  - `get` and the listings can return fewer witness entries than were appended. An
+    entry that no strict reader accepts, or a second one by the same witness, is left
+    out too;
+  - a row an earlier release stored with a bad entry is corrected the next time a copy
+    of that receipt is appended;
+  - a receipt whose witnesses would together take it over the limits of spec §6.1 is
+    refused as `"malformed"`, and the log keeps what it had.
+
+  Different issuer-signed content under one `receipt_id` is still a `"rewrite"`, and the
+  fork and head checks are unchanged. That an entry verifies says that key signed, not
+  that it matters: which witnesses count stays the reader's policy.
+- **Receipts issued in the same second are listed newest first.** `issued_at` has whole
+  seconds, and `list_recent`, `list_for_issuer` and `list_for_principal` ordered by it
+  alone, so a chain written within a second came back oldest first and
+  `list_for_issuer(did, limit=1)` was not its head. Ties are now in order of arrival.
+
+### Reading a receipt
+- **The size limit is counted on the canonical text.** `bounded_json.check` counted a
+  string before escaping and any number as one byte, so `issue_receipt` signed, and
+  `verify_receipt` accepted, a receipt whose canonical form was over the 1,048,576 bytes
+  of spec §6.1 (700,000 control characters are 4.2 MB of JSON) and which `bounded_json.loads`
+  and the Node SDK refuse. It now counts exactly what JCS writes. Such a receipt is
+  refused when it is issued, verified (stage `structure`) or appended (`"malformed"`).
+- **Hour 24 and offset minutes above 59 are not RFC 3339 on any Python.**
+  `datetime.fromisoformat` reads `24:00:00` as the next midnight from Python 3.14, and
+  `+05:75` as `+06:15` on every version, so such an `issued_at`, `grant_expires_at` or
+  revocation time could be accepted where the Node SDK refuses it. Both are refused now,
+  as is the same in the conformance verifier.
+
 ## 0.9.1 — one reading of a receipt's numbers, currencies and signatures
 
 Released 2026-12-27. Everything merged since 0.9.0. Receipts a verifier accepted

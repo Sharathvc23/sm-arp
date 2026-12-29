@@ -859,12 +859,8 @@ def verify_freshness(
     forward-dated receipts). ``now`` is the current time for live acceptance, or
     an independently evidenced instant for after-the-fact checks."""
     _check_window_args(now, max_skew_seconds)
-    raw = receipt.get("issued_at")
-    try:
-        issued = datetime.fromisoformat(raw) if isinstance(raw, str) and raw else None
-    except ValueError:
-        issued = None
-    if issued is None or issued.utcoffset() is None:
+    issued = _instant(receipt.get("issued_at"))
+    if issued is None:
         return VerificationResult(
             False, "freshness", "issued_at is not an RFC 3339 timestamp with a UTC offset"
         )
@@ -923,6 +919,9 @@ def _instant(value: object) -> datetime | None:
     the syntax the schema allows, no such date, no UTC offset, or outside the
     supported UTC years 0001-9999."""
     if not isinstance(value, str) or not _RFC3339.search(value):
+        return None
+    # RFC 3339 §5.6: datetime takes hour 24 from Python 3.14, and any offset minutes.
+    if value[11:13] > "23" or (value[-1] != "Z" and value[-2:] > "59"):
         return None
     try:
         parsed = datetime.fromisoformat(value)

@@ -5,9 +5,10 @@ from __future__ import annotations
 import copy
 import json
 import socket
+import sqlite3
 import threading
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -37,8 +38,14 @@ from sm_arp_task.task_status import (
     verify_inclusion,
 )
 from sm_arp_task.task_status_cli import main as status_cli
-from sm_arp_task.task_status_feed import StatusFeedClient, status_feed_server
-from sm_arp_task.task_status_monitor import TaskStatusMonitor
+from sm_arp_task.task_status_feed import (
+    SqliteTaskMonitorFeed,
+    SqliteTaskStatusFeed,
+    StatusFeed,
+    StatusFeedClient,
+    status_feed_server,
+)
+from sm_arp_task.task_status_monitor import PAGE_FORMAT, TaskStatusMonitor, _fetch_events
 from sm_arp_task.task_status_registration import (
     sign_registration,
     verify_registration,
@@ -165,24 +172,29 @@ def oversized_once_canonical() -> str:
 
     ``1e-06`` is five bytes as sent and eight (``0.000001``) in canonical JSON.
     """
-    numbers = [1e-06] * 18000
+    numbers = [1e-06] * 1500
     compact = json.dumps(exchange(notes={"n": numbers, "pad": ""}), separators=(",", ":"))
     padding = MAX_BYTES - len(compact.encode()) - 2000
-    raw = json.dumps(exchange(notes={"n": numbers, "pad": "x" * padding}), separators=(",", ":"))
-    assert len(raw.encode()) <= MAX_BYTES < len(_canonical(loads(raw, allow_floats=True)))
+    with pytest.MonkeyPatch.context() as patched:  # the SDK itself no longer writes one
+        patched.setattr("sm_arp_task.bounded_json.MAX_BYTES", 2 * MAX_BYTES)
+        bundle = exchange(notes={"n": numbers, "pad": "x" * padding})
+        raw = json.dumps(bundle, separators=(",", ":"))
+        canonical = _canonical(bundle)
+    assert len(raw.encode()) <= MAX_BYTES < len(canonical)
     return raw
 
 
 def test_bundle_that_outgrows_the_limit_when_canonical_is_not_registered(tmp_path: Path) -> None:
     raw = oversized_once_canonical()
     parsed = json.loads(raw)
-    # It is a valid exchange; only keeping it is refused.
-    assert verify_exchange(
+    # The limit is on the canonical text, for whoever reads it (as in Node).
+    verdict = verify_exchange(
         raw,
         expected_agreement=chain_link(parsed["agreement"]),
         expected_delivery=chain_link(parsed["deliveries"][0]),
         artifacts={digest(DATA): DATA},
-    ).accepted
+    )
+    assert not verdict.ok and "json_limit" in verdict.reason, verdict
     path = tmp_path / "status.sqlite"
     durable = SqliteTaskStatusLog(path, LOG)
     ordinary = exchange("task-ok")
@@ -547,3 +559,188 @@ def test_verify_conflict_command_uses_the_bounded_parser(
     for path in (twice, broken, huge):
         assert status_cli(["verify-conflict", "--log-did", LOG.did, "--file", str(path)]) == 2
         assert json.loads(capsys.readouterr().out) == {"valid": False}
+
+
+# ── Event pages fit in one response ─────────────────────────────────────────
+
+
+def heavy_events(count: int) -> list[dict[str, Any]]:
+    """Events as large as registration allows: 193 record digests, the most one
+    bundle holds. Ordinary limits, 128 to a page, put such a page over 1 MiB."""
+    return [
+        {
+            "agreement": digest(b"agreement"),
+            "bundle_digest": digest(f"bundle {index}".encode()),
+            "record_digests": sorted(digest(f"{index}/{n}".encode()) for n in range(193)),
+            "event_index": index,
+        }
+        for index in range(count)
+    ]
+
+
+def pages(tmp_path: Path, events: list[dict[str, Any]]) -> tuple[dict[str, Any], list[StatusFeed]]:
+    """The same history held by a log and by a monitor, read every way there is."""
+    checkpoint = {"tree_size": len(events)}
+    encoded = _canonical(checkpoint)
+    log = SqliteTaskStatusLog(tmp_path / "status.sqlite", LOG)
+    monitor = TaskStatusMonitor(
+        tmp_path / "monitor.sqlite", signer=MONITOR, trusted_log_did=LOG.did
+    )
+    with sqlite3.connect(tmp_path / "status.sqlite") as c:
+        c.executemany(
+            "INSERT INTO status_events VALUES (?, ?, ?, '{}')",
+            [(e["event_index"], e["agreement"], _canonical(e)) for e in events],
+        )
+        c.execute("INSERT INTO status_checkpoints VALUES (1, ?, ?, ?)", (len(events), AT, encoded))
+    with sqlite3.connect(tmp_path / "monitor.sqlite") as c:
+        c.executemany(
+            "INSERT INTO monitor_events VALUES (?, ?)",
+            [(e["event_index"], _canonical(e)) for e in events],
+        )
+        c.execute("INSERT INTO monitor_checkpoints VALUES (1, ?, ?)", (_hash(encoded), encoded))
+    return checkpoint, [
+        log,
+        monitor,
+        SqliteTaskStatusFeed(tmp_path / "status.sqlite", trusted_log_did=LOG.did),
+        SqliteTaskMonitorFeed(tmp_path / "monitor.sqlite", trusted_log_did=LOG.did),
+    ]
+
+
+def test_a_history_larger_than_one_response_is_read_in_smaller_pages(tmp_path: Path) -> None:
+    events = heavy_events(150)
+    checkpoint, feeds = pages(tmp_path, events)
+    checkpoint_digest = _hash(_canonical(checkpoint))
+    for feed in feeds:
+        page = feed.event_page(checkpoint_digest, 0, 128)
+        assert 1 < len(page["events"]) < 128
+        assert page["next_index"] == len(page["events"])
+        assert len(_canonical(page)) <= MAX_BYTES
+        # No smaller than it has to be: one more event would not have fitted.
+        longer = {**page, "events": events[: page["next_index"] + 1]}
+        with pytest.raises(ValueError, match=r"^json_limit$"):
+            _canonical(longer)
+        assert _fetch_events(feed, checkpoint, 0) == events
+        assert feed.event_page(checkpoint_digest, 150, 1)["events"] == []
+
+
+class PageFeed:
+    """A feed that does not bound its own pages."""
+
+    def __init__(self, events: list[dict[str, Any]]):
+        self.events = events
+
+    def latest_checkpoint(self) -> dict[str, Any] | None:
+        return None
+
+    def checkpoint_by_digest(self, checkpoint_digest: str) -> dict[str, Any] | None:
+        return None
+
+    def event_page(self, checkpoint_digest: str, start: int, limit: int) -> dict[str, Any]:
+        end = min(len(self.events), start + limit)
+        return {
+            "format": PAGE_FORMAT,
+            "checkpoint_digest": checkpoint_digest,
+            "start": start,
+            "next_index": end,
+            "tree_size": len(self.events),
+            "events": self.events[start:end],
+        }
+
+
+@contextmanager
+def feed_client(feed: StatusFeed) -> Iterator[StatusFeedClient]:
+    server = status_feed_server(feed, token=TOKEN)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield StatusFeedClient(f"http://127.0.0.1:{server.server_address[1]}", token=TOKEN)
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join()
+
+
+@pytest.mark.parametrize("kind", ["bytes", "nodes"])
+def test_the_feed_server_shortens_a_page_over_the_limits(kind: str) -> None:
+    events = heavy_events(150)
+    if kind == "nodes":  # 20,000 JSON values come well before 1 MiB here
+        for event in events:
+            event["record_digests"] = [1] * 193
+    checkpoint = {"tree_size": len(events)}
+    with feed_client(PageFeed(events)) as client:
+        assert _fetch_events(client, checkpoint, 0) == events
+
+
+def test_a_single_event_over_the_limit_is_named() -> None:
+    events = [{"event_index": 0, "pad": "x" * (MAX_BYTES - 100)}]
+    with (
+        feed_client(PageFeed(events)) as client,
+        pytest.raises(ValueError, match=r"^event_too_large$"),
+    ):
+        client.event_page("sha256:" + "0" * 64, 0, 1)
+
+
+# ── The feed client's timeout covers the whole exchange ─────────────────────
+
+
+@contextmanager
+def dripping(first: bytes, drop: bool = False) -> Iterator[str]:
+    """A server that answers ``first`` and then one byte at a time, for good, or
+    closes the connection if ``drop``."""
+    stop = threading.Event()
+    listener = socket.create_server(("127.0.0.1", 0))
+
+    def answer() -> None:
+        connection, _ = listener.accept()
+        with connection:
+            connection.recv(65536)
+            with suppress(OSError):
+                connection.sendall(first)
+                while not drop and not stop.wait(0.05):
+                    connection.sendall(b" ")
+
+    thread = threading.Thread(target=answer, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{listener.getsockname()[1]}"
+    finally:
+        stop.set()
+        thread.join(5)
+        listener.close()
+
+
+@pytest.mark.parametrize(
+    "first",
+    [
+        b"",
+        b"HTTP/1.1 200 OK\r\nX-Slow: ",
+        b"HTTP/1.1 200 OK\r\nContent-Length: 1000000\r\n\r\n",
+        b"HTTP/1.1 200 OK\r\n\r\n",
+        b"HTTP/1.1 503 Busy\r\nContent-Length: 1000000\r\n\r\n",
+    ],
+    ids=["status line", "header", "body", "body to the end", "error body"],
+)
+def test_a_feed_that_answers_byte_by_byte_is_given_up_at_the_timeout(first: bytes) -> None:
+    outcome: list[str] = []
+
+    def ask(url: str) -> None:
+        try:
+            StatusFeedClient(url, token=TOKEN, timeout=0.5).latest_checkpoint()
+        except ValueError as exc:
+            outcome.append(str(exc))
+
+    with dripping(first) as url:
+        thread = threading.Thread(target=ask, args=(url,), daemon=True)
+        thread.start()
+        thread.join(5)
+        assert outcome == ["feed_unavailable"]
+
+
+@pytest.mark.parametrize(
+    "first",
+    [b"", b"nonsense\r\n\r\n", b"HTTP/1.1 200 OK\r\n" + b"X: y\r\n" * 200 + b"\r\n"],
+    ids=["no answer", "not HTTP", "too many headers"],
+)
+def test_a_feed_that_breaks_the_protocol_is_unavailable(first: bytes) -> None:
+    with dripping(first, drop=True) as url, pytest.raises(ValueError, match=r"^feed_unavailable$"):
+        StatusFeedClient(url, token=TOKEN, timeout=5).latest_checkpoint()

@@ -123,7 +123,9 @@ trusted_log_did=log_key.did).sync(feed, checked_at=..., peer_feed=...,
 require_peer=...)`. `SqliteTaskStatusFeed(producer_db,
 trusted_log_did=log_key.did)` reads committed checkpoints and bounded event
 pages without the producer signing key. `StatusFeedClient` retrieves the same
-pages over an authenticated HTTP endpoint. A separately controlled monitor
+pages over an authenticated HTTP endpoint; its `timeout` (10 seconds) is for each
+whole request. A page can hold fewer events than asked for, to stay within the
+JSON limits: continue from its `next_index`. A separately controlled monitor
 database and key are required for independent assurance. The
 [operations guide](task-status-monitor.md) covers the installed `arp-status`
 command, peer feed, health states and network boundary. `register_with_ack`

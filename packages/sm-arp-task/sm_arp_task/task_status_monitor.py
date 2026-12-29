@@ -18,6 +18,7 @@ from .task_status import (
     _bundle,
     _canonical,
     _checkpoint_body,
+    _fit_page,
     _hash,
     _map_values,
     _sign,
@@ -607,11 +608,13 @@ class TaskStatusMonitor:
             ]
             if len(events) != end - start:
                 raise ValueError("monitor_storage_gap")
-            return {
-                "format": PAGE_FORMAT,
-                "checkpoint_digest": checkpoint_digest,
-                "start": start,
-                "next_index": end,
-                "tree_size": size,
-                "events": events,
-            }
+            return _fit_page(
+                {
+                    "format": PAGE_FORMAT,
+                    "checkpoint_digest": checkpoint_digest,
+                    "start": start,
+                    "next_index": end,
+                    "tree_size": size,
+                    "events": events,
+                }
+            )

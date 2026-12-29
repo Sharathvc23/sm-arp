@@ -23,6 +23,7 @@ from typing import Any
 import pytest
 
 from sm_arp import Identity, build_action, canonical_bytes, issue_receipt, verify_receipt
+from sm_arp.receipts import _parse_rfc3339
 
 _VECTORS = Path(__file__).resolve().parents[2] / "vectors" / "arp" / "0.1"
 _HASH = "sha256:" + "ab" * 32
@@ -182,6 +183,26 @@ def test_issued_at_that_names_no_instant_is_rejected(
     result = verify_receipt(_sign(full, issuer), mode=mode)
     assert not result.ok and result.stage == "structure", result
     assert "instant" in result.detail
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "2026-06-07T24:00:00Z",  # Python 3.14 reads it as the next day's midnight
+        "2026-06-07T24:00:00+02:00",
+        "2026-06-07T10:00:00+05:75",  # Python reads it as +06:15
+        "2026-06-07T10:00:00-05:60",
+        "2026-06-07T10:00:00+24:00",
+    ],
+)
+def test_a_time_outside_the_ranges_of_rfc_3339_is_not_a_time(value: str) -> None:
+    """RFC 3339 §5.6: hours 00-23 and minutes 00-59, of the day and of the offset.
+    Which others ``datetime.fromisoformat`` takes depends on the Python version."""
+    assert _parse_rfc3339(value) is None
+
+
+def test_the_last_time_and_offset_of_the_day_are_times() -> None:
+    assert _parse_rfc3339("2026-06-07T23:59:59.999999+23:59") is not None
 
 
 @pytest.mark.parametrize(

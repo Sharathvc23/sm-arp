@@ -66,10 +66,12 @@ _RFC3339_UTC_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-
 # schema/arp/0.1/common.schema.json): upper-case ``T`` and ``Z``, optional fraction,
 # ``Z`` or a ``±hh:mm`` offset. ``datetime.fromisoformat`` alone also takes ISO 8601
 # forms that are not RFC 3339 (basic format, week dates, a space for ``T``, no
-# seconds, ``+05``), so a value must match this first. A leap second (``:60``)
-# matches but cannot be represented, so it does not parse.
+# seconds, ``+05``), hour 24 (from Python 3.14) and an offset of 75 minutes, so a
+# value must match this first. A leap second (``:60``) matches but cannot be
+# represented, so it does not parse.
 _RFC3339_RE = re.compile(
-    r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$"
+    r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9]:[0-9]{2}(\.[0-9]+)?"
+    r"(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$"
 )
 # ``didKey`` and ``sha256Hash`` as schema/arp/0.1/common.schema.json spells them.
 _DID_KEY_RE = re.compile(r"^did:key:z[1-9A-HJ-NP-Za-km-z]{32,}$")

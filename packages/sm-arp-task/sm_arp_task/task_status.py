@@ -22,7 +22,7 @@ from cryptography.exceptions import InvalidSignature
 from sm_arp.identity import Signer, pubkey_from_did
 from sm_arp.receipts import b64decode_canonical, chain_link, now_iso
 
-from .bounded_json import MAX_BYTES, loads, snapshot
+from .bounded_json import loads, snapshot
 from .interop.agent_receipts import GrantResolver, KeyBindings
 from .task_acceptance import ExchangeResult, verify_exchange
 from .task_support import reason_code, rfc3339, verify_ed25519
@@ -51,6 +51,39 @@ class TaskStatusResult:
 
 def _canonical(value: Any) -> bytes:
     return cast(bytes, jcs.canonicalize(snapshot(value, allow_floats=True)))
+
+
+def _fits(value: Any) -> bool:
+    try:
+        _canonical(value)
+    except ValueError as exc:
+        if str(exc) == "json_limit":
+            return False
+        raise
+    return True
+
+
+def _fit_page(page: dict[str, Any]) -> dict[str, Any]:
+    """``page`` with as many of its events, from the first, as one JSON document
+    may hold (1 MiB, 20,000 values). ``next_index`` tells the reader where to go on.
+    An event that does not fit alone raises ``event_too_large``."""
+    if _fits(page):
+        return page
+    events = page["events"]
+
+    def first(count: int) -> dict[str, Any]:
+        return {**page, "next_index": page["start"] + count, "events": events[:count]}
+
+    fitting, over = 0, len(events)
+    while over - fitting > 1:
+        middle = (fitting + over) // 2
+        if _fits(first(middle)):
+            fitting = middle
+        else:
+            over = middle
+    if fitting == 0:
+        raise ValueError("event_too_large")
+    return first(fitting)
 
 
 def _hash(data: bytes) -> str:
@@ -212,13 +245,7 @@ def _prepare_registration(
     )
     if not verdict.ok:
         raise ValueError(f"invalid_exchange:{verdict.reason}")
-    encoded = _canonical(parsed)
-    # The canonical form is what a producer stores and later reads back through
-    # the bounded parser. It can be longer than the bytes that arrived (``1e-06``
-    # is written ``0.000001``), so the limit is applied to it as well.
-    if len(encoded) > MAX_BYTES:
-        raise ValueError("json_limit")
-    return chain_link(parsed["agreement"]), _record_digests(parsed), encoded
+    return chain_link(parsed["agreement"]), _record_digests(parsed), _canonical(parsed)
 
 
 def _valid_event(event: Any, index: int) -> bool:

@@ -260,6 +260,8 @@ def rfc3339(value: Any, *, allow_lowercase: bool = False) -> datetime:
         raise ValueError("invalid_time")
     if not allow_lowercase and ("t" in value or "z" in value):
         raise ValueError("invalid_time")
+    if int(value[11:13]) >= 24:  # datetime reads 24:00:00 as the next day from Python 3.14
+        raise ValueError("invalid_time")
     if value[-1] not in "Zz" and (int(value[-5:-3]) >= 24 or int(value[-2:]) >= 60):
         raise ValueError("invalid_time")
     try:

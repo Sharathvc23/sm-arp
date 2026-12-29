@@ -3,16 +3,21 @@
 from __future__ import annotations
 
 import hmac
+import io
+import socket
 import sqlite3
 from contextlib import closing
+from functools import partial
+from http.client import HTTPConnection, HTTPException, HTTPResponse, HTTPSConnection
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Protocol
-from urllib.error import HTTPError, URLError
+from time import monotonic
+from typing import Any, Protocol, cast
+from urllib.error import HTTPError
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.request import HTTPHandler, HTTPRedirectHandler, HTTPSHandler, Request, build_opener
 
-from .task_status import _bundle, _canonical, _hash
+from .task_status import _bundle, _canonical, _fit_page, _hash
 from .task_support import code_text, reason_code
 
 
@@ -27,7 +32,88 @@ class _NoRedirect(HTTPRedirectHandler):
         raise ValueError("feed_redirect_refused")
 
 
-_OPENER = build_opener(_NoRedirect)
+class _Deadline:
+    """``timeout`` seconds for one exchange, however many reads it takes.
+
+    A socket timeout alone starts again at every byte that arrives, so a feed
+    sending one byte at a time would hold its reader for as long as it liked.
+    """
+
+    def __init__(self, timeout: float):
+        self._ends = monotonic() + timeout
+
+    def remaining(self) -> float:
+        left = self._ends - monotonic()
+        if left <= 0:
+            raise TimeoutError("timed out")
+        return left
+
+
+class _DeadlineReader(io.RawIOBase):
+    """The bytes a socket receives until the deadline."""
+
+    def __init__(self, sock: socket.socket, raw: Any, deadline: _Deadline):
+        self._sock, self._raw, self._deadline = sock, raw, deadline
+
+    def readable(self) -> bool:
+        return True
+
+    def readinto(self, buffer: Any) -> int | None:
+        self._sock.settimeout(self._deadline.remaining())
+        return cast("int | None", self._raw.readinto(buffer))
+
+    def close(self) -> None:
+        self._raw.close()
+        super().close()
+
+
+class _DeadlineResponse(HTTPResponse):
+    def __init__(self, sock: socket.socket, *args: Any, deadline: _Deadline, **kwargs: Any):
+        super().__init__(sock, *args, **kwargs)
+        self.fp = io.BufferedReader(_DeadlineReader(sock, self.fp.detach(), deadline))
+
+
+def _bounded(connection: Any) -> Any:
+    """``connection`` (new, with its ``timeout``) held to one deadline from now."""
+    deadline = _Deadline(connection.timeout)
+
+    def connect(address: Any, timeout: Any, source: Any = None) -> socket.socket:
+        # As socket.create_connection, whose timeout is for each address it tries.
+        failure = OSError("the name has no address")
+        for family, kind, protocol, _, target in socket.getaddrinfo(
+            address[0], address[1], type=socket.SOCK_STREAM
+        ):
+            sock = socket.socket(family, kind, protocol)
+            try:
+                if source:
+                    sock.bind(source)
+                sock.settimeout(deadline.remaining())
+                sock.connect(target)
+                sock.settimeout(deadline.remaining())
+                return sock
+            except OSError as exc:
+                sock.close()
+                failure = exc
+        raise failure
+
+    # The attribute http.client opens its socket with; the TLS handshake that may
+    # follow, and the request, are bounded by the timeout the socket is left with.
+    connection._create_connection = connect
+    connection.response_class = partial(_DeadlineResponse, deadline=deadline)
+    return connection
+
+
+class _HTTP(HTTPHandler):
+    def http_open(self, request: Request) -> HTTPResponse:
+        return self.do_open(lambda *a, **k: _bounded(HTTPConnection(*a, **k)), request)
+
+
+class _HTTPS(HTTPSHandler):
+    def https_open(self, request: Request) -> HTTPResponse:
+        return self.do_open(lambda *a, **k: _bounded(HTTPSConnection(*a, **k)), request)
+
+
+_OPENER = build_opener(_NoRedirect, _HTTP, _HTTPS)
 
 
 class StatusFeed(Protocol):
@@ -100,14 +186,16 @@ class SqliteTaskStatusFeed:
             ).fetchall()
             if len(rows) != end - start:
                 raise ValueError("status_storage_gap")
-            return {
-                "format": "arp.task-status-event-page/0.1",
-                "checkpoint_digest": checkpoint_digest,
-                "start": start,
-                "next_index": end,
-                "tree_size": size,
-                "events": [_bundle(row[0]) for row in rows],
-            }
+            return _fit_page(
+                {
+                    "format": "arp.task-status-event-page/0.1",
+                    "checkpoint_digest": checkpoint_digest,
+                    "start": start,
+                    "next_index": end,
+                    "tree_size": size,
+                    "events": [_bundle(row[0]) for row in rows],
+                }
+            )
 
 
 class SqliteTaskMonitorFeed:
@@ -167,14 +255,16 @@ class SqliteTaskMonitorFeed:
             ).fetchall()
             if len(rows) != end - start:
                 raise ValueError("monitor_storage_gap")
-            return {
-                "format": "arp.task-status-event-page/0.1",
-                "checkpoint_digest": checkpoint_digest,
-                "start": start,
-                "next_index": end,
-                "tree_size": size,
-                "events": [_bundle(row[0]) for row in rows],
-            }
+            return _fit_page(
+                {
+                    "format": "arp.task-status-event-page/0.1",
+                    "checkpoint_digest": checkpoint_digest,
+                    "start": start,
+                    "next_index": end,
+                    "tree_size": size,
+                    "events": [_bundle(row[0]) for row in rows],
+                }
+            )
 
 
 def status_feed_server(
@@ -224,16 +314,14 @@ def status_feed_server(
                         len(items) != 1 for items in query.values()
                     ):
                         raise ValueError("invalid_event_range")
-                    result = feed.event_page(
-                        query["checkpoint_digest"][0],
-                        int(query["start"][0]),
-                        int(query["limit"][0]),
+                    # Again here: a StatusFeed of another kind may not bound its pages.
+                    result = _fit_page(
+                        feed.event_page(
+                            query["checkpoint_digest"][0],
+                            int(query["start"][0]),
+                            int(query["limit"][0]),
+                        )
                     )
-                    while len(_canonical(result)) > 1_048_576 and len(result["events"]) > 1:
-                        result["events"].pop()
-                        result["next_index"] -= 1
-                    if len(_canonical(result)) > 1_048_576:
-                        raise ValueError("event_too_large")
                 else:
                     self._send(404, {"error": "unknown_endpoint"})
                     return
@@ -250,7 +338,12 @@ def status_feed_server(
 
 
 class StatusFeedClient:
-    """Authenticated bounded client for operator or peer checkpoint feeds."""
+    """Authenticated bounded client for operator or peer checkpoint feeds.
+
+    ``timeout`` is for each whole request, from connecting to the last byte of the
+    answer (a name lookup is left to the system). A feed that does not answer in
+    that time, or does not speak HTTP, raises ``feed_unavailable``.
+    """
 
     def __init__(self, base_url: str, *, token: str, timeout: float = 10):
         parsed = urlsplit(base_url)
@@ -274,19 +367,23 @@ class StatusFeedClient:
             self.base_url + path,
             headers={"Authorization": "Bearer " + self.token, "Accept": "application/json"},
         )
+        refused = False
         try:
-            with _OPENER.open(request, timeout=self.timeout) as response:
+            try:
+                response = _OPENER.open(request, timeout=self.timeout)
+            except HTTPError as exc:
+                response, refused = exc, True
+            with response:
                 raw = response.read(1_048_577)
-        except HTTPError as exc:
-            raw = exc.read(1_048_577)
+        except (OSError, HTTPException) as exc:
+            raise ValueError("feed_unavailable") from exc
+        if refused:
             try:
                 reason = _bundle(raw).get("error")
             except (ValueError, TypeError):
                 reason = None
             # The feed is not trusted to choose this process's error text.
-            raise ValueError(code_text(reason, "feed_http_error")) from exc
-        except URLError as exc:
-            raise ValueError("feed_unavailable") from exc
+            raise ValueError(code_text(reason, "feed_http_error"))
         if len(raw) > 1_048_576:
             raise ValueError("feed_response_too_large")
         return _bundle(raw)

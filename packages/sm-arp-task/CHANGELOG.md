@@ -36,6 +36,25 @@ bundles, vectors and schemas are byte-for-byte unchanged.
   that check. The shared vectors add `zero-nonce-signature`,
   `zero-nonce-checkpoint-signature` and `zero-nonce-monitor-signature`.
 
+- **A status history too large for one response can be read.** A page of 128 events can
+  pass the limits on one JSON document (1 MiB, 20,000 values), and the feed server's code
+  to shorten it never ran: it answered `json_limit` to the same request every time, so a
+  monitor could not sync. Every feed and store now ends a page at the last event that
+  fits and says so in `next_index`, which readers already follow; one event over the
+  limit by itself is `event_too_large`. A caller of `event_page` can therefore receive
+  fewer events than it asked for.
+- **`StatusFeedClient(timeout=...)` bounds the whole request.** It was the time allowed
+  between two bytes, so a feed that sent its headers or body a byte at a time held the
+  monitor indefinitely. The timeout now covers connecting, the request and the complete
+  answer. When it passes, and when a feed closes the connection early or does not speak
+  HTTP (which raised `http.client` and socket errors), the client raises
+  `feed_unavailable`. Raise the timeout for a feed that is honestly slower than 10
+  seconds a page.
+- **Hour 24 is `invalid_time` on Python 3.14 too**, as on earlier versions and in Node.
+- **The 1 MiB limit is counted on the canonical text**, as sm-arp now does and Node did:
+  a bundle that arrives under the limit and is over it in canonical form (`1e-06` is
+  written `0.000001`) is refused when it is verified, not only when it is registered.
+
 ## Before the split: sm-arp 0.9.0rc1 — task receipts and Node SDK candidate
 
 The task profiles first shipped in this `sm-arp` candidate. The entry is kept here as

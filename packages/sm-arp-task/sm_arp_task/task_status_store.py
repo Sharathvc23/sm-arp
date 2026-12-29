@@ -26,6 +26,7 @@ from .task_status import (
     _bundle,
     _canonical,
     _checkpoint_body,
+    _fit_page,
     _hash,
     _map_values,
     _prepare_registration,
@@ -463,11 +464,13 @@ class SqliteTaskStatusLog:
             ).fetchall()
             if len(rows) != end - start:
                 raise ValueError("status_storage_gap")
-            return {
-                "format": "arp.task-status-event-page/0.1",
-                "checkpoint_digest": checkpoint_digest,
-                "start": start,
-                "next_index": end,
-                "tree_size": size,
-                "events": [_bundle(row[0]) for row in rows],
-            }
+            return _fit_page(
+                {
+                    "format": "arp.task-status-event-page/0.1",
+                    "checkpoint_digest": checkpoint_digest,
+                    "start": start,
+                    "next_index": end,
+                    "tree_size": size,
+                    "events": [_bundle(row[0]) for row in rows],
+                }
+            )

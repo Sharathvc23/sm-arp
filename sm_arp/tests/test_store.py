@@ -1,7 +1,7 @@
 """Receipt log append semantics: no rewrites, no forks, and (Issuer Log) no gaps.
 
 REWRITE        same (issuer_did, receipt_id), different signed content → refused
-WITNESSES      a re-append may add detached witness co-signatures, never drop them
+WITNESSES      the log holds every distinct witness co-signature that verifies, no other
 FORK           two receipts by one issuer claiming one predecessor → refused (all logs)
 HEAD           IssuerLog: each receipt extends the issuer's current head
 PARTIAL VIEW   AgencyLog: partial / out-of-order chains are accepted
@@ -26,6 +26,7 @@ from sm_arp import (
     Identity,
     IssuerLog,
     ReceiptLog,
+    bounded_json,
     build_action,
     chain_link,
     issue_receipt,
@@ -121,21 +122,159 @@ def test_same_receipt_id_from_another_issuer_is_not_a_rewrite(log: ReceiptLog) -
     assert log.count() == 2
 
 
-def test_reappend_may_add_witnesses_but_not_drop_them(log: ReceiptLog, issuer: Identity) -> None:
+def test_reappend_adds_witnesses_and_never_drops_them(log: ReceiptLog, issuer: Identity) -> None:
     """Witness co-signatures are detached evidence (§5.1): they arrive after
-    issuance and leave the chain link unchanged, so the log keeps the newest
-    witness set but never loses one it holds."""
+    issuance, in any order, and leave the chain link unchanged. The log keeps the
+    union, so a copy without one it holds is not an attempt to remove it."""
     g = _r(issuer)
     log.append(g)
-    witnessed = _cosigned(g)
-    assert chain_link(witnessed) == chain_link(g)
-    assert log.append(witnessed) == chain_link(g)
-    assert log.get(g["receipt_id"]) == witnessed
-    _refused(log, g, "rewrite")  # the bare copy would drop the co-signature
-    twice = _cosigned(witnessed)
-    log.append(twice)
-    assert log.get(g["receipt_id"]) == twice
+    one, other = _cosigned(g), _cosigned(g)
+    assert chain_link(one) == chain_link(g)
+    assert log.append(one) == chain_link(g)
+    assert log.get(g["receipt_id"]) == one
+    assert log.append(g) == chain_link(g)
+    assert log.get(g["receipt_id"]) == one
+    assert log.append(other) == chain_link(g)
+    held = log.get(g["receipt_id"])
+    assert held is not None
+    assert _witnesses(held) == _witnesses(one) + _witnesses(other)
+    assert log.append(held) == chain_link(g)
+    assert log.get(g["receipt_id"]) == held
     assert log.count() == 1
+
+
+def _witnesses(receipt: dict[str, Any]) -> list[dict[str, Any]]:
+    found: list[dict[str, Any]] = receipt["evidence"]["witness_signatures"]
+    return found
+
+
+def _with_witnesses(receipt: dict[str, Any], entries: Any) -> dict[str, Any]:
+    out: dict[str, Any] = json.loads(json.dumps(receipt))
+    out.setdefault("evidence", {})["witness_signatures"] = entries
+    return out
+
+
+def _bad_entries(receipt: dict[str, Any]) -> dict[str, Any]:
+    """Entries that do not verify, or that no strict reader accepts."""
+    witness = Identity.generate()
+    good = cosign_receipt(receipt, signing_key_bytes=witness.sk_bytes)
+    other = _r(Identity.generate())
+    return {
+        "another receipt's co-signature": cosign_receipt(other, signing_key_bytes=witness.sk_bytes),
+        "another key's name": {**good, "witness_did": Identity.generate().did},
+        "witness_did governs": {
+            "witness_did": Identity.generate().did,
+            "signer_did": witness.did,
+            "signature": good["signature"],
+        },
+        "unknown member": {**good, "note": "x"},
+        "no signature": {"witness_did": witness.did},
+        "not base64": {**good, "signature": "A" * 88},
+        "not a did": {**good, "witness_did": "did:example:me"},
+        "wrong types": {"witness_did": 5, "signature": []},
+        "not an object": "junk",
+        "null": None,
+    }
+
+
+@pytest.mark.parametrize("name", sorted(_bad_entries(_r(Identity.generate()))))
+def test_a_witness_that_does_not_verify_cannot_lock_out_one_that_does(
+    log: ReceiptLog, issuer: Identity, name: str
+) -> None:
+    """Anyone can write any entry: it is outside the issuer's signature. One that
+    does not verify is never held, so it cannot make a later copy "drop" it."""
+    g = _r(issuer)
+    junk = _bad_entries(g)[name]
+    assert log.append(_with_witnesses(g, [junk])) == chain_link(g)
+    assert log.get(g["receipt_id"]) == g
+    genuine = _cosigned(g)
+    log.append(genuine)
+    assert log.get(g["receipt_id"]) == genuine
+    log.append(_with_witnesses(g, [junk]))
+    assert log.get(g["receipt_id"]) == genuine
+    later = _cosigned(g)
+    log.append(_with_witnesses(g, [junk, *_witnesses(later)]))
+    held = log.get(g["receipt_id"])
+    assert held is not None and _witnesses(held) == _witnesses(genuine) + _witnesses(later)
+
+
+@pytest.mark.parametrize("entries", [{"0": "junk"}, "junk", 5, None])
+def test_witnesses_that_are_not_an_array_are_not_held(
+    log: ReceiptLog, issuer: Identity, entries: Any
+) -> None:
+    g = _r(issuer)
+    log.append(_with_witnesses(g, entries))
+    assert log.get(g["receipt_id"]) == g
+
+
+def test_a_row_stored_with_a_bad_witness_is_repaired_by_the_next_copy(
+    log: ReceiptLog, issuer: Identity
+) -> None:
+    """Earlier releases stored entries unchecked."""
+    g = _r(issuer)
+    log.append(g)
+    poisoned = _with_witnesses(g, [_bad_entries(g)["another key's name"]])
+    with sqlite3.connect(log.path) as c:
+        c.execute("UPDATE receipts SET receipt_json = ?", (json.dumps(poisoned),))
+    genuine = _cosigned(g)
+    log.append(genuine)
+    assert log.get(g["receipt_id"]) == genuine
+
+
+def test_a_witness_is_held_once_under_either_name(log: ReceiptLog, issuer: Identity) -> None:
+    g = _r(issuer)
+    witnessed = _cosigned(g)
+    entry = _witnesses(witnessed)[0]
+    alias = {"signer_did": entry["witness_did"], "signature": entry["signature"]}
+    log.append(_with_witnesses(g, [alias, entry, entry]))
+    held = log.get(g["receipt_id"])
+    assert held is not None and _witnesses(held) == [alias]
+    log.append(witnessed)
+    assert log.get(g["receipt_id"]) == held
+
+
+def test_other_evidence_survives_a_witness_merge(log: ReceiptLog, issuer: Identity) -> None:
+    g = _r(issuer, evidence={"external_refs": ["urn:example:1"]})
+    log.append(_with_witnesses(g, ["junk"]))
+    assert log.get(g["receipt_id"]) == g
+    witnessed = _cosigned(g)
+    log.append(witnessed)
+    assert log.get(g["receipt_id"]) == witnessed
+    # Different evidence is different signed content, whatever witnesses come with it.
+    changed = json.loads(json.dumps(witnessed))
+    changed["evidence"]["external_refs"] = ["urn:example:2"]
+    _refused(log, changed, "rewrite")
+    resigned = {**witnessed, "signature": _r(issuer)["signature"]}
+    _refused(log, resigned, "rewrite")
+    assert log.get(g["receipt_id"]) == witnessed
+
+
+def test_a_union_outside_the_json_limits_is_refused(
+    log: ReceiptLog, issuer: Identity, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    g = _r(issuer)
+    one, other = _cosigned(g), _cosigned(g)
+    log.append(one)
+    monkeypatch.setattr(bounded_json, "MAX_BYTES", len(json.dumps(one)) + 50)
+    _refused(log, other, "malformed")
+    assert log.get(g["receipt_id"]) == one
+
+
+# ── reading order ────────────────────────────────────────────────────
+
+
+def test_receipts_issued_in_one_second_list_newest_first(log: ReceiptLog, issuer: Identity) -> None:
+    """``issued_at`` has whole seconds, so a chain often shares one."""
+    chain: list[dict[str, Any]] = []
+    for _ in range(12):
+        prev = chain[-1] if chain else None
+        chain.append(_r(issuer, prev, issued_at="2026-01-01T00:00:00Z"))
+        log.append(chain[-1])
+    newest_first = chain[::-1]
+    assert log.list_for_issuer(issuer.did) == newest_first
+    assert log.list_for_principal(issuer.did) == newest_first
+    assert log.list_recent() == newest_first
+    assert log.list_for_issuer(issuer.did, limit=1) == [chain[-1]]
 
 
 # ── forks ─────────────────────────────────────────────────────────────
