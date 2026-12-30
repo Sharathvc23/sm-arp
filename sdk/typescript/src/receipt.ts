@@ -51,13 +51,14 @@ export interface IssueOptions {
   } | null;
   extensions?: Record<string, unknown> | null;
 }
-const HIGH = new Set([
+export const HIGH_STAKES_CATEGORIES: ReadonlySet<string> = new Set([
   "purchase",
   "payment_sent",
   "payment_received",
   "commitment_entered",
 ]);
-export function checkReceipt(r: Receipt): void {
+/** The receipt's own shape (spec §3): schema, whole-value identifiers, a real instant. */
+export function checkStructure(r: Receipt): void {
   need(receiptSchema(r), "receipt_structure");
   for (const [obj, fields] of [
     [
@@ -79,6 +80,10 @@ export function checkReceipt(r: Receipt): void {
       if (obj[field] !== undefined)
         need(!/[\r\n]/.test(obj[field]), "receipt_structure");
   instant(r.issued_at);
+}
+/** Structure, what this SDK does not support, then the issuer's signature. */
+export function checkEnvelope(r: Receipt): void {
+  checkStructure(r);
   need(
     !r.action.reversal_of_receipt_id && r.action.outcome !== "reversed",
     "unsupported_reversal",
@@ -94,10 +99,23 @@ export function checkReceipt(r: Receipt): void {
     "unsupported_pq",
   );
   need(verifySignature(r), "receipt_signature");
+}
+/** The two `arp/0.2` rules that can be read off the receipt alone (§3, §4 item 1). */
+export function checkOwnAuthority(r: Receipt): void {
   if (["authority_granted", "authority_revoked"].includes(r.action.category))
     need(r.issuer_did === r.principal_did, "receipt_authority_chain");
-  if (HIGH.has(r.action.category))
+  if (HIGH_STAKES_CATEGORIES.has(r.action.category))
     need(r.action.granted_by_receipt_id, "receipt_authority_chain");
+}
+/**
+ * Structure, signature, and that a high-stakes action *names* a grant. It does not
+ * look at the grant, so on its own it is not verification of an `arp/0.2` receipt
+ * (spec 0.2 §4 item 3): a purchase whose grant is forged, expired, revoked or not
+ * held passes. Use `verifyReceipt`, or call `checkAuthority` as well.
+ */
+export function checkReceipt(r: Receipt): void {
+  checkEnvelope(r);
+  checkOwnAuthority(r);
 }
 // Optional members given empty are treated as not given, as sm_arp.issue_receipt
 // does: receipt_id and issued_at take their defaults, the others are left out.

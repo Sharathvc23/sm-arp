@@ -1,5 +1,72 @@
 # Changelog — sm-arp
 
+## Unreleased
+
+No default changes: `arp/0.1` and `arp/0.2` receipts get the verdicts they got, and every
+existing vector keeps its outcome. One exception is a correction on Python 3.14 (hour 24,
+below).
+
+### Added
+- **Local policy, opt-in** (`spec/arp/0.2/policy.md`, informative). New arguments of
+  `verify_receipt`, all off by default; a refusal is at the new stage `policy`, with its code
+  in `VerifyResult.policy_reason` (`sm_arp.POLICY_REASONS`):
+  - `expected_categories` refuses a category the caller does not act on. The issuer writes
+    the category, so spending can be recorded as `other`.
+  - `require_grant_precedes_action` refuses an action dated before its grant. It relies on
+    two claimed dates.
+  - `require_revocation_evidence`, with `revocations_complete_as_of` and
+    `max_revocation_age_seconds`, refuses an action under a grant when the caller cannot say
+    its revocations are complete up to the action.
+- **`verify_as_relying_party`**, a strict preset: `arp/0.2` only, strict mode, freshness,
+  expected categories, grants, revocation evidence and the hash chain. It refuses
+  (`missing_context`) when the caller leaves out what a check needs. It also refuses a
+  reversal whose original is not held, a grant whose DAT is not evaluated, and a predecessor
+  that is not the issuer's own signed receipt.
+- **Node: `verifyReceipt` and `verifyAsRelyingParty`.** The Node SDK had no function that
+  verifies a receipt with its grant. `checkReceipt` accepted 18 of the 22 `arp/0.2` vectors
+  that must be refused, because it does not look at grants, and nothing said so. It is
+  unchanged, and its documentation now says what it leaves out. What the SDK does not
+  implement is refused at stage `unsupported` with a named reason. Also exported:
+  `POLICY_REASONS`, `HIGH_STAKES_CATEGORIES`.
+- **Vectors:** `vectors/arp/0.2-policy/` (22), and `36-issued-at-hour-24` in
+  `vectors/arp/0.2/` (now 36). The harness runs the policy vectors with its own
+  implementation (`conformance/arp/policy.py`).
+- **`interop/arp_matrix.py` and `interop/arp_fuzz.py`** put every vector, and seeded random
+  receipts, through Python and Node (and the vectors through the harness), and fail on a
+  difference. They run in CI.
+
+### Fixed
+- **A timestamp at hour 24 is refused on every Python.** RFC 3339 has no hour 24.
+  `datetime.fromisoformat` reads `T24:00:00` as the next midnight from Python 3.14, so there
+  the library accepted a receipt with that `issued_at`. It refused it on 3.11 to 3.13, and
+  so do the harness and the Node SDK.
+- **`arp verify`** and the other commands that read a file report a document nested too deep
+  to parse as invalid JSON (exit 2) instead of ending in a `RecursionError`.
+- **`arp walk-authority` accepted grants that authorize nothing**: one that was altered,
+  revoked, or made to another agent, and an expired one whose date has a time zone offset. It
+  now verifies every receipt on the way with the library, as spec 0.1 §4.5 says, and must end
+  at a grant the principal issued. It names a delegate it had to follow, refuses an action that
+  names no grant, and no longer runs forever on grants that name each other.
+- **`arp render` showed an authorized `arp/0.2` purchase as UNVERIFIED**, "none is held", with
+  its grant in the same file. It now uses the grants, revocations and reversed originals in
+  the file, as `arp verify` does, and shows a purchase its grant does not cover as
+  NOT AUTHORIZED.
+
+### Documentation
+- Vector counts match the files again, and a test compares them
+  (`conformance/arp/test_documented_counts.py`).
+- `docs/action-outcomes.md`: what the values of `action.outcome` say, and a proposed
+  extension for "waiting for approval" and "outcome unknown". The enumeration is unchanged.
+- `docs/composing-with-capability-tokens.md`: an ARP grant as the root of a chain of
+  attenuating tokens, and why amounts, lifetimes, hops and audiences are not in `arp/0.2`.
+  Spec 0.2 §9.1 suggests an amount limit for a later version; it is not normative.
+- README and docs: a receipt with post-quantum signatures never goes in an HTTP header. Send
+  a reference.
+- `docs/middleware-scope.md`: scope of an Authority & Receipt middleware. Nothing is implemented.
+- The README no longer says `pip install 'sm-arp[cli]'` installs `arp`. The tool is
+  not in the published package. It runs from a checkout as `python -m arp_cli`.
+- Two broken links in the `arp/0.1` README and `governance.md` work again.
+
 ## 0.9.1 — one reading of a receipt's numbers, currencies and signatures
 
 Released 2026-12-27. Everything merged since 0.9.0. Receipts a verifier accepted

@@ -14,6 +14,8 @@ bundles, vectors and schemas are byte-for-byte unchanged.
   `arp-task` and `arp-status` commands, and their tests. It depends on
   `sm-arp>=0.9.1,<0.10`; `sm-arp` does not depend on it. Import task names from
   `sm_arp_task` instead of `sm_arp`.
+- `rfc3339` refuses hour 24 on every Python. Python 3.14 reads `T24:00:00` as the next
+  midnight.
 - Strict RFC 3339 parsing (`rfc3339`) and the public reason codes (`reason_code`,
   `code_text`) move here, to `sm_arp_task.task_support`.
 - Node `@stellarminds/sm-arp-task 0.1.0-rc.1` (`sdk/typescript-task`) contains the

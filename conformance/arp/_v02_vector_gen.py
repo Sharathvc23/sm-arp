@@ -1,4 +1,4 @@
-"""Generates the ``arp/0.2`` vectors (``spec/arp/0.2/spec.md`` §6).
+"""Generates the ``arp/0.2`` vectors (``spec/arp/0.2/spec.md`` §7).
 
 Writes ``vectors/arp/0.2/``, and the co-sign requests that carry grants
 (§5) to ``vectors/arp/0.2-cosign/``. Deterministic: the seeds are those of
@@ -622,6 +622,15 @@ def boundaries() -> None:
         "verify_pass",
         purchase("35353535-3535-4535-8535-353535353535"),
         grants=[grant(expires="9999-12-31T22:59:59-01:00")],
+    )
+    emit(
+        "36-issued-at-hour-24",
+        "An issued_at of 24:00:00, which RFC 3339 does not have. Some date parsers read "
+        "it as the next midnight (Python's datetime.fromisoformat from 3.14).",
+        "spec 0.1 §3.3",
+        "schema_fail",
+        purchase("36363636-3636-4636-8636-363636363636", issued_at="2026-06-10T24:00:00Z"),
+        grants=[grant()],
     )
 
 

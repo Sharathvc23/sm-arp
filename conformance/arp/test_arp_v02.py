@@ -111,14 +111,14 @@ def test_vector_matches_expected_outcome(path: Path) -> None:
 
 def test_corpus_is_complete() -> None:
     outcomes = [_load(p)["expected_outcome"] for p in ALL_VECTORS]
-    assert len(ALL_VECTORS) == 35
+    assert len(ALL_VECTORS) == 36
     assert outcomes.count("verify_pass") == 13
     assert outcomes.count("authority_fail") == 21
-    assert outcomes.count("schema_fail") == 1
+    assert outcomes.count("schema_fail") == 2
     for path in ALL_VECTORS:
         v = _load(path)
         assert v["id"] == path.stem
-        assert v["spec_ref"].startswith("spec.md §")
+        assert v["spec_ref"].startswith(("spec.md §", "spec 0.1 §"))
 
 
 def test_generator_reproduces_the_committed_corpus(

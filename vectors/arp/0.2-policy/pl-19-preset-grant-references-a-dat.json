@@ -1,0 +1,70 @@
+{
+  "id": "pl-19-preset-grant-references-a-dat",
+  "description": "The grant refers to a DAT, whose limits this verifier cannot evaluate. arp/0.2 accepts the purchase on the grant's categories, expiry and grantee.",
+  "spec_ref": "policy.md §3",
+  "profile": "local-policy",
+  "expected_outcome": "verify_pass",
+  "verifier_mode": "strict",
+  "policy": {
+    "preset": "relying-party",
+    "expected_categories": [
+      "purchase"
+    ],
+    "revocations_complete_as_of": "2026-06-10T12:00:00Z",
+    "expect_genesis": true
+  },
+  "expected_policy": {
+    "outcome": "policy_fail",
+    "reason": "missing_context"
+  },
+  "grants": [
+    {
+      "version": "arp/0.2",
+      "receipt_id": "a0a0a0a0-a0a0-4a0a-8a0a-a0a0a0a0a0a0",
+      "issuer_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+      "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+      "issued_at": "2026-06-01T09:00:00Z",
+      "action": {
+        "category": "authority_granted",
+        "human_summary": "Authorized my shopping agent to buy within the limits of my books budget.",
+        "outcome": "completed",
+        "machine_payload": {
+          "granted_to_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+          "granted_scope": [
+            "purchase"
+          ],
+          "grant_expires_at": "2027-01-01T00:00:00Z",
+          "dat_grant_id": "dat:did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX:books-budget"
+        }
+      },
+      "signature": "GFjHHWTM5koz/za9GRziPrLMyoB6u4JMVBX6n/e98nTftZAnog4XoiedNze7yhfNBwIdAV/V0yp0MgzspoZeAw=="
+    }
+  ],
+  "revocations": [],
+  "verifier_now": "2026-06-10T12:00:30Z",
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE=",
+    "other": "YXJwLXZlY3Rvci1vdGhlci1pc3N1ZXItc2VlZDMyYiE="
+  },
+  "receipt": {
+    "version": "arp/0.2",
+    "receipt_id": "19191919-1919-4191-8191-191919191919",
+    "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+    "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+    "issued_at": "2026-06-10T12:00:00Z",
+    "action": {
+      "category": "purchase",
+      "human_summary": "Bought a paperback from Harbor Books ($23.99).",
+      "outcome": "completed",
+      "counterparty_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp",
+      "counterparty_label": "Harbor Books",
+      "amount": {
+        "currency": "USD",
+        "cents": -2399
+      },
+      "granted_by_receipt_id": "a0a0a0a0-a0a0-4a0a-8a0a-a0a0a0a0a0a0"
+    },
+    "signature": "Q+gSScnUJIXdLE8ywa5Vw4FuwkrlP0uxyHz4fpZkCYJ8UE48bhufGkSNJ8uHzTxF7q8wckzfFvWbZucaTTNzAQ=="
+  }
+}

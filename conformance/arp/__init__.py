@@ -924,6 +924,8 @@ def _instant(value: object) -> datetime | None:
     supported UTC years 0001-9999."""
     if not isinstance(value, str) or not _RFC3339.search(value):
         return None
+    if value[11:13] == "24":  # not RFC 3339; Python 3.14 reads it as the next midnight
+        return None
     try:
         parsed = datetime.fromisoformat(value)
         if parsed.utcoffset() is None:

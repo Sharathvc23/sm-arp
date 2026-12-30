@@ -80,7 +80,7 @@ The `action` member describes what was done.
 |---|---|---|
 | `category` | string | One of the values in §4.3. **MUST** be a known value; unknown values are rejected by strict verifiers. (Tolerant verifiers see §12.) |
 | `human_summary` | string | One sentence in plain language, **MUST** be ≤ 280 Unicode code points (one Twitter-length), describing the action so that a human reading the receipt understands without context. Example: `"Booked a haircut at Supercuts Brookline for May 28 at 3pm, $35."` |
-| `outcome` | string | One of: `completed`, `failed`, `partial`, `reversed`, `pending`. |
+| `outcome` | string | One of: `completed`, `failed`, `partial`, `reversed`, `pending`. How this project reads them, and how to record a deferral or an unknown outcome, is in [`docs/action-outcomes.md`](../../../docs/action-outcomes.md) (informative). |
 
 ### 4.2 Recommended `action` members
 

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
+from arp_cli.held import held_authority
 from conformance.arp import PQKeyResolver, compute_chain_link, verify_receipt
 from sm_arp.currencies import MINOR_UNITS
 
@@ -133,13 +134,18 @@ def _summary(receipt: dict, *, lang: str | None = None) -> str:
 
 #: Labels under which a receipt's body is shown for reference only, with a red
 #: "?" in place of the outcome glyph.
-_REJECTED = frozenset({"FORGED", "MALFORMED", "PQ SIGNATURE FAILED", "PQ REQUIRED, NOT MET"})
+_REJECTED = frozenset(
+    {"FORGED", "MALFORMED", "PQ SIGNATURE FAILED", "PQ REQUIRED, NOT MET", "NOT AUTHORIZED"}
+)
 
 
 def _verify_status(
     receipt: dict,
     *,
     priors: dict[str, dict] | None = None,
+    originals: dict[str, dict] | None = None,
+    grants: dict[str, dict] | None = None,
+    revocations: list | None = None,
     pq_policy: str = "auto",
     pq_key_resolver: PQKeyResolver | None = None,
 ) -> tuple[str, str, str]:
@@ -157,12 +163,18 @@ def _verify_status(
                               there is none
       - "MALFORMED"         — schema validation fails; receipt is structurally invalid
       - "CHAIN UNVERIFIED"  — declares previous_receipt_hash but no prior is on hand
-      - "UNVERIFIED"        — anything else (defensive fall-through)
+      - "NOT AUTHORIZED"    — an arp/0.2 authority rule refuses the receipt: it
+                              names no grant, or the grant it names is on hand
+                              and does not authorize it (expired, revoked, ...)
+      - "UNVERIFIED"        — anything else, such as a grant that is not on hand
     """
     result = verify_receipt(
         receipt,
         mode="strict",
         prior_receipts=priors,
+        originals=originals,
+        grants=grants,
+        revocations=revocations,
         pq_policy=pq_policy,
         pq_key_resolver=pq_key_resolver,
     )
@@ -196,6 +208,10 @@ def _verify_status(
             _YELLOW,
             "previous_receipt_hash claim cannot be resolved without the prior receipt",
         )
+    if result.stage == "authority":
+        gid = receipt["action"].get("granted_by_receipt_id")
+        if not gid or gid in (grants or {}):
+            return ("NOT AUTHORIZED", _RED, result.detail)
     return ("UNVERIFIED", _YELLOW, f"{result.stage}: {result.detail}")
 
 
@@ -207,6 +223,9 @@ def render_receipt(
     *,
     show_crypto: bool = False,
     priors: dict[str, dict] | None = None,
+    originals: dict[str, dict] | None = None,
+    grants: dict[str, dict] | None = None,
+    revocations: list | None = None,
     lang: str | None = None,
     indent: str = "",
     pq_policy: str = "auto",
@@ -221,7 +240,9 @@ def render_receipt(
 
     ``priors`` is an optional ``previous_receipt_hash → prior receipt`` map
     so hash-chain links can resolve when supplied (typically built from a
-    trace and threaded through by ``render_trace``).
+    trace and threaded through by ``render_trace``). ``originals``, ``grants``
+    and ``revocations`` are the other receipts the verifier holds, as for
+    ``verify_receipt``.
 
     ``lang`` (BCP 47) selects an alt_summaries entry when present.
     ``pq_policy`` and ``pq_key_resolver`` are passed to ``verify_receipt``.
@@ -231,7 +252,13 @@ def render_receipt(
     glyph = _OUTCOME_GLYPH.get(outcome, "·")
 
     status_label, status_color, status_detail = _verify_status(
-        receipt, priors=priors, pq_policy=pq_policy, pq_key_resolver=pq_key_resolver
+        receipt,
+        priors=priors,
+        originals=originals,
+        grants=grants,
+        revocations=revocations,
+        pq_policy=pq_policy,
+        pq_key_resolver=pq_key_resolver,
     )
     status_pill = f"{status_color}{_BOLD}{status_label}{_RESET}"
 
@@ -311,12 +338,13 @@ def render_trace(
       - ``previous_receipt_hash``        → "follows tamper-chain from X"
         (per-issuer time-ordered chain, spec §6.4)
 
-    Each receipt is verified with the in-trace priors map threaded in, so
-    previous_receipt_hash claims resolve when the prior is present.
+    Each receipt is verified against the rest of the trace: its predecessor, the
+    original it reverses, its grant, and the revocations, when they are present.
     """
     sorted_trace = sorted(trace, key=lambda r: r.get("issued_at", ""))
     by_id = {r.get("receipt_id"): r for r in sorted_trace}
     by_chain_link = {compute_chain_link(r): r for r in sorted_trace}
+    grants, revocations = held_authority(trace)
 
     blocks: list[str] = []
     for r in sorted_trace:
@@ -324,6 +352,9 @@ def render_trace(
             r,
             show_crypto=show_crypto,
             priors=by_chain_link,
+            originals=by_id,
+            grants=grants,
+            revocations=revocations,
             lang=lang,
             pq_policy=pq_policy,
             pq_key_resolver=pq_key_resolver,
@@ -332,13 +363,21 @@ def render_trace(
         gid = r.get("action", {}).get("granted_by_receipt_id")
         if gid and gid in by_id:
             parent = by_id[gid]
+            status = _verify_status(
+                r,
+                priors=by_chain_link,
+                originals=by_id,
+                grants=grants,
+                revocations=revocations,
+                pq_policy=pq_policy,
+                pq_key_resolver=pq_key_resolver,
+            )[0]
+            relation = "names the authority" if status in _REJECTED else "under authority"
             parent_when = _format_timestamp(parent.get("issued_at", "?"))
             parent_summary = _summary(parent, lang=lang)
             if len(parent_summary) > 70:
                 parent_summary = parent_summary[:67] + "…"
-            block += (
-                f'\n      ↳ under authority granted at {parent_when}:\n         "{parent_summary}"'
-            )
+            block += f'\n      ↳ {relation} granted at {parent_when}:\n         "{parent_summary}"'
 
         prev_hash = r.get("previous_receipt_hash")
         if prev_hash and prev_hash in by_chain_link:

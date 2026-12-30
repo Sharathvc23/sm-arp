@@ -25,23 +25,26 @@ As agents move from chat-only assistants to systems that purchase, file, decide,
 | `pq-signatures.md` | Optional extension: a post-quantum (ML-DSA, FIPS 204) signature next to the Ed25519 one, carried in `extensions`. The wire version stays `arp/0.1`. |
 | `cosign.md` | Optional companion: what a counterparty checks before it co-signs, the request and response two agents exchange for a co-signature, and the counterparty's own linked receipt. The wire version stays `arp/0.1`. |
 | [`../0.2/spec.md`](../0.2/spec.md) | **`arp/0.2`**, a delta over `spec.md`: the same receipt, plus two rules. A grant or revocation is issued by its principal, and a purchase, payment or commitment carries a grant the verifier can check. `arp/0.1` receipts stay valid. |
+| [`../0.2/policy.md`](../0.2/policy.md) | Informative: opt-in checks a relying party can add, and what they do not show. |
 | `conformance.md` | ARP conformance criteria; points at [`sm-conformance`](https://github.com/Sharathvc23/sm-conformance) for the signed badge. |
 | `dat-companion.md` | One-page sketch of the companion Delegated Authority Token spec referenced by ARP's `authority_chain`. **DRAFT, not normative.** |
 | `governance.md` | Stewardship, change process, and the path to public publication. |
 | `CHANGELOG.md` | Per-version history. |
 | `../../schema/arp/0.1/` | JSON Schemas (Draft 2020-12) for the receipt envelope. |
-| `../../vectors/arp/0.1/` | 41 language-agnostic golden receipt vectors. |
+| `../../vectors/arp/0.1/` | 50 language-agnostic golden receipt vectors. |
 | `../../vectors/arp/0.1-pq-signatures/` | 10 vectors for the optional post-quantum signatures extension, kept apart from the corpus above. |
-| `../../vectors/arp/0.1-cosign/` | 11 vectors for the optional co-signing companion, kept apart from the corpus above. |
-| `../../vectors/arp/0.2/` | 35 vectors for `arp/0.2`, each with the grants and revocations its verifier holds. |
+| `../../vectors/arp/0.1-cosign/` | 13 vectors for the optional co-signing companion, kept apart from the corpus above. |
+| `../../vectors/arp/0.2/` | 36 vectors for `arp/0.2`, each with the grants and revocations its verifier holds. |
 | `../../vectors/arp/0.2-cosign/` | 8 co-sign requests that carry grants (`../0.2/spec.md` §5). |
+| `../../vectors/arp/0.2-policy/` | 22 vectors for the informative local policy (`../0.2/policy.md`). |
+| `../../vectors/arp/0.1-json/` | 3 receipts as JSON text, for the parser rules of `spec.md` §6.1. |
 | `../../conformance/arp/` | Reference Python conformance harness that executes the vectors. |
 
 ## Status of v0.1
 
 - **Spec:** Complete draft. Reviewable.
 - **Schemas:** Complete draft.
-- **Vectors:** 41 vectors covering core action categories, hash-chain semantics, `issued_at` freshness, the reversal issuer rule, canonical signature encoding, keys nobody holds, identifiers that must match as a whole, members of the wrong shape, negative cases, and edge cases.
+- **Vectors:** 50 vectors covering core action categories, hash-chain semantics, `issued_at` freshness, the reversal issuer rule, canonical signature encoding, keys nobody holds, identifiers that must match as a whole, members of the wrong shape, negative cases, and edge cases.
 - **Conformance harness:** `conformance/arp/test_arp_v01.py` — framework-agnostic; any runtime in any language passes the same vectors.
 - **Post-quantum signatures:** optional extension, specified in `pq-signatures.md`, with its own schema (`schema/arp/0.1/pq-signatures.schema.json`), vectors and harness tests (`conformance/arp/test_arp_v01_pq.py`). It is not required for conformance.
 
@@ -126,6 +129,6 @@ Safe order:
 
 ## License
 
-MIT — see [LICENSE](../../LICENSE).
+MIT — see [LICENSE](../../../LICENSE).
 
 ---

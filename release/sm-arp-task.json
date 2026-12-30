@@ -1,6 +1,6 @@
 {
   "files": {
-    ".github/workflows/conformance.yml": "sha256:53bd326639196fe2d211c91717c7405fa01148d33e6b115b6e8c5af78952cd5e",
+    ".github/workflows/conformance.yml": "sha256:7401e6b6f6f97925149656c1c2efe8e7bed083193948633a4d980bc803e0b0c5",
     ".github/workflows/receipt-packages.yml": "sha256:9691759ac6a06adc2fe53afe64ad507a19a70b5ca2cdb804ccdfe7c6ff0aee6c",
     ".github/workflows/release-task.yml": "sha256:ab52301ce15a42b8f337ec457e7fa13a2421967937ce282c754e2fc700ad1d7b",
     "conformance/artifact_manifest.py": "sha256:58d46295e41fba8297ab4b7197caf0b134804087f0c2335a30da7358ec3bb505",
@@ -8,6 +8,9 @@
     "conformance/release_manifest.py": "sha256:be154901b4bc4782cfbd9268ee74d9ffe6a5239b38e9b7e512a38859d4c726ad",
     "conformance/task_runner.py": "sha256:ca64c847fa7ec85510df06f902b373f201b6086f8075b260d826ee033a8ba044",
     "interop/adversarial.py": "sha256:1be6b3a65a87688e6f870fd5c12f0df9d038094d52906e861fb3b9c994e7ada3",
+    "interop/arp-matrix-node.mjs": "sha256:5d59a1845de87e8c9db22d95c151000ff200dc475d818a18b2f1056160731bf0",
+    "interop/arp_fuzz.py": "sha256:16bb2e3c4e235dd185f4a8ce6e90600421f01a0153dd9c2168f51199ca80bea5",
+    "interop/arp_matrix.py": "sha256:a6a289665dd511a7fd1143bf2768f84ac2922609213d5d83aa0b10ca84fd899b",
     "interop/check.py": "sha256:48184f73256b2a86989229b1a25f364f2248bc289034702964379ebf03eec55c",
     "interop/generate_evaluator_vectors.py": "sha256:0af8137ac61b01387529e92bfd0f15f78c15b62ebb1140bf5a0762ca49fe7620",
     "interop/generate_status_vectors.py": "sha256:4c9908a6c8756fdb831260cd56342628bfebda30e492198dcec9dd9da767f538",
@@ -35,7 +38,7 @@
     "packages/sm-arp-task/sm_arp_task/task_status_registration.py": "sha256:bb57cd75c0719e72a8648316d97709f568a43420d9f860e87dd4e410f1f66a52",
     "packages/sm-arp-task/sm_arp_task/task_status_store.py": "sha256:1058fa07cfd36dd46cf557d78a74a2d0d6418ec33d0b21eea8e85f5b0e1e8c37",
     "packages/sm-arp-task/sm_arp_task/task_store.py": "sha256:d12ca8649770d86ccdf1d51a838abbc9cf808154d6d2f58c8324729cceab5837",
-    "packages/sm-arp-task/sm_arp_task/task_support.py": "sha256:992129d6a984a9f2d6bcfa097be328ab2bce256f4740487495ed81b3f35737a0",
+    "packages/sm-arp-task/sm_arp_task/task_support.py": "sha256:d99efa162ace59c533b2a42ad7dcecd81504b2b1fafd83f60504765f410dc4a8",
     "sdk/package-lock.json": "sha256:5157c246ddc8c6d62f4cd2f83bf056d8e04ec0a1288bd63e4f8fa23b01de14d7",
     "sdk/package.json": "sha256:b105cf449a7944b59bbc7da7503617942267f7090a62ae82ed3ba87ca49870ce",
     "sdk/typescript-task/package.json": "sha256:9d4dfbf20f0c62343e9054343abaddf4c30616b5718c1f2527cc9c1acebb4ca4",

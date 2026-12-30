@@ -60,6 +60,10 @@ Claiming `arp/0.1` does not require `arp/0.2`. An `arp/0.1` verifier rejects an
 A conformance badge (§3) attests the `arp/0.1` suite: its `suite_digest` pins
 `vectors/arp/0.1/` only, and adding the `arp/0.2` corpus did not change it.
 
+`vectors/arp/0.2-policy/` is not part of either claim. It holds the vectors of the
+informative local policy ([`../0.2/policy.md`](../0.2/policy.md)), for implementations that
+offer those opt-in checks. Each vector states the verdict without a policy as well.
+
 ### 2.1 Optional profile: post-quantum signatures
 
 `pq-signatures.md` specifies an optional extension: a post-quantum signature

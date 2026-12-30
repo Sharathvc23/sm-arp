@@ -89,6 +89,20 @@ OUTCOMES = {"completed", "failed", "partial", "reversed", "pending"}
 # §3.3 — the default accept window around a verifier's reference instant.
 DEFAULT_MAX_SKEW_SECONDS = 300
 
+#: Why an opt-in local policy refused a receipt that is otherwise acceptable
+#: (stage ``"policy"``). The code opens ``VerifyResult.detail`` and is
+#: :attr:`VerifyResult.policy_reason`. None of these is a rule of ``arp/0.1`` or
+#: ``arp/0.2``: a receipt refused here is a valid receipt this verifier chose not
+#: to act on.
+POLICY_REASONS = (
+    "missing_context",
+    "unexpected_category",
+    "grant_after_action",
+    "revocation_evidence_missing",
+    "revocation_evidence_stale",
+    "revocation_evidence_future",
+)
+
 #: The ``authority_revoked`` receipts a verifier holds (§4.5 step 8): a list,
 #: tuple or set of receipts, a mapping whose values are receipts, or one receipt.
 #: See :func:`_held_revocations` for what is refused.
@@ -153,6 +167,25 @@ def _accepted_versions(accept_versions: Collection[str] | None) -> frozenset[str
             + (f"; not {', '.join(unknown)}" if unknown else "")
         )
     return accepted
+
+
+def _expected_categories(expected: Collection[str] | None) -> frozenset[str] | None:
+    """The caller's ``expected_categories`` argument as a set, ``None`` when the
+    caller states no expectation. Refused, as for ``accept_versions``: text, an
+    empty collection, and a category this library does not know, which is a
+    misspelling that would reject everything and hide the mistake."""
+    if expected is None:
+        return None
+    if isinstance(expected, (str, bytes, bytearray, Mapping)):
+        raise TypeError("expected_categories is a collection of action categories")
+    wanted = frozenset(expected)
+    unknown = sorted(repr(c) for c in wanted if c not in KNOWN_CATEGORIES)
+    if not wanted or unknown:
+        raise ValueError(
+            "expected_categories must name at least one known category"
+            + (f"; not {', '.join(unknown)}" if unknown else "")
+        )
+    return wanted
 
 
 def _held_grant_issuers(trusted_grant_issuers: Collection[str] | None) -> frozenset[str]:
@@ -506,7 +539,7 @@ class VerifyResult:
 
     ok: bool
     # structure | signature | pq_signature | freshness | reversal | authority_chain
-    # | hash_chain | accepted
+    # | policy | hash_chain | accepted
     stage: str
     detail: str
     #: The Ed25519 signature: ``True`` verified, ``False`` did not, ``None`` not
@@ -562,9 +595,19 @@ class VerifyResult:
             return False
         return None
 
+    @property
+    def policy_reason(self) -> str | None:
+        """The code from :data:`POLICY_REASONS` when ``stage`` is ``"policy"``,
+        else ``None``."""
+        return self.detail.partition(":")[0] if self.stage == "policy" else None
+
     @classmethod
     def accepted(cls) -> VerifyResult:
         return cls(True, "accepted", "receipt verifies")
+
+
+def _policy(reason: str, detail: str) -> VerifyResult:
+    return VerifyResult(False, "policy", f"{reason}: {detail}")
 
 
 def _carry_signatures(result: VerifyResult, signatures: VerifyResult) -> VerifyResult:
@@ -1008,8 +1051,11 @@ def _parse_rfc3339(value: object) -> datetime | None:
     ``value`` is not a string, is not RFC 3339 ``date-time`` syntax (see
     ``_RFC3339_RE``), or names no valid instant. The offset is mandatory in that
     syntax, so the result is never naive. An instant that leaves years 0001-9999
-    once its offset is applied is refused as well (``timestamps.in_utc_range``)."""
-    if not isinstance(value, str) or not _RFC3339_RE.fullmatch(value):
+    once its offset is applied is refused as well (``timestamps.in_utc_range``).
+    So is hour 24, which RFC 3339 does not have: ``datetime.fromisoformat`` reads
+    ``T24:00:00`` as the next midnight from Python 3.14 and refuses it before, and
+    a verdict must not depend on the interpreter."""
+    if not isinstance(value, str) or not _RFC3339_RE.fullmatch(value) or value[11:13] == "24":
         return None
     try:
         parsed = datetime.fromisoformat(value)
@@ -1391,10 +1437,16 @@ def _authority_chain(
     grant_issuers: frozenset[str] = frozenset(),
     dats: dict[str, dict[str, Any]] | None = None,
     dat_verifier: Callable[[dict[str, Any], dict[str, Any]], VerifyResult] | None = None,
+    grant_precedes_action: bool = False,
+    dat_required: bool = False,
 ) -> VerifyResult:
     """§4.5 for either version. ``grants`` is ``None`` when the verifier holds no
     grant index: nothing to check for ``arp/0.1``, a rejection for an ``arp/0.2``
-    action that needs a grant."""
+    action that needs a grant.
+
+    ``grant_precedes_action`` and ``dat_required`` are local policy, off unless the
+    caller asks, and refuse at stage ``policy``: the first a grant dated after the
+    action, the second a grant that references a DAT nobody is going to evaluate."""
     action = r.get("action") if isinstance(r, dict) else None
     if not isinstance(action, dict):
         return VerifyResult(False, "authority_chain", "receipt has no action object")
@@ -1496,8 +1548,26 @@ def _authority_chain(
         if revoked is not None:
             return revoked
 
+    if grant_precedes_action:
+        granted = _parse_rfc3339(grant.get("issued_at"))
+        if granted is None or granted > issued:
+            return _policy(
+                "grant_after_action",
+                f"grant {gid} is dated {grant.get('issued_at')}, "
+                f"after the action ({r.get('issued_at')})",
+            )
+
     # DAT bridge (opt-in) — resolve and richly evaluate a referenced DAT.
     dat_grant_id = mp.get("dat_grant_id")
+    if dat_required and ("dat_grant_id" in mp or "dat_digest" in mp):
+        if not isinstance(dat_grant_id, str) or not dat_grant_id:
+            return VerifyResult(False, "authority_chain", "malformed DAT or DAT reference")
+        if dats is None or dat_verifier is None:
+            return _policy(
+                "missing_context",
+                f"grant {gid} references DAT {dat_grant_id[:80]!r}, whose limits need "
+                "dats and dat_verifier to be evaluated",
+            )
     if dat_grant_id and (dats is not None or dat_verifier is not None):
         try:
             dat = (dats or {}).get(dat_grant_id)
@@ -1569,6 +1639,11 @@ def verify_receipt(
     max_skew_seconds: int | None = None,
     originals: Mapping[str, dict[str, Any]] | None = None,
     accept_versions: Collection[str] | None = None,
+    expected_categories: Collection[str] | None = None,
+    require_grant_precedes_action: bool = False,
+    require_revocation_evidence: bool = False,
+    revocations_complete_as_of: datetime | None = None,
+    max_revocation_age_seconds: int | None = None,
     pq_policy: str = "auto",
     pq_key_resolver: PQKeyResolver | None = None,
     pq_binding_store: BindingStore | None = None,
@@ -1670,6 +1745,42 @@ def verify_receipt(
     event: the freshness window is what stops an agent from dating an action to
     before a revocation.
 
+    **Local policy.** Four arguments, all off by default, let a relying party
+    refuse a receipt that ``arp/0.1`` and ``arp/0.2`` accept. A refusal is at stage
+    ``policy`` with a code in :attr:`VerifyResult.policy_reason`
+    (:data:`POLICY_REASONS`); it means "not one I act on", not "invalid".
+    :func:`verify_as_relying_party` turns the checks of a live relying party on
+    together.
+
+    * ``expected_categories``: the categories the caller is prepared to act on. The
+      issuer writes ``action.category``, so an agent can record spending as
+      ``other``, which needs no grant. Any other category is refused
+      (``unexpected_category``). Use it with ``accept_versions``.
+    * ``require_grant_precedes_action``: refuse an action whose evaluated grant is
+      dated after it (``grant_after_action``; the same instant passes). It compares
+      two claims made on two clocks, the principal's and the agent's, so it finds
+      honest mistakes and careless forgeries, and an agent can date its action to
+      pass it. It needs ``grants``, and says nothing about an action that names no
+      grant.
+    * ``require_revocation_evidence``: refuse an action in a high-stakes category,
+      or one that names a grant, unless the caller can say that the grant had not
+      been revoked. The caller passes ``revocations`` (an empty list is a
+      statement, ``None`` is not: ``revocation_evidence_missing``) and
+      ``revocations_complete_as_of``.
+
+      ``revocations_complete_as_of=T`` is **the caller's own statement** that
+      ``revocations`` holds every ``authority_revoked`` receipt this grant's
+      principal had issued with an ``issued_at`` earlier than ``T``. §4.5 step 8
+      asks about revocations dated before the action, so ``T`` must not be earlier
+      than the action's ``issued_at`` (``revocation_evidence_stale``).
+      ``max_revocation_age_seconds`` (default 0) allows ``T`` to be that much
+      earlier; a revocation dated inside the gap can then be missed. With ``now``,
+      a ``T`` later than ``now`` plus the freshness window is refused
+      (``revocation_evidence_future``): nobody holds the future's revocations.
+      ARP defines neither how revocations are obtained nor how a set is known to
+      be complete. This library cannot check the statement; it only refuses to go
+      on without it.
+
     ``mode`` is ``"strict"`` (default) or ``"tolerant"``. Any other value is a
     programming error and raises ``ValueError`` rather than silently weakening
     verification. So do a naive ``now``, a negative or non-integer
@@ -1678,6 +1789,10 @@ def verify_receipt(
     or ``trusted_grant_issuers`` given without ``grants`` (for the same reason),
     an ``accept_versions`` that is empty or names a version this library does
     not implement (``TypeError`` if it is text),
+    an ``expected_categories`` that is empty or names a category this library does
+    not know, ``require_grant_precedes_action`` without ``grants``,
+    ``revocations_complete_as_of`` or ``max_revocation_age_seconds`` without
+    ``require_revocation_evidence``, a naive ``revocations_complete_as_of``,
     ``revocations`` given as text or as a one-shot iterator (``TypeError``), an unknown
     ``pq_policy``, a ``pq_trust_inline_pub`` or ``pq_pin_new`` that is not a
     ``bool``, ``pq_pin_new`` without ``pq_binding_store``, either switch
@@ -1695,6 +1810,15 @@ def verify_receipt(
     held = _held_revocations(revocations)
     grantors = _held_grant_issuers(trusted_grant_issuers)
     versions = _accepted_versions(accept_versions)
+    policy = _Policy.of(
+        expected_categories,
+        require_grant_precedes_action,
+        require_revocation_evidence,
+        revocations_complete_as_of,
+        max_revocation_age_seconds,
+    )
+    if policy.grant_precedes_action and grants is None:
+        raise ValueError("require_grant_precedes_action has no effect without grants")
     pq = _PQ.of(pq_policy, pq_key_resolver, pq_binding_store, pq_trust_inline_pub, pq_pin_new)
     window = DEFAULT_MAX_SKEW_SECONDS if max_skew_seconds is None else max_skew_seconds
     if now is None:
@@ -1716,8 +1840,97 @@ def verify_receipt(
             window=window,
             originals=originals,
             versions=versions,
+            policy=policy,
         )
     )
+
+
+@dataclass(frozen=True)
+class _Policy:
+    """The local policy of one verification, validated. The default asks nothing."""
+
+    categories: frozenset[str] | None = None
+    grant_precedes_action: bool = False
+    revocation_evidence: bool = False
+    complete_as_of: datetime | None = None
+    max_age: int = 0
+    #: A grant that references a DAT must have it evaluated.
+    dat_required: bool = False
+
+    @classmethod
+    def of(
+        cls,
+        expected_categories: Collection[str] | None,
+        grant_precedes_action: bool,
+        revocation_evidence: bool,
+        complete_as_of: datetime | None,
+        max_age: int | None,
+        dat_required: bool = False,
+    ) -> _Policy:
+        for name, value in (
+            ("require_grant_precedes_action", grant_precedes_action),
+            ("require_revocation_evidence", revocation_evidence),
+        ):
+            if not isinstance(value, bool):
+                raise TypeError(f"{name} must be a bool, got {type(value).__name__}")
+        if not revocation_evidence:
+            for name, given in (
+                ("revocations_complete_as_of", complete_as_of),
+                ("max_revocation_age_seconds", max_age),
+            ):
+                if given is not None:
+                    raise ValueError(f"{name} has no effect without require_revocation_evidence")
+        if complete_as_of is not None and (
+            not isinstance(complete_as_of, datetime) or complete_as_of.utcoffset() is None
+        ):
+            raise ValueError("revocations_complete_as_of must be a timezone-aware datetime")
+        if max_age is not None and (
+            isinstance(max_age, bool) or not isinstance(max_age, int) or max_age < 0
+        ):
+            raise ValueError(
+                f"max_revocation_age_seconds must be a non-negative int, got {max_age!r}"
+            )
+        return cls(
+            _expected_categories(expected_categories),
+            grant_precedes_action,
+            revocation_evidence,
+            complete_as_of,
+            max_age or 0,
+            dat_required,
+        )
+
+    def unproven_revocation(
+        self,
+        r: dict[str, Any],
+        revocations: tuple[Any, ...] | None,
+        now: datetime | None,
+        window: int,
+    ) -> VerifyResult | None:
+        """Why the caller cannot say that the grant behind ``r`` stood when ``r``
+        says the action was taken, or ``None``."""
+        action = r["action"]
+        if (
+            action["category"] not in HIGH_STAKES_CATEGORIES
+            and "granted_by_receipt_id" not in action
+        ):
+            return None
+        complete = self.complete_as_of
+        if revocations is None or complete is None:
+            absent = "revocations" if revocations is None else "revocations_complete_as_of"
+            return _policy("revocation_evidence_missing", f"{absent} was not given")
+        if now is not None and (complete - now).total_seconds() > window:
+            return _policy(
+                "revocation_evidence_future",
+                f"revocations_complete_as_of {complete.isoformat()} is later than now",
+            )
+        issued = _parse_rfc3339(r["issued_at"])
+        if issued is None or (issued - complete).total_seconds() > self.max_age:
+            return _policy(
+                "revocation_evidence_stale",
+                f"revocations are complete as of {complete.isoformat()}, "
+                f"and the action is dated {r['issued_at']}",
+            )
+        return None
 
 
 def _receipt(
@@ -1735,6 +1948,9 @@ def _receipt(
     originals: Mapping[str, dict[str, Any]] | None = None,
     versions: frozenset[str] = frozenset(SUPPORTED_VERSIONS),
     authority: bool = True,
+    policy: _Policy = _Policy(),  # noqa: B008 - frozen, asks nothing
+    dats: dict[str, dict[str, Any]] | None = None,
+    dat_verifier: Callable[[dict[str, Any], dict[str, Any]], VerifyResult] | None = None,
 ) -> VerifyResult:
     """Every stage of :func:`verify_receipt`, with arguments already validated.
     Nothing is pinned here: the caller passes the result to ``pq.finish``."""
@@ -1750,6 +1966,14 @@ def _receipt(
     sig = _signatures(r, pq)
     if not sig.ok:
         return sig
+    if policy.categories is not None and r["action"]["category"] not in policy.categories:
+        return _carry_signatures(
+            _policy(
+                "unexpected_category",
+                f"{r['action']['category'][:80]!r} is not one of {sorted(policy.categories)}",
+            ),
+            sig,
+        )
     if now is not None:
         fresh = verify_freshness(r, now=now, max_skew_seconds=window)
         if not fresh.ok:
@@ -1761,15 +1985,177 @@ def _receipt(
     if authority and (grants is not None or r["version"] == ARP_VERSION_0_2):
         # arp/0.2 makes this stage mandatory (spec/arp/0.2/spec.md §3, §4).
         chain = _authority_chain(
-            r, grants, pq, revocations=revocations, grant_issuers=grant_issuers
+            r,
+            grants,
+            pq,
+            revocations=revocations,
+            grant_issuers=grant_issuers,
+            dats=dats,
+            dat_verifier=dat_verifier,
+            grant_precedes_action=policy.grant_precedes_action,
+            dat_required=policy.dat_required,
         )
         if not chain.ok:
             return _carry_signatures(chain, sig)
+    if policy.revocation_evidence:
+        unproven = policy.unproven_revocation(r, revocations, now, window)
+        if unproven is not None:
+            return _carry_signatures(unproven, sig)
     if check_chain:
         hc = verify_hash_chain(r, prior)
         if not hc.ok:
             return _carry_signatures(hc, sig)
     return sig
+
+
+def verify_as_relying_party(
+    r: dict[str, Any],
+    *,
+    now: datetime | None = None,
+    expected_categories: Collection[str] | None = None,
+    grants: Mapping[str, dict[str, Any]] | None = None,
+    revocations: Revocations | None = None,
+    revocations_complete_as_of: datetime | None = None,
+    prior: dict[str, Any] | None = None,
+    expect_genesis: bool = False,
+    originals: Mapping[str, dict[str, Any]] | None = None,
+    dats: dict[str, dict[str, Any]] | None = None,
+    dat_verifier: Callable[[dict[str, Any], dict[str, Any]], VerifyResult] | None = None,
+    max_skew_seconds: int = DEFAULT_MAX_SKEW_SECONDS,
+    max_revocation_age_seconds: int = 0,
+    require_grant_precedes_action: bool = False,
+    pq_policy: str = "auto",
+    pq_key_resolver: PQKeyResolver | None = None,
+    pq_binding_store: BindingStore | None = None,
+    pq_trust_inline_pub: bool = False,
+    pq_pin_new: bool = False,
+) -> VerifyResult:
+    """The strict preset: may I act on this receipt now?
+
+    :func:`verify_receipt` skips every check whose context it is not given. This
+    function runs them all, and **refuses the receipt when the caller left out
+    something a check needs** (stage ``policy``, ``missing_context``), so that a
+    lookup that failed is not read as a check that passed. It is local policy over
+    ``arp/0.2``, not a rule of it.
+
+    Required, each refused when ``None``:
+
+    * ``now``: the caller's current time, for the freshness window;
+    * ``expected_categories``: what the caller is prepared to act on;
+    * ``grants`` and ``revocations``: what it holds. An empty collection says "I
+      hold none" and is accepted as an answer;
+    * ``revocations_complete_as_of``: see :func:`verify_receipt`. It must cover the
+      action's ``issued_at``, less ``max_revocation_age_seconds``;
+    * ``prior``, the issuer's previous receipt, **or** ``expect_genesis=True``: the
+      caller has established from its own record that there is no previous receipt,
+      or that this issuer keeps no chain. A receipt that declares a predecessor is
+      refused under ``expect_genesis``.
+
+    Then, in order: strict mode; ``arp/0.2`` only; both signatures under
+    ``pq_policy``; category; freshness; the reversal rule; the authority chain with
+    revocations, by which only the principal grants; revocation evidence; the hash
+    chain. Three gaps of the individual checks are closed here as well:
+
+    * a reversal whose original is not in ``originals`` is refused
+      (``missing_context``), where :func:`verify_reversal` passes it;
+    * a grant that references a DAT is refused unless ``dats`` and ``dat_verifier``
+      are given to evaluate it. :func:`verify_receipt` reads only the grant's
+      categories, expiry and grantee, and says nothing about the DAT's limits;
+    * ``prior`` must itself be a well-formed receipt by the same issuer whose
+      Ed25519 signature verifies. :func:`verify_hash_chain` compares a hash only.
+
+    **What an accepted result still does not say.** That the receipt is not a
+    replay: keep a durable record of ``(issuer_did, receipt_id)`` (§11.2). That the
+    amount, the count or the counterparty is one the principal allowed: a grant
+    lists categories. That the grant still stands at ``now`` rather than at
+    ``issued_at``: :func:`verify_direct_grant` answers that. That a post-quantum
+    signature was checked, unless ``pq_policy="pq-required"``. That a category which
+    needs no grant was authorised: ``arp/0.2`` asks a grant of
+    :data:`HIGH_STAKES_CATEGORIES` only.
+
+    Caller mistakes raise as for :func:`verify_receipt`; so do ``prior`` together
+    with ``expect_genesis`` and a ``grants`` that is not a mapping. Nothing in the
+    receipt raises. An exception raised by ``dat_verifier`` propagates.
+    """
+    if not isinstance(expect_genesis, bool):
+        raise TypeError("expect_genesis must be a bool")
+    if expect_genesis and prior is not None:
+        raise ValueError("expect_genesis says there is no prior receipt, and prior was given")
+    if grants is not None and not isinstance(grants, Mapping):
+        raise TypeError("grants is a mapping of receipt_id to grant receipt")
+    held = _held_revocations(revocations)
+    policy = _Policy.of(
+        expected_categories,
+        require_grant_precedes_action,
+        True,
+        revocations_complete_as_of,
+        max_revocation_age_seconds,
+        dat_required=True,
+    )
+    pq = _PQ.of(pq_policy, pq_key_resolver, pq_binding_store, pq_trust_inline_pub, pq_pin_new)
+    missing = [
+        name
+        for name, value in (
+            ("now", now),
+            ("expected_categories", expected_categories),
+            ("grants", grants),
+            ("revocations", revocations),
+            ("revocations_complete_as_of", revocations_complete_as_of),
+            ("prior or expect_genesis", True if expect_genesis else prior),
+        )
+        if value is None
+    ]
+    if now is None or missing:
+        return _policy("missing_context", f"not given: {', '.join(missing)}")
+    _check_window_args(now, max_skew_seconds)
+    result = _receipt(
+        r,
+        pq,
+        strict=True,
+        grants=cast("dict[str, dict[str, Any]]", grants),
+        revocations=held,
+        prior=prior,
+        check_chain=True,
+        now=now,
+        window=max_skew_seconds,
+        originals=originals,
+        versions=frozenset({ARP_VERSION_0_2}),
+        policy=policy,
+        dats=dats,
+        dat_verifier=dat_verifier,
+    )
+    if result.ok:
+        gap = _unheld_original(r, originals) or _unauthentic_prior(r, prior)
+        if gap is not None:
+            result = _carry_signatures(gap, result)
+    return pq.finish(result)
+
+
+def _unheld_original(
+    r: dict[str, Any], originals: Mapping[str, dict[str, Any]] | None
+) -> VerifyResult | None:
+    target = r["action"].get("reversal_of_receipt_id")
+    if target is None or (originals is not None and target in originals):
+        return None
+    return _policy("missing_context", f"the original {target} this receipt reverses is not held")
+
+
+def _unauthentic_prior(r: dict[str, Any], prior: dict[str, Any] | None) -> VerifyResult | None:
+    """Why ``prior`` is not the same issuer's own receipt, or ``None`` (§6.4: a
+    chain is per issuer)."""
+    if prior is None:
+        return None
+    malformed = _check_structure(prior, strict=True)
+    if malformed is not None:
+        return VerifyResult(
+            False, "hash_chain", f"predecessor is not a valid receipt: {malformed.detail}"
+        )
+    if prior["issuer_did"] != r["issuer_did"]:
+        return VerifyResult(False, "hash_chain", "predecessor is another issuer's receipt")
+    signed = _verify_ed25519(prior)
+    if not signed.ok:
+        return VerifyResult(False, "hash_chain", f"predecessor signature: {signed.detail}")
+    return None
 
 
 def verify_direct_grant(

@@ -2,7 +2,7 @@
 
 **Status:** Working Draft.
 **Version identifier (wire):** `arp/0.2`.
-**Last edited:** 2026-12-09.
+**Last edited:** 2026-12-30.
 
 > **This document is a delta.** An `arp/0.2` receipt is an `arp/0.1` receipt with another `version` value, and a verifier applies two more rules to it. Everything this document does not change is as specified in [`../0.1/spec.md`](../0.1/spec.md), called "spec 0.1" below: the envelope, the action object, canonical signing, the hash chain, the freshness window, the reversal rule, and the optional companions ([`pq-signatures.md`](../0.1/pq-signatures.md), [`cosign.md`](../0.1/cosign.md)). Section numbers without a document name are sections of this document.
 
@@ -26,7 +26,7 @@ A verifier that applied these rules to `arp/0.1` receipts would reject receipts 
 1. An `arp/0.2` receipt has `version` equal to `arp/0.2`. Every other member is defined by spec 0.1. The schema is `schema/arp/0.2/receipt.schema.json`, which fixes the `version` value and refers to the `arp/0.1` schemas for everything else.
 2. A verifier **MUST** read `version` first and apply the rules of that version. It **MUST** reject a receipt whose `version` it does not implement, and **MUST NOT** fall back to the rules of another version. A verifier that implements `arp/0.2` **MUST** also verify `arp/0.1` receipts, by the rules of spec 0.1 only.
 3. `version` is inside the signed bytes (spec 0.1 §6.1). A receipt signed as `arp/0.2` cannot be relabelled `arp/0.1` to escape §3 or §4: its signature no longer verifies.
-4. **The issuer chooses the version, and the category.** An agent with no grant can issue its purchase as an `arp/0.1` receipt, and that receipt is valid `arp/0.1`. It can also issue an `arp/0.2` receipt for the same spending under a category §4 does not list, such as `other` or `subscription_changed`, and that receipt is valid `arp/0.2`. Verification does not change what a receipt claims to be, and nothing here forbids issuing either. A relying party that needs the guarantees of §3 and §4 **MUST**, as its own policy, accept only `arp/0.2` receipts where it needs them, and **MUST** check that `action.category` is the category it is prepared to act on. The reference implementation takes the version policy as an argument (§8); the category is in the receipt.
+4. **The issuer chooses the version, and the category.** An agent with no grant can issue its purchase as an `arp/0.1` receipt, and that receipt is valid `arp/0.1`. It can also issue an `arp/0.2` receipt for the same spending under a category §4 does not list, such as `other` or `subscription_changed`, and that receipt is valid `arp/0.2`. Verification does not change what a receipt claims to be, and nothing here forbids issuing either. A relying party that needs the guarantees of §3 and §4 **MUST**, as its own policy, accept only `arp/0.2` receipts where it needs them, and **MUST** check that `action.category` is the category it is prepared to act on. The reference implementation takes the version policy as an argument (§8); the category is in the receipt, and can be passed as an argument as well ([`policy.md`](policy.md) §2.1).
 5. The rules of §3 and §4 apply in every verifier mode, to the categories as they are spelled in §3 and §4. The tolerant mode of spec 0.1 §12 presents a category it does not know as `other`, and `other` needs no grant: a tolerant verifier accepts `Purchase` or `purchase ` where a strict one rejects the receipt. A relying party that relies on §3 or §4 verifies in strict mode.
 
 ## 3. A grant or a revocation is issued by its principal
@@ -48,7 +48,7 @@ For an `arp/0.2` receipt whose `action.category` is one of them:
    - **The grant is a valid receipt of a version the verifier implements.** It is judged as a receipt, by its own version (§2 item 2), before anything in it is used. A principal-signed object with an unknown `version`, or without a required member, authorizes nothing. A later version may put rules or limits in a grant that this verifier would not see.
    - **The grant's `action.outcome` is `completed`.** A receipt that records a grant as failed, pending, partial or reversed grants nothing.
 3. **A verifier that does not hold the grant MUST reject the receipt.** In `arp/0.1`, a verifier that cannot evaluate the reference accepts the receipt and says nothing about authority. Here the grant is required, and a verifier that cannot check it cannot say the receipt is valid.
-4. Revocation is step 8 of spec 0.1 §4.5 and its revocation rule, unchanged. A verifier that holds `authority_revoked` receipts **MUST** reject an action whose grant the principal revoked before the action's `issued_at`. A verifier that holds none cannot evaluate this step, exactly as in spec 0.1: acceptance then says nothing about revocation.
+4. Revocation is step 8 of spec 0.1 §4.5 and its revocation rule, unchanged. A verifier that holds `authority_revoked` receipts **MUST** reject an action whose grant the principal revoked before the action's `issued_at`. A verifier that holds none cannot evaluate this step, exactly as in spec 0.1: acceptance then says nothing about revocation. A relying party that wants a refusal instead applies a local policy ([`policy.md`](policy.md) §2.3).
 5. The grant is judged by its own version. A principal-issued `arp/0.1` grant satisfies an `arp/0.2` action. An `arp/0.2` grant has also passed §3, and that holds wherever it is used: an `arp/0.2` grant not issued by its principal authorizes no action of either version, whatever delegates the verifier trusts for `arp/0.1` grants.
 6. **The rule is uniform.** A principal that acts for itself (`issuer_did` equal to `principal_did`) is not exempt: it issues a grant to itself, which is one receipt, and names it. One rule with no special case is easier to implement correctly than a rule with an exemption that depends on comparing two identifiers.
 
@@ -84,18 +84,18 @@ The member may accompany an `arp/0.1` receipt as well. The receiver then evaluat
 ## 6. What these rules do not establish
 
 - **Who the principal is.** The rules tie an action to a grant signed by the key behind `principal_did`. Whether that key belongs to a person, and to which one, is outside ARP.
-- **That the grant was not revoked**, unless the verifier holds the principal's revocations (§4 item 4). ARP does not define how a verifier obtains them or learns its set is complete.
+- **That the grant was not revoked**, unless the verifier holds the principal's revocations (§4 item 4). ARP does not define how a verifier obtains them or learns its set is complete. [`policy.md`](policy.md) §2.3 describes a policy that refuses without a statement of completeness, and what that statement means.
 - **That a receipt is in the category of what was done.** The issuer writes `action.category` (§2 item 4). §4 applies to the four categories it lists and to no other.
-- **That the grant existed when the action was taken.** The grant's `issued_at` is not compared with the action's. Both are their issuers' own claims, made on two different clocks, and an agent that wanted to pass such a check would date its action accordingly. A purchase dated before its grant is not rejected for that.
+- **That the grant existed when the action was taken.** The grant's `issued_at` is not compared with the action's. Both are their issuers' own claims, made on two different clocks, and an agent that wanted to pass such a check would date its action accordingly. A purchase dated before its grant is not rejected for that. A relying party can compare them as its own policy ([`policy.md`](policy.md) §2.2), with the limit just named.
 - **Anything after a co-signature is given.** A counterparty that co-signed a receipt returns the same co-signature when asked again (`cosign.md` §2). A grant revoked since does not take a co-signature back.
 - **When the action happened.** `issued_at` is the issuer's own claim. An agent whose grant was revoked or has expired can date an action earlier. A verifier that accepts a receipt as a live event closes this with the freshness window (spec 0.1 §3.3). A verifier working after the fact needs independent evidence of when the receipt existed.
-- **Limits within a category.** `granted_scope` lists categories. A grant receipt carries no limit on amount, counterparty or number of actions, and none is checked.
+- **Limits within a category.** `granted_scope` lists categories. A grant receipt carries no limit on amount, counterparty or number of actions, and none is checked. [Composing ARP with capability tokens](../../../docs/composing-with-capability-tokens.md) describes where such limits can be enforced.
 - **Anything about `arp/0.1` receipts** (§2 item 4).
 - **Sub-delegation.** A grantee cannot pass its authority on: every grant is issued by the principal (§3).
 
 ## 7. Test vectors and conformance
 
-`vectors/arp/0.2/` holds 35 vectors, generated by `conformance/arp/_v02_vector_gen.py` and run by `conformance/arp/test_arp_v02.py`.
+`vectors/arp/0.2/` holds 36 vectors, generated by `conformance/arp/_v02_vector_gen.py` and run by `conformance/arp/test_arp_v02.py`.
 
 A vector has the members of an `arp/0.1` vector, and two more that say what the verifier holds when it checks the receipt: `grants` (an array of `authority_granted` receipts) and `revocations` (an array of `authority_revoked` receipts). An absent member means the verifier holds none.
 
@@ -135,6 +135,10 @@ A vector has the members of an `arp/0.1` vector, and two more that say what the 
 | `30-named-grant-not-among-held` | authority | §4 item 3: the verifier holds a grant, not the one named. |
 | `31-grant-of-unknown-version` | authority | §4 item 2: a grant of version `arp/0.3` authorizes nothing. |
 | `32-grant-did-not-complete` | authority | §4 item 2: the grant's outcome is `failed`. |
+| `33-grant-expiry-outside-utc-year` | authority | Spec 0.1 §4.5 step 5: an expiry that falls in year 10000 in UTC names no supported instant. |
+| `34-revocation-outside-utc-year` | authority | Such a date on a revocation is unreadable, and is treated as earlier. |
+| `35-last-valid-utc-second` | pass | An expiry with an offset, on the last second of year 9999 in UTC. |
+| `36-issued-at-hour-24` | schema | Spec 0.1 §3.3: `T24:00:00Z` is not RFC 3339, although some date parsers read it. |
 
 `vectors/arp/0.2-cosign/` holds 8 co-sign requests for §5, marked `"profile": "cosign-grants"`. Each has the `request`, what its receiver holds (`held_grants`, `held_revocations`, absent meaning none), and `expected`: what the receiver's check of the request concludes before it asks whether the interaction happened. That is `accepted`, or the refusal reason `malformed_request` or `invalid_receipt`. The reference check is `conformance.arp.cosign.check_cosign_request`.
 
@@ -149,7 +153,7 @@ A vector has the members of an `arp/0.1` vector, and two more that say what the 
 | `cg-07-empty-grants-member` | accepted | Rule 5. |
 | `cg-08-grants-is-not-an-array` | malformed_request | Rule 1. |
 
-An implementation conforms to `arp/0.2` if it conforms to `arp/0.1` (spec 0.1 §2), gives every vector in `vectors/arp/0.2/` its documented outcome, and still gives every vector in `vectors/arp/0.1/` its documented outcome. One that implements §5 also gives every vector in `vectors/arp/0.2-cosign/` its expected result.
+An implementation conforms to `arp/0.2` if it conforms to `arp/0.1` (spec 0.1 §2), gives every vector in `vectors/arp/0.2/` its documented outcome, and still gives every vector in `vectors/arp/0.1/` its documented outcome. The vectors of the informative local policy (`vectors/arp/0.2-policy/`, [`policy.md`](policy.md) §6) are not part of this. One that implements §5 also gives every vector in `vectors/arp/0.2-cosign/` its expected result.
 
 ## 8. Reference implementation
 
@@ -157,14 +161,44 @@ An implementation conforms to `arp/0.2` if it conforms to `arp/0.1` (spec 0.1 §
 
 - `issue_receipt(..., version="arp/0.2")` issues an `arp/0.2` receipt and refuses to issue one that breaks §3 or §4 item 1. The default is still `arp/0.1`.
 - `verify_receipt(receipt, grants={...}, revocations=[...])` applies §3 and §4 to an `arp/0.2` receipt, whether or not `grants` is given. Failures are reported at stage `authority_chain`.
-- `verify_receipt(receipt, accept_versions=("arp/0.2",))` is the policy of §2 item 4.
+- `verify_receipt(receipt, accept_versions=("arp/0.2",))` is the policy of §2 item 4. `expected_categories=(...)` is its other half.
+- `require_grant_precedes_action`, `require_revocation_evidence` and the preset `verify_as_relying_party` are local policy, off by default ([`policy.md`](policy.md)).
 - `cosign_request(receipt, grants=[...])`, `answer_cosign_request(..., counterpart_grants=[...])`, `apply_cosign_response(receipt, response, grants={...})` and `carried_grants(message)` implement §5. `accept_carried_grants=False` is rule 6.
 
 `conformance/arp/` is the reference harness, which does not import `sm_arp`: `verify_receipt(receipt, grants=..., revocations=...)` and `verify_authority`, with failures at stage `authority`, and `cosign.check_cosign_request` for §5.
 
 ## 9. Open questions
 
-- **Limits in a grant.** Amount, counterparty and count limits (§6) need a defined place in the grant and a defined check.
+- **Limits in a grant.** Amount, counterparty and count limits (§6) need a defined place in the grant and a defined check. §9.1 suggests one for amounts.
 - **Delegates.** §3 removes the delegate exception. A principal who wants someone else to grant on their behalf has no way to say so in a receipt.
 - **Which categories are high-stakes.** The list in §4 is fixed by this version. `commitment_fulfilled`, `commitment_breached`, `data_shared` and `record_filed` are candidates for a later one.
 - **Obtaining revocations.** As in spec 0.1.
+- **Deferred and unknown outcomes.** `action.outcome` has no value for "waiting for approval" that differs from "may have taken effect". [`docs/action-outcomes.md`](../../../docs/action-outcomes.md) proposes an extension.
+
+### 9.1 A suggested amount limit (not normative)
+
+This section is a proposal for discussion. It is not part of `arp/0.2`: no schema defines the member, no verifier checks it, and an issuer that writes it today limits nothing, because an `arp/0.2` verifier ignores members of `machine_payload` it does not know. It could only take effect under a new version identifier, which verifiers that do not know it reject (§2 item 2).
+
+A grant's `action.machine_payload` would have one optional member, `granted_limits`:
+
+```json
+"granted_limits": {
+  "currency": "USD",
+  "max_cents_per_action": 5000,
+  "max_cents_total": 50000
+}
+```
+
+| Member | Type | Suggested check |
+|---|---|---|
+| `currency` | string, an ISO 4217 code as in `amount.currency` | Required. The action's `amount.currency` equals it. No conversion. |
+| `max_cents_per_action` | integer from 0 to 2^53 − 1 | The magnitude of the action's `amount.cents` is at most this. |
+| `max_cents_total` | integer from 0 to 2^53 − 1 | The magnitudes of all actions under the grant add up to at most this. |
+
+Questions it would have to settle:
+
+- **An action with no `amount`** under a grant with limits would have to be rejected. Otherwise leaving the amount out avoids the limit.
+- **An unknown member** of `granted_limits` would have to be a rejection, so that a later limit is never ignored.
+- **The total is not a property of one receipt.** A verifier can check it only if it holds every receipt issued under the grant, and it cannot know that it does. `max_cents_per_action` can be checked from the action and its grant. The total would be a statement to a party that keeps the balance and reserves from it before acting. That argues for defining the first and leaving the second to that party.
+- **Refunds.** Whether a `reversed` or incoming amount gives budget back.
+- **What the check would prove.** The issuer writes `amount`, as it writes `category`. A limit bounds what a receipt can claim to have been authorised, and not what was charged.

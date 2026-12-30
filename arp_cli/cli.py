@@ -13,6 +13,7 @@ import typer
 from arp_cli import corpus, narrate
 from arp_cli import issue as _issue
 from arp_cli import render as _render
+from arp_cli.held import held_authority
 from conformance.arp import (
     PQ_POLICIES,
     VERIFIER_MODES,
@@ -22,6 +23,7 @@ from conformance.arp import (
     verify_receipt,
 )
 from sm_arp import bounded_json
+from sm_arp import verify_receipt as library_verify
 
 app = typer.Typer(
     name="arp",
@@ -50,7 +52,7 @@ def _load(path: Path) -> dict | list:
         # only one of them, and the signature may cover the other.
         loaded: dict | list = bounded_json.loads_document(path.read_text())
         return loaded
-    except (ValueError, UnicodeError) as e:
+    except (ValueError, UnicodeError, RecursionError) as e:
         typer.secho(f"error: {path}: invalid JSON: {e}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=2) from e
 
@@ -89,34 +91,6 @@ def _verify_one(
         revocations=revocations,
     )
     return result.ok, result.stage, result.detail
-
-
-def _held_authority(entries: list) -> tuple[dict[str, dict] | None, list | None]:
-    """The grants and revocations a file gives the verifier: the receipts in it
-    of those two categories, and the ``grants`` and ``revocations`` members of a
-    conformance vector. ``None`` for a kind the file has none of.
-
-    Holding a receipt proves nothing about it. The verifier authenticates each
-    grant and revocation before it uses one.
-    """
-    grants: dict[str, dict] = {}
-    revocations: list = []
-    candidates: list = []
-    for entry in entries:
-        wrapped = isinstance(entry, dict) and "receipt" in entry and "version" not in entry
-        if wrapped:
-            for key in ("grants", "revocations"):
-                if isinstance(entry.get(key), list):
-                    candidates.extend(entry[key])
-        candidates.append(entry["receipt"] if wrapped else entry)
-    for receipt in candidates:
-        action = receipt.get("action") if isinstance(receipt, dict) else None
-        category = action.get("category") if isinstance(action, dict) else None
-        if category == "authority_granted" and isinstance(receipt.get("receipt_id"), str):
-            grants[receipt["receipt_id"]] = receipt
-        elif category == "authority_revoked":
-            revocations.append(receipt)
-    return grants or None, revocations or None
 
 
 def _pq_line(result: VerificationResult) -> str:
@@ -275,7 +249,7 @@ def verify(
         if isinstance(a, dict) and isinstance(a.get("receipt_id"), str)
     }
 
-    grants, revocations = _held_authority(receipts)
+    grants, revocations = held_authority(receipts)
 
     failures = 0
     unchecked = 0
@@ -466,6 +440,10 @@ def render(
     it. For arrays of receipts, sorts by issued_at and surfaces both
     authority links and previous_receipt_hash links inline.
 
+    The grants and revocations in the file are what the verifier holds, as for
+    `arp verify`. An arp/0.2 action its grant does not authorize is shown as NOT
+    AUTHORIZED; one whose grant is not in the file, as UNVERIFIED.
+
     Receipts are verified under --pq-policy, with the --pq-key keys. A receipt
     rejected for its post-quantum signature is shown with a red warning, never
     with the outcome glyph.
@@ -481,31 +459,28 @@ def render(
             if isinstance(body, dict) and "receipt" in body and "version" not in body
             else body
         )
-        text = _render.render_receipt(receipt, show_crypto=show_crypto, lang=lang, **pq)
+        grants, revocations = held_authority([body])
+        text = _render.render_receipt(
+            receipt,
+            show_crypto=show_crypto,
+            lang=lang,
+            grants=grants,
+            revocations=revocations,
+            **pq,
+        )
     typer.echo(text)
 
 
 # ── walk-authority ─────────────────────────────────────────────────
 
 
-def _walk_authority_edge(child: dict, parent: dict) -> str | None:
-    """Return None if the edge passes spec §4.5 checks 1-5, else an error string."""
-    cid = child["receipt_id"]
-    pid = parent["receipt_id"]
-    if child["action"].get("granted_by_receipt_id") != pid:
-        return f"{cid}: granted_by_receipt_id != {pid}"
-    if child["principal_did"] != parent["principal_did"]:
-        return f"{cid}: principal_did differs from parent grant"
-    if parent["action"]["category"] != "authority_granted":
-        return f"{cid}: parent {pid} is not authority_granted"
-    mp = parent["action"].get("machine_payload", {})
-    expires = mp.get("grant_expires_at", "")
-    if expires and expires <= child["issued_at"]:
-        return f"{cid}: parent grant expired ({expires} <= {child['issued_at']})"
-    scope = mp.get("granted_scope", [])
-    cat = child["action"]["category"]
-    if cat not in scope and "*" not in scope:
-        return f"{cid}: action category {cat!r} not in parent's scope {scope}"
+def _root_problem(receipt: dict) -> str | None:
+    """Why a verified receipt that names no grant is not a root of authority."""
+    rid = receipt["receipt_id"]
+    if receipt["action"]["category"] != "authority_granted":
+        return f"{rid}: names no grant, so there is no authority to walk"
+    if receipt["issuer_did"] != receipt["principal_did"]:
+        return f"{rid}: root grant was not issued by its principal"
     return None
 
 
@@ -520,8 +495,14 @@ def walk_authority(
 ) -> None:
     """Walk action.granted_by_receipt_id back to the root grant.
 
-    For each hop, runs spec §4.5 strict-mode checks: same principal, parent
-    is a grant, grant unexpired, child's category in parent's granted_scope.
+    Every receipt on the way is verified by the library: structure, signature,
+    and all of spec §4.5 against the grant it names, with the revocations in the
+    file. Each grant is checked as of the receipt that used it. The walk has to
+    end at a grant the principal issued.
+
+    An arp/0.1 grant may be issued by a delegate. The walk follows it when the
+    delegate's own grant covers `authority_granted`, and says so: spec §4.5 step
+    3a leaves it to you whether that delegate may grant for the principal.
     """
     body = _load(file)
     if not isinstance(body, list):
@@ -532,29 +513,67 @@ def walk_authority(
         )
         raise typer.Exit(code=2)
 
-    by_id = {r["receipt_id"]: r for r in body}
-    current = by_id[start] if start else body[-1]
+    by_id = {
+        r["receipt_id"]: r
+        for r in body
+        if isinstance(r, dict) and isinstance(r.get("receipt_id"), str)
+    }
+    current = by_id.get(start) if start else (body[-1] if body else None)
+    if not isinstance(current, dict):
+        what = f"no receipt {start} in the file" if start else "the last entry is not a receipt"
+        typer.secho(f"error: {what}.", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=2)
+    grants, revocations = held_authority(body)
 
     narrate.section("Authority chain walk")
     typer.echo()
-    chain: list[dict] = [current]
+    chain: list[dict] = []
+    seen: set[str] = set()
     errors: list[str] = []
+    delegates: list[str] = []
 
-    while gid := current["action"].get("granted_by_receipt_id"):
-        if gid not in by_id:
-            errors.append(f"chain references unknown receipt {gid}")
+    while True:
+        rid = str(current.get("receipt_id"))
+        if rid in seen:
+            errors.append(f"{rid}: the grants name each other in a circle")
             break
-        parent = by_id[gid]
-        err = _walk_authority_edge(current, parent)
-        if err:
-            errors.append(err)
-        chain.append(parent)
+        seen.add(rid)
+        action = current.get("action")
+        gid = action.get("granted_by_receipt_id") if isinstance(action, dict) else None
+        parent = by_id.get(gid) if isinstance(gid, str) else None
+        # A grant that itself names a grant came from a delegate. That grant is
+        # the next one checked, so trusting the issuer here is settled there.
+        delegate = None
+        if parent is not None and parent.get("issuer_did") != parent.get("principal_did"):
+            parent_action = parent.get("action")
+            if isinstance(parent_action, dict) and parent_action.get("granted_by_receipt_id"):
+                delegate = parent.get("issuer_did")
+        result = library_verify(
+            current,
+            grants=grants or {},
+            revocations=revocations,
+            trusted_grant_issuers=[delegate] if isinstance(delegate, str) else None,
+        )
+        if result.stage == "structure":
+            errors.append(f"{rid}: {result.detail}")
+            break  # nothing below can be read safely
+        chain.append(current)
+        if not result.ok:
+            errors.append(f"{rid}: {result.detail or result.stage}")
+        elif isinstance(delegate, str):
+            delegates.append(f"grant {gid} was issued by the delegate {delegate}")
+        if gid is None:
+            problem = _root_problem(current)
+            if problem:
+                errors.append(problem)
+            break
+        if parent is None:
+            break  # reported above: the grant is not held
         current = parent
 
     # Render
     for depth, r in enumerate(chain):
-        prefix = "  " + ("└─ " if depth > 0 else "   ")
-        prefix = prefix if depth == 0 else "  " + ("  " * (depth - 1)) + "└─ "
+        prefix = "     " if depth == 0 else "  " + ("  " * (depth - 1)) + "└─ "
         category = r["action"]["category"]
         issuer = r["issuer_did"]
         typer.echo(f"{prefix}{r['receipt_id']}")
@@ -571,6 +590,10 @@ def walk_authority(
 
     narrate.ok(f"chain length = {len(chain)}; root grant = {chain[-1]['receipt_id']}")
     narrate.note(f"root principal = {chain[-1]['issuer_did']}")
+    for d in delegates:
+        narrate.note(f"{d}; accept it only if you trust that delegate (spec §4.5 step 3a)")
+    if revocations is None:
+        narrate.note("no revocations in the file, so none were checked")
 
 
 # ── walk-chain ─────────────────────────────────────────────────────
@@ -1216,7 +1239,7 @@ def revoke(
 
 
 def main() -> None:
-    """Entry point for the `arp` script (set in pyproject.toml [project.scripts])."""
+    """Entry point: `python -m arp_cli`. The package installs no `arp` script."""
     app()
 
 

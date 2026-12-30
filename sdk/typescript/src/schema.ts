@@ -56,6 +56,10 @@ const base = new Ajv2020({
   ownProperties: true,
   validateFormats: false,
 });
+/** The action categories this version defines (spec §4.3). */
+export const categories: ReadonlySet<string> = new Set(
+  read("arp/0.1/action.schema.json").properties.category.enum,
+);
 for (const name of [
   "common",
   "action",

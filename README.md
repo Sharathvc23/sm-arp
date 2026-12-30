@@ -115,7 +115,7 @@ are **detached evidence** (spec §5.1): appending one after issuance leaves the 
 signature and the chain link intact — `sm_arp.vrp.cosign_receipt` / `is_corroborated`
 read and write them.
 
-`sm_arp`'s verifier is tested against the canonical 41-vector corpus, and the 32
+`sm_arp`'s verifier is tested against the canonical 50-vector corpus, and the 36
 `arp/0.2` vectors, and asserted to reach the conformance harness's verdict on every
 vector, so the library and the harness cannot disagree on any vector. Beyond the
 vectors, `sm_arp/tests/test_schema_shape.py` gives 10,000 randomly altered, validly
@@ -163,7 +163,7 @@ verify_receipt(purchase, grants={...}, revocations=[...])             # and not 
   rules above, accept only `arp/0.2` where you need them,
   `verify_receipt(r, accept_versions=("arp/0.2",), grants=...)`, verify in strict mode
   (the default), and check that `r["action"]["category"]` is the category you are
-  about to act on.
+  about to act on: `expected_categories=("purchase",)`.
 - **The grant can travel with the receipt.** `cosign_request(receipt, grants=[grant])`
   sends it to the counterparty, which checks it like any grant: it counts only if the
   principal signed it. Whether a grant was revoked is never taken from the sender;
@@ -173,6 +173,43 @@ verify_receipt(purchase, grants={...}, revocations=[...])             # and not 
   you hold no revocations, that the grant existed when the action was taken (the two
   dates are not compared), and limits on amount (a grant lists categories). See
   `spec/arp/0.2/spec.md` §6.
+
+### Before you act on a receipt: the strict preset
+
+`verify_receipt` skips every check whose context you do not give it, and says so only in
+its documentation. If you are about to act on a receipt, use `verify_as_relying_party`. It
+runs all of them and refuses when something is missing:
+
+```python
+from datetime import datetime, timezone
+from sm_arp import verify_as_relying_party
+
+now = datetime.now(timezone.utc)
+res = verify_as_relying_party(
+    purchase, now=now,
+    expected_categories=["purchase"],            # what you are about to act on
+    grants={grant["receipt_id"]: grant},
+    revocations=revs,                            # [] says "none"; None says "not looked up"
+    revocations_complete_as_of=asked_the_feed,   # your statement: no earlier one is missing
+    expect_genesis=True)                         # or prior=<the issuer's previous receipt>
+res.ok, res.stage, res.policy_reason
+```
+
+It accepts `arp/0.2` in strict mode only. It also refuses a reversal whose original you do
+not hold, a grant whose DAT nobody evaluated, and a predecessor that is not this issuer's
+own signed receipt. The parts are separate options of `verify_receipt`, all off by default:
+
+| Option | Refuses |
+|---|---|
+| `expected_categories=[...]` | a category you did not name (use it with `accept_versions`) |
+| `require_grant_precedes_action=True` | an action dated before its grant. Both dates are their issuers' own claims, so this finds mistakes and not a careful liar |
+| `require_revocation_evidence=True` | an action under a grant, unless you pass `revocations` and `revocations_complete_as_of` |
+
+A refusal by one of these has `stage == "policy"`. It means "not one I act on", not
+"invalid". ARP does not define how you obtain revocations or learn that you have them all.
+The preset does not detect replays and does not limit amounts: see
+[`spec/arp/0.2/policy.md`](./spec/arp/0.2/policy.md) and
+[composing with capability tokens](./docs/composing-with-capability-tokens.md).
 
 ### Two agents: co-signing and the counterparty's own receipt (optional)
 
@@ -374,7 +411,7 @@ Things to know:
   parties must reach the same verdict (for example, one builds a reputation ledger and
   another recomputes it), fix the policy explicitly: `"classical"`, or
   `"pq-required"` with keys both trust.
-- **The command line.** `arp verify FILE --pq-policy pq-required --pq-key
+- **The command line** (`python -m arp_cli`, from a checkout). `arp verify FILE --pq-policy pq-required --pq-key
   ISSUER_DID=MULTIBASE` checks under a policy and a key trusted for that issuer. Every
   accepted receipt gets a line that says what its post-quantum signature established; a
   signature that was present but not checked is reported as such, never as verified,
@@ -384,9 +421,10 @@ Things to know:
   glyph.
 - **Size and limits.** An ML-DSA-65 signature adds about 7.3 KB to a receipt, or about
   4.6 KB with `issue_receipt(..., include_pq_pub=False)`, which leaves the public key
-  out; the verifier then gets it from its resolver or from a pin that recorded it. Do
-  not put a hybrid receipt in an HTTP header unless you have checked the size limits
-  end to end. A verifier bounds what it reads before decoding it: at most 8
+  out; the verifier then gets it from its resolver or from a pin that recorded it.
+  **Never put a hybrid receipt in an HTTP header.** Common limits are 8 KiB for all
+  headers together, and base64 adds a third. Send the `receipt_id` or a URL in the
+  header, and the receipt in the body or from that URL. A verifier bounds what it reads before decoding it: at most 8
   signatures, 4,096 characters of `pub`, 8,192 of `sig`, 32 levels of nesting. A
   container over a limit is rejected as malformed.
 - **Without the extra** everything else works. `verify_receipt` reports a post-quantum
@@ -401,10 +439,15 @@ Things to know:
 - `packages/sm-arp-task/` — the separate `sm-arp-task` package: task acceptance, evaluator attestations and task status over ARP receipts, with the `arp-task` and `arp-status` commands. It depends on `sm-arp`; `sm-arp` does not depend on it.
 - `sdk/typescript/` — the Node receipt SDK, `@stellarminds/sm-arp`: identities, canonical JSON, and issuing, verifying and witnessing `arp/0.2` receipts.
 - `sdk/typescript-task/` — the Node task SDK, `@stellarminds/sm-arp-task`, built on `@stellarminds/sm-arp`. The two are npm workspaces under `sdk/`, with one lockfile.
-- `arp_cli/` — the `arp` command-line tool (`pip install 'sm-arp[cli]'`).
+- `arp_cli/` — the `arp` command-line tool. It is not in the published package. Run it from a
+  checkout: `pip install -e ".[cli,conformance]"`, then `python -m arp_cli --help`. Where the
+  documentation says `arp verify`, type `python -m arp_cli verify`.
 - `WHITEPAPER.md` — design rationale and portfolio positioning.
 - `spec/arp/0.1/spec.md` — the canonical normative receipt spec (RFC-style).
 - `spec/arp/0.2/spec.md` — `arp/0.2`, a delta over the 0.1 spec: principal-issued grants, and a required grant for purchases, payments and commitments.
+- `spec/arp/0.2/policy.md` — informative: the opt-in checks of a relying party, and what they do not show.
+- `docs/action-outcomes.md` — what `action.outcome` says, and how to record "waiting for approval" and "outcome unknown".
+- `docs/composing-with-capability-tokens.md` — ARP grants with a token chain that carries limits.
 - `spec/arp/0.1/pq-signatures.md` — optional extension: post-quantum (ML-DSA) signatures carried in `extensions`.
 - `spec/arp/0.1/cosign.md` — optional companion: co-signing between two agents and the counterparty's own linked receipt.
 - `spec/arp/0.1/conformance.md` — ARP conformance criteria; points at `sm-conformance` for the badge.
@@ -412,11 +455,13 @@ Things to know:
 - `spec/arp/0.1/dat-companion.md` — the Delegated Authority Token sketch the authority chain references.
 - `schema/arp/0.1/` — JSON Schemas (Draft 2020-12) for the receipt envelope.
 - `schema/arp/0.2/` — the `arp/0.2` receipt schema, which refers to the 0.1 schemas for everything but `version`.
-- `vectors/arp/0.1/` — 41 language-agnostic receipt vectors.
-- `vectors/arp/0.2/` — 32 `arp/0.2` vectors, each with the grants and revocations its verifier holds.
+- `vectors/arp/0.1/` — 50 language-agnostic receipt vectors.
+- `vectors/arp/0.2/` — 36 `arp/0.2` vectors, each with the grants and revocations its verifier holds.
 - `vectors/arp/0.2-cosign/` — 8 co-sign requests that carry grants.
 - `vectors/arp/0.1-pq-signatures/` — 10 vectors for the optional post-quantum signatures extension (not part of the corpus above).
-- `vectors/arp/0.1-cosign/` — 11 vectors for the optional co-signing companion (not part of the corpus above).
+- `vectors/arp/0.1-cosign/` — 13 vectors for the optional co-signing companion (not part of the corpus above).
+- `vectors/arp/0.1-json/` — 3 receipts as JSON text, for the parser rules (not part of the corpus above).
+- `vectors/arp/0.2-policy/` — 22 vectors for the opt-in local policy (`spec/arp/0.2/policy.md`).
 - `conformance/arp/` — framework-agnostic Python conformance harness for receipts.
 
 ## The conformance badge lives in sm-conformance
