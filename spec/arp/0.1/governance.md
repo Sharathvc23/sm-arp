@@ -86,7 +86,7 @@ claim**, not the protocol itself.
 ## 5. Contributor licensing
 
 Contributions are accepted under a Developer Certificate of Origin (DCO) sign-off
-model; see [`CONTRIBUTING.md`](../../CONTRIBUTING.md). The spec and schemas are
+model; see [`CONTRIBUTING.md`](../../../CONTRIBUTING.md). The spec and schemas are
 released under the MIT License (see `LICENSE`).
 
 ## 6. Security disclosure
