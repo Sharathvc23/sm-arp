@@ -6,7 +6,7 @@
     "conformance/artifact_manifest.py": "sha256:58d46295e41fba8297ab4b7197caf0b134804087f0c2335a30da7358ec3bb505",
     "conformance/package_check.py": "sha256:288340cd60d2835f7a32bafe174315c041d8a12cb111763d29c044fa2b57d996",
     "conformance/release_manifest.py": "sha256:be154901b4bc4782cfbd9268ee74d9ffe6a5239b38e9b7e512a38859d4c726ad",
-    "pyproject.toml": "sha256:21acf25831f5cace3562d6e15b0b652d5c803a06d4392bd1359a8331dbcc2376",
+    "pyproject.toml": "sha256:d9ebf065988d40332fdaf901459e3eddbaf42df67d20be5866bb9550ac3f1eab",
     "schema/arp/0.1/accessibility.schema.json": "sha256:6c4358774b284bdba391ee648b058e2dac7b6aa0a0cfa0ebc4749dbee38a3ef7",
     "schema/arp/0.1/action.schema.json": "sha256:b5e1d014450ba28e096ce8f3246e186eb6a1a2dc13a53d8ebaea211c7ce854e5",
     "schema/arp/0.1/common.schema.json": "sha256:ef6d5256e08456bdd9e0cea95e6b15002466766f4ca12ebe9984776065f4cbf0",

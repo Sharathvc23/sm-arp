@@ -203,21 +203,21 @@ delegated authority that algorithms can traverse, audit, and reason about.
 ## Related project
 
 This repository is the **prototype**. The full specification, conformance
-vectors (25 of them), additional schemas, and a developer-facing CLI
+vectors, additional schemas, and a developer-facing CLI
 (`arp verify`, `arp render`, `arp walk-authority`, `arp keygen`, `arp issue`,
 `arp grant`, `arp revoke`, `arp demo`) live in the parent project:
 
   **[github.com/Sharathvc23/sm-arp](https://github.com/Sharathvc23/sm-arp)**
 
 ```sh
-# Optional: install the parent project to get the `arp` CLI
+# Optional: the `arp` CLI runs from a checkout of the parent project
 git clone https://github.com/Sharathvc23/sm-arp.git
-cd sm-arp && pip install -e ".[cli]"
+cd sm-arp && pip install -e ".[cli,conformance]"
 
 # Then verify or render this trace via the CLI:
-arp verify          nanda/nanda_interaction_trace.json
-arp walk-authority  nanda/nanda_interaction_trace.json
-arp render          nanda/nanda_interaction_trace.json     # human-facing diary view
+python -m arp_cli verify          nanda/nanda_interaction_trace.json
+python -m arp_cli walk-authority  nanda/nanda_interaction_trace.json
+python -m arp_cli render          nanda/nanda_interaction_trace.json     # human-facing diary view
 ```
 
 ## Provenance

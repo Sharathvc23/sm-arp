@@ -1,6 +1,6 @@
 # Review notes
 
-Branch `review-fixes`, from `3dbed24`. Local only: nothing was pushed, tagged or published.
+Branch `review-fixes`, from `3dbed24`. The results in §5 were taken before it was pushed.
 Line numbers are for this branch unless a line says "base".
 
 ## 1. The background points, checked
@@ -43,6 +43,9 @@ Status: **fixed**, **deferred** (left as it is, with a reason), **not a bug**.
 | F16 | Doc | THREATMODEL checklist item 1 described `arp/0.1` only | **Fixed**. The historical wording in A1, A2, §5 and §6 stays, as the document marks it as historical |
 | F17 | Doc | README allowed a hybrid receipt in a header "unless you have checked" | **Fixed** |
 | F18 | Doc | Two broken relative links in the 0.1 README and `governance.md` | **Fixed** |
+| F19 | High (tool) | `arp walk-authority` accepted a tampered, revoked or wrongly addressed grant, and an expired one with a time zone offset; grants that name each other made it run forever. Found after the review, by running the tool | **Fixed**: it uses the library's verifier. `tests/cli/test_cli_authority.py` |
+| F20 | Medium (tool) | `arp render` showed an authorized `arp/0.2` purchase as UNVERIFIED with the grant in the same file, and did not check a reversal against its original | **Fixed** |
+| F21 | Doc | `pip install 'sm-arp[cli]'` in the README installs no `arp` command | **Fixed**: run from a checkout with `python -m arp_cli` |
 
 **F2 changes one verdict on Python 3.14.** It is the only change to what `verify_receipt`
 does with its default arguments. The value was never valid RFC 3339, the harness and Node
@@ -134,7 +137,7 @@ No existing vector file was changed.
 
 ## 6. Not verified
 
-- CI on GitHub: nothing was pushed. The steps this branch adds to the workflow were run by hand.
+- CI on GitHub: not run when this was written. The steps this branch adds to the workflow were run by hand.
 - The dependents workflow (other repositories against this one).
 - The hosted MCP and A2A specifications: read as search excerpts, not in full. The statements that rest on them are in `docs/middleware-scope.md` §8.1.
 - Everything in `docs/middleware-scope.md` is design. Checked by running: the seven receipt mappings of its §4 and §5 verify, or are refused, as stated, in Python and Node.

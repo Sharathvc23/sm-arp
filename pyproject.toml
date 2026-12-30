@@ -50,7 +50,7 @@ pq = [
     "sm-signing[pq]>=0.3.1",
 ]
 # Base conformance command-line tool (`arp_cli`) — a repo/dev tool, run from a checkout via
-# `python -m arp_cli.cli`. Not shipped in the wheel (it depends on the conformance
+# `python -m arp_cli`. Not shipped in the wheel (it depends on the conformance
 # harness, which the wheel intentionally excludes).
 cli = [
     "typer>=0.12",

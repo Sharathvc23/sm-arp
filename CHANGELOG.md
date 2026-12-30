@@ -42,6 +42,15 @@ below).
   so do the harness and the Node SDK.
 - **`arp verify`** and the other commands that read a file report a document nested too deep
   to parse as invalid JSON (exit 2) instead of ending in a `RecursionError`.
+- **`arp walk-authority` accepted grants that authorize nothing**: one that was altered,
+  revoked, or made to another agent, and an expired one whose date has a time zone offset. It
+  now verifies every receipt on the way with the library, as spec 0.1 §4.5 says, and must end
+  at a grant the principal issued. It names a delegate it had to follow, refuses an action that
+  names no grant, and no longer runs forever on grants that name each other.
+- **`arp render` showed an authorized `arp/0.2` purchase as UNVERIFIED**, "none is held", with
+  its grant in the same file. It now uses the grants, revocations and reversed originals in
+  the file, as `arp verify` does, and shows a purchase its grant does not cover as
+  NOT AUTHORIZED.
 
 ### Documentation
 - Vector counts match the files again, and a test compares them
@@ -54,6 +63,8 @@ below).
 - README and docs: a receipt with post-quantum signatures never goes in an HTTP header. Send
   a reference.
 - `docs/middleware-scope.md`: scope of an Authority & Receipt middleware. Nothing is implemented.
+- The README no longer says `pip install 'sm-arp[cli]'` installs `arp`. The tool is
+  not in the published package. It runs from a checkout as `python -m arp_cli`.
 - Two broken links in the `arp/0.1` README and `governance.md` work again.
 
 ## 0.9.1 — one reading of a receipt's numbers, currencies and signatures

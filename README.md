@@ -411,7 +411,7 @@ Things to know:
   parties must reach the same verdict (for example, one builds a reputation ledger and
   another recomputes it), fix the policy explicitly: `"classical"`, or
   `"pq-required"` with keys both trust.
-- **The command line.** `arp verify FILE --pq-policy pq-required --pq-key
+- **The command line** (`python -m arp_cli`, from a checkout). `arp verify FILE --pq-policy pq-required --pq-key
   ISSUER_DID=MULTIBASE` checks under a policy and a key trusted for that issuer. Every
   accepted receipt gets a line that says what its post-quantum signature established; a
   signature that was present but not checked is reported as such, never as verified,
@@ -439,7 +439,9 @@ Things to know:
 - `packages/sm-arp-task/` — the separate `sm-arp-task` package: task acceptance, evaluator attestations and task status over ARP receipts, with the `arp-task` and `arp-status` commands. It depends on `sm-arp`; `sm-arp` does not depend on it.
 - `sdk/typescript/` — the Node receipt SDK, `@stellarminds/sm-arp`: identities, canonical JSON, and issuing, verifying and witnessing `arp/0.2` receipts.
 - `sdk/typescript-task/` — the Node task SDK, `@stellarminds/sm-arp-task`, built on `@stellarminds/sm-arp`. The two are npm workspaces under `sdk/`, with one lockfile.
-- `arp_cli/` — the `arp` command-line tool (`pip install 'sm-arp[cli]'`).
+- `arp_cli/` — the `arp` command-line tool. It is not in the published package. Run it from a
+  checkout: `pip install -e ".[cli,conformance]"`, then `python -m arp_cli --help`. Where the
+  documentation says `arp verify`, type `python -m arp_cli verify`.
 - `WHITEPAPER.md` — design rationale and portfolio positioning.
 - `spec/arp/0.1/spec.md` — the canonical normative receipt spec (RFC-style).
 - `spec/arp/0.2/spec.md` — `arp/0.2`, a delta over the 0.1 spec: principal-issued grants, and a required grant for purchases, payments and commitments.
