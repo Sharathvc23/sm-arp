@@ -54,14 +54,14 @@ def number(rng: random.Random) -> int | float:
     if kind == 1:
         return rng.choice([0, -0.0, 1, -1, 1.0, 2**53 - 1, -(2**53) + 1])
     if kind == 2:
-        return rng.random() * 10 ** rng.randint(-30, 12)
+        return rng.random() * 10.0 ** rng.randint(-30, 12)
     if kind == 3:
         return rng.choice([1e-7, 1e-6, 1.5e-6, 0.1, 5e-324, 123456789.125, 0.000001234])
     while True:
-        value = struct.unpack("<d", rng.randbytes(8))[0]
+        value: float = struct.unpack("<d", rng.randbytes(8))[0]
         # NaN and infinity are not JSON; a whole number beyond the safe range is refused.
         if math.isfinite(value) and (not value.is_integer() or abs(value) < 2**53):
-            return value  # type: ignore[no-any-return]
+            return value
 
 
 def value(rng: random.Random, depth: int = 0) -> Any:

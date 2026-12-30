@@ -293,8 +293,9 @@ def test_preset_refuses_when_context_is_missing(name: str) -> None:
 
 
 def test_preset_with_nothing_supplied_refuses_and_never_raises() -> None:
-    for receipt in (_act(_grant()), {}, None, [], "x"):
-        result = verify_as_relying_party(receipt)  # type: ignore[arg-type]
+    receipts: list[Any] = [_act(_grant()), {}, None, [], "x"]
+    for receipt in receipts:
+        result = verify_as_relying_party(receipt)
         assert (result.ok, result.policy_reason) == (False, "missing_context")
 
 

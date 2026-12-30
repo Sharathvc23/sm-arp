@@ -425,7 +425,7 @@ def cosign_rows() -> tuple[list[Row], list[str]]:
     vectors = load("0.2-cosign")
     for v in vectors:
         grants = _index(v.get("held_grants"))
-        held = {"grants": grants, "revocations": v.get("held_revocations")}
+        held: dict[str, Any] = {"grants": grants, "revocations": v.get("held_revocations")}
         receiver = sm_arp.Identity.from_seed(base64.b64decode(v["private_keys"]["counterparty"]))
         answer = sm_arp.answer_cosign_request(
             v["request"], receiver, confirm=lambda _r: True, **held
