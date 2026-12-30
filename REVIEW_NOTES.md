@@ -86,7 +86,7 @@ Everything is off unless asked for. Codes are in `POLICY_REASONS` (`sm_arp/recei
 | D6 | `require_grant_precedes_action` is **off** in the preset, since it rests on two clocks the issuers set | Keep it off, turn it on where grants are issued well ahead |
 | D7 | The amount limit's shape (spec 0.2 §9.1) | Discuss for a later version; do not add to `arp/0.2` |
 | D8 | Add Python 3.14 to CI. It has 3.11 and 3.12, where F2 cannot be seen | Yes |
-| D9 | The middleware's twelve questions | `docs/middleware-scope.md` §12 |
+| D9 | The middleware's eleven questions | `docs/middleware-scope.md` §12 |
 
 **Taken along the way**
 
