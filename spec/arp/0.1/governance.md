@@ -61,7 +61,7 @@ standards-body submission is planned for v0.1.
 
 | Stage | Milestone |
 |---|---|
-| **Working draft** (now) | v0.1 spec + schemas + 41 receipt vectors + conformance harness |
+| **Working draft** (now) | v0.1 spec + schemas + 50 receipt vectors + conformance harness |
 | **Public publication** | A dedicated spec site resolves here; the conformance registry accepts external submissions |
 | **Adoption** | Independent agent runtimes implement ARP, pass the conformance program, appear in the registry |
 
