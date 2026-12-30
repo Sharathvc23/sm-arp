@@ -108,3 +108,9 @@ jobs:
       - run: python -m interop.generate_status_vectors && git diff --exit-code -- vectors/task-status/0.1/python-signed.json
       - run: node typescript-task/scripts/package-smoke.mjs
         working-directory: sdk
+      # Every vector under vectors/arp through Python, Node and the harness, and the
+      # two receipt cores on seeded random input. The harness and the post-quantum
+      # vectors need the extras; the steps above run without them.
+      - run: pip install ".[conformance,pq]"
+      - run: python -m interop.arp_matrix
+      - run: python -m interop.arp_fuzz

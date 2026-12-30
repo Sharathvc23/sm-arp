@@ -28,6 +28,25 @@ frozen file has not drifted; Node tests verify the Python-signed pass, failure,
 missing-evidence, stale, substitution and conflict cases. A deterministic Node
 issuance test must reproduce the Python-signed pass statement byte for byte.
 
+## Receipt verdicts across implementations
+
+Two checks compare the receipt cores themselves. They need the `conformance` and `pq`
+extras and a built `sdk/typescript`.
+
+```bash
+python -m interop.arp_matrix              # every vector under vectors/arp
+python -m interop.arp_matrix --markdown   # the same, printed as a table
+python -m interop.arp_fuzz                # seeded random receipts, --seed N to vary
+```
+
+`arp_matrix` runs each vector through `sm_arp`, the Node SDK and the harness in
+`conformance/arp`, and fails unless each gives the documented verdict. Where a vector
+needs something the Node SDK does not implement (`arp/0.1`, a reversal, a post-quantum
+signature, a DAT), Node must refuse it as `unsupported` with a named reason. `n/a` marks
+a message Node has no function for: the co-sign exchange. `arp_fuzz` compares canonical
+bytes, `amount.cents`, timestamps and the size limits, and asserts the two known
+differences it lists.
+
 ## Implement a runner
 
 Read one UTF-8 JSON object per line on stdin and write exactly one JSON object per
