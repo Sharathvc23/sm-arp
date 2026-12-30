@@ -333,3 +333,13 @@ def test_reversal_stage_runs_after_signature_and_freshness(purchase: dict[str, A
     )
     rev["action"]["human_summary"] = "Rewritten."
     assert verify_receipt(rev, originals=originals).stage == "signature"
+
+
+@pytest.mark.parametrize("issued_at", ["2026-06-10T24:00:00Z", "2026-06-10T24:00:00+01:00"])
+def test_hour_24_is_refused_by_every_python(issued_at: str) -> None:
+    """RFC 3339 hours are 00-23. ``datetime.fromisoformat`` reads hour 24 as the next
+    midnight from Python 3.14 and refuses it before."""
+    r = _receipt()
+    r["issued_at"] = issued_at
+    result = verify_receipt(r)
+    assert not result.ok and result.stage == "structure"

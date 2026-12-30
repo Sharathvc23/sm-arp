@@ -1008,8 +1008,11 @@ def _parse_rfc3339(value: object) -> datetime | None:
     ``value`` is not a string, is not RFC 3339 ``date-time`` syntax (see
     ``_RFC3339_RE``), or names no valid instant. The offset is mandatory in that
     syntax, so the result is never naive. An instant that leaves years 0001-9999
-    once its offset is applied is refused as well (``timestamps.in_utc_range``)."""
-    if not isinstance(value, str) or not _RFC3339_RE.fullmatch(value):
+    once its offset is applied is refused as well (``timestamps.in_utc_range``).
+    So is hour 24, which RFC 3339 does not have: ``datetime.fromisoformat`` reads
+    ``T24:00:00`` as the next midnight from Python 3.14 and refuses it before, and
+    a verdict must not depend on the interpreter."""
+    if not isinstance(value, str) or not _RFC3339_RE.fullmatch(value) or value[11:13] == "24":
         return None
     try:
         parsed = datetime.fromisoformat(value)
