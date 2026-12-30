@@ -1,6 +1,6 @@
 """arp — ARP v0.1 command-line tool.
 
-Usage::
+Run it from a checkout as ``python -m arp_cli``; the wheel does not contain it. Usage::
 
     arp verify <file>            # verify a receipt or trace (array)
     arp inspect <file>           # human-readable rendering
@@ -9,8 +9,7 @@ Usage::
     arp vectors list             # list the in-repo golden vectors
     arp vectors run <id>         # verify + explain one golden vector
     arp demo                     # the canonical 5-step tour for new audiences
-
-Read-side only in this release. Issue/grant/revoke/keygen ship later.
+    arp keygen | issue | grant | revoke
 """
 
 from arp_cli.cli import app, main
