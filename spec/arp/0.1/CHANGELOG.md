@@ -5,6 +5,8 @@ fluid working draft until v0.1 RC: changes accumulate here against the latest `m
 
 ## Unreleased — key rule for verifiers; neutral badge path
 
+- §4.1 points to an informative page on what the values of `action.outcome` say. The
+  enumeration and every rule are unchanged.
 - **§6.4: one spelling of a receipt hash** (issue #60). The chain-link digest is the
   receipt hash, and every record cites a receipt as `sha256:<64 lowercase hex>`. The two
   co-signing members defined with the digits alone (`cosign.md` §3.4) are read in both

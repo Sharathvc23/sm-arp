@@ -91,7 +91,7 @@ agent is *inside* the trust boundary for everything it asserts about *others*.
 | **A7** | **Jurisdiction misstatement.** Issuer understates to dodge a regime (or overstates). | spec's conservative-omit posture (§8.3); `consent_evidence_hash` | "Verifiers do **not** validate" `jurisdiction`/`applicable_regimes` (§8.1) — it is issuer-asserted **evidence**, not a verified fact |
 | **A8** | **Principal privacy / linkability.** A stable `did:key` principal + portable receipts + per-issuer chains let a third party correlate and deanonymize a *human's* behaviour; receipts also carry residence + action summaries (PII). | data minimization; pseudonymous identity-of-record; selective disclosure | inherent to a portable signed record *about a human*. Consider rotating principal identifiers and redaction on presentation. A redacted excerpt no longer verifies, because the signature covers the whole receipt (§10.3) |
 | **A9** | **Key compromise / rotation of the issuing agent.** Leaked issuer seed → forge receipts as `A`; post-rotation, old-key receipts stay valid in their window. | custody discipline; rotate; RP tracks issuer **key history** | **no in-protocol revocation** — RPs must choose a grandfathering policy; revocation lives at the platform / DAT layer (cf. `sm-conformance` T6) |
-| **A10** | **Canonicalization / substrate divergence.** Two implementations canonicalize differently → a receipt (and its chain hash) verifies-and-means differently. | shared cross-language JCS vectors; strict schema; chain hash over JCS bytes incl. signature | every new language port is new TCB surface (cf. `sm-conformance` T8) |
+| **A10** | **Canonicalization / substrate divergence.** Two implementations canonicalize differently → a receipt (and its chain hash) verifies-and-means differently. | shared cross-language JCS vectors; strict schema; chain hash over JCS bytes incl. signature | every new language port is new TCB surface (cf. `sm-conformance` T8). `interop/arp_matrix.py` and `interop/arp_fuzz.py` compare Python and Node. The Node SDK implements `arp/0.2` only and refuses the rest as `unsupported`; two recorded differences remain (offset minutes 60–99, and text whose escapes take the canonical form past 1 MiB) |
 | **A11** | **Forged Ed25519 signature.** An adversary that can break Ed25519 signs a receipt as any issuer, including a back-dated one, and can forge the grant or the original another receipt depends on. It can also attach a post-quantum signature made with an ML-DSA key **of its own** and carry that key in the receipt. | the optional **post-quantum signature** (ML-DSA, FIPS 204) carried next to the Ed25519 one (`pq-signatures.md`), checked under the verifier's policy; `pq-required`, which counts only an ML-DSA key the verifier **already trusts** (from its key resolver, or pinned for the issuer) and never the key a receipt brings with it; a **pin**, which makes a signature from the pinned key mandatory for that issuer under `auto` as well; the same policy applied to grants and originals; logs and chain checkpoints recorded before the break | optional, so **receipts without it are not protected**: their long-term integrity rests on logs and checkpoints recorded while Ed25519 held. The default policy `auto` is a migration policy and does **not** stop this adversary for an issuer without a pin: it can strip the container, or replace it with one under its own key (reported as key source `inline`), and re-sign. `pq-required` protects only as far as the verifier's keys and pins are older than the forgery: a binding of an ML-DSA key to an identity is only as good as the record of it made **before** Ed25519 broke, and pinning on first use after that point pins whatever the adversary shows first. Turning on `pq_trust_inline_pub` gives this protection up. SHA-256 (chain links, `kid`) is outside the extension |
 
 ## 5. Explicit non-goals (v0.1)
@@ -123,7 +123,15 @@ than open holes:
 
 Steps 1–4 are the normative `MUST` of §6.3; 5–10 are where most RPs under-reach.
 
-1. **Schema** (strict; reject unknown top-level members) and `version == "arp/0.1"`.
+For an `arp/0.2` receipt you are about to act on, `verify_as_relying_party`
+([`spec/arp/0.2/policy.md`](spec/arp/0.2/policy.md)) runs steps 1–4 and the grant part of
+step 7, and refuses when you leave out what one of them needs. Steps 5, 6 and 8–10 stay
+yours, and so do limits on amounts.
+
+1. **Schema** (strict; reject unknown top-level members) and a `version` you accept. The
+   issuer chooses `version` and `action.category`: where you need the grant rules of
+   `arp/0.2`, accept only `arp/0.2`, and check that the category is the one you are about
+   to act on (`accept_versions`, `expected_categories`).
 2. **Verify signature:** resolve `issuer_did` → public key, recompute JCS canonical `C`,
    verify Ed25519. Reject on failure. If the receipt carries post-quantum signatures
    (`pq-signatures.md`), decide your **policy** deliberately: `auto` checks them when it
@@ -162,7 +170,11 @@ Steps 1–4 are the normative `MUST` of §6.3; 5–10 are where most RPs under-r
    trust `principal_did` on the agent's word alone (A1).
 7. **Evaluate `authority_chain`:** unrevoked, and **covers the action category and scope**.
    Mandatory once DAT/v0.2 is in scope; until then, treat authority as *unproven*, not
-   *granted* (A2/A6).
+   *granted* (A2/A6). For a grant receipt, holding no revocation is not evidence that there
+   is none: `require_revocation_evidence` refuses until you state up to when your set is
+   complete. The library cannot check that statement. The grant's date is not compared
+   with the action's unless you ask (`require_grant_precedes_action`), and both dates are
+   claims.
 8. **Track issuer key history** and choose a grandfathering policy across rotation (A9).
 9. Treat `jurisdiction` / `applicable_regimes` as issuer-asserted **evidence** — cross-check
    downstream; never rely on it as validated (A7).
