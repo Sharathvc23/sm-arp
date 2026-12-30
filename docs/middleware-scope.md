@@ -556,8 +556,8 @@ older tokens at once.
   ([A2A specification](https://a2a-protocol.org/latest/specification/)).
 
 **Headers.** `X-Agent-Receipt` is the `receipt_id`, 36 characters. A full receipt goes in the
-body, only when the caller asks (`Prefer: return=representation`), never in a header. That holds above all
-for a receipt with post-quantum signatures. `X-Agent-Authority` is limited to
+body, only when the caller asks (`Prefer: return=representation`), never in a header. That
+holds above all for a receipt with post-quantum signatures. `X-Agent-Authority` is limited to
 4 KiB and 8 links by default; above that `authority_malformed`.
 
 ---
