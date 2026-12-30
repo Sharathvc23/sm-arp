@@ -35,6 +35,14 @@ def test_verify_rejects_tampered_signature(runner, vectors_dir):
     assert "1 of 1 failed" in text
 
 
+def test_verify_reports_a_document_nested_too_deep_to_read(runner, tmp_path):
+    deep = tmp_path / "deep.json"
+    deep.write_text("[" * 200_000 + "]" * 200_000)
+    result = runner.invoke(app, ["verify", str(deep)])
+    assert result.exit_code == 2
+    assert "invalid JSON" in strip_ansi(result.output)
+
+
 def test_verify_rejects_wrong_version(runner, vectors_dir):
     result = runner.invoke(app, ["verify", str(vectors_dir / "17-wrong-version.json")])
     assert result.exit_code == 1
@@ -244,7 +252,6 @@ def test_vectors_list_shows_the_whole_corpus(runner):
 def test_vectors_list_positive_filter(runner):
     result = runner.invoke(app, ["vectors", "list", "--positive"])
     assert result.exit_code == 0
-    # 15 of the 22 vectors are verify_pass (01-15 + 21 + 22)
     text = strip_ansi(result.output)
     # Should not contain any of the negative ids
     for negative_id in ("16-invalid-signature", "17-wrong-version", "18-oversized-summary"):

@@ -50,7 +50,7 @@ def _load(path: Path) -> dict | list:
         # only one of them, and the signature may cover the other.
         loaded: dict | list = bounded_json.loads_document(path.read_text())
         return loaded
-    except (ValueError, UnicodeError) as e:
+    except (ValueError, UnicodeError, RecursionError) as e:
         typer.secho(f"error: {path}: invalid JSON: {e}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=2) from e
 
