@@ -209,10 +209,11 @@ def _with_carried_grants(
     Revocations are never taken from the sender; they are the caller's
     ``revocations=``.
 
-    A caller that passes ``revocations`` or ``trusted_grant_issuers`` and no
-    ``grants`` gets an empty index. :func:`sm_arp.verify_receipt` raises for
-    those options without ``grants``, and here that would let the sender decide
-    whether this call raises, by sending a grant or not.
+    A caller that passes ``revocations``, ``trusted_grant_issuers`` or
+    ``require_grant_precedes_action`` and no ``grants`` gets an empty index.
+    :func:`sm_arp.verify_receipt` raises for those options without ``grants``, and
+    here that would let the sender decide whether this call raises, by sending a
+    grant or not.
 
     With ``accept`` false the member is ignored, whatever it holds, as by an
     implementation that does not know it.
@@ -223,7 +224,7 @@ def _with_carried_grants(
     held = verify_options.get("grants")
     wants_authority = any(
         verify_options.get(name) is not None for name in ("revocations", "trusted_grant_issuers")
-    )
+    ) or bool(verify_options.get("require_grant_precedes_action"))
     if not carried and (held is not None or not wants_authority):
         return verify_options
     index = {g["receipt_id"]: g for g in carried}
