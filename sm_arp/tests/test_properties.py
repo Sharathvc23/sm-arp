@@ -29,7 +29,7 @@ def test_amount_cents_is_a_whole_number_or_the_receipt_is_refused(fuzz: Any) -> 
     base = fuzz.receipt({}, 1)
     seen = set()
     for _ in range(1500):
-        cents = rng.choice([True, "5", None, 0.5, fuzz.number(rng), fuzz.number(rng)])
+        cents: Any = rng.choice([True, "5", None, 0.5, fuzz.number(rng), fuzz.number(rng)])
         whole = type(cents) in (int, float) and float(cents).is_integer()
         body = copy.deepcopy(base)
         body["action"]["amount"] = {"currency": "USD", "cents": cents}
