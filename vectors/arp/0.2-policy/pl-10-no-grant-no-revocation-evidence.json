@@ -1,0 +1,33 @@
+{
+  "id": "pl-10-no-grant-no-revocation-evidence",
+  "description": "A message names no grant and needs none, so there is nothing to have been revoked and no evidence is asked for.",
+  "spec_ref": "policy.md §2.3",
+  "profile": "local-policy",
+  "expected_outcome": "verify_pass",
+  "verifier_mode": "strict",
+  "policy": {
+    "require_revocation_evidence": true
+  },
+  "expected_policy": {
+    "outcome": "accepted"
+  },
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE=",
+    "other": "YXJwLXZlY3Rvci1vdGhlci1pc3N1ZXItc2VlZDMyYiE="
+  },
+  "receipt": {
+    "version": "arp/0.2",
+    "receipt_id": "10101010-1010-4101-8101-101010101010",
+    "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+    "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+    "issued_at": "2026-06-10T12:00:00Z",
+    "action": {
+      "category": "message_sent",
+      "human_summary": "Sent Harbor Books a question about delivery times.",
+      "outcome": "completed",
+      "counterparty_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp"
+    },
+    "signature": "H8F5tJ7N5PDie5QijLxIR+IC5hsTOn139r+W8tJK0j0BXny15utLRyOrtfPIW+hnPOMx57xjDu81djmPBLKmBQ=="
+  }
+}

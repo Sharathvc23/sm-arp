@@ -1,0 +1,63 @@
+{
+  "id": "pl-03-grant-after-action",
+  "description": "The purchase is dated half an hour before its grant. arp/0.2 does not compare the two dates and accepts it.",
+  "spec_ref": "policy.md §2.2; spec.md §6",
+  "profile": "local-policy",
+  "expected_outcome": "verify_pass",
+  "verifier_mode": "strict",
+  "policy": {
+    "require_grant_precedes_action": true
+  },
+  "expected_policy": {
+    "outcome": "policy_fail",
+    "reason": "grant_after_action"
+  },
+  "grants": [
+    {
+      "version": "arp/0.2",
+      "receipt_id": "a0a0a0a0-a0a0-4a0a-8a0a-a0a0a0a0a0a0",
+      "issuer_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+      "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+      "issued_at": "2026-06-01T09:00:00Z",
+      "action": {
+        "category": "authority_granted",
+        "human_summary": "Authorized my shopping agent to buy and pay on my behalf until the end of 2026.",
+        "outcome": "completed",
+        "machine_payload": {
+          "granted_to_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+          "granted_scope": [
+            "purchase",
+            "payment_sent"
+          ],
+          "grant_expires_at": "2027-01-01T00:00:00Z"
+        }
+      },
+      "signature": "42WCNGdMtDXP0htP/VsMpmnFoXvgo8wYxZ4A0ieDh++LAlASvKxbzOC1aQAj2l42xWUHKiD06Nf1Pf+ZWvs1Bg=="
+    }
+  ],
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE=",
+    "other": "YXJwLXZlY3Rvci1vdGhlci1pc3N1ZXItc2VlZDMyYiE="
+  },
+  "receipt": {
+    "version": "arp/0.2",
+    "receipt_id": "03030303-0303-4030-8030-030303030303",
+    "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+    "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+    "issued_at": "2026-06-01T08:30:00Z",
+    "action": {
+      "category": "purchase",
+      "human_summary": "Bought a paperback from Harbor Books ($23.99).",
+      "outcome": "completed",
+      "counterparty_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp",
+      "counterparty_label": "Harbor Books",
+      "amount": {
+        "currency": "USD",
+        "cents": -2399
+      },
+      "granted_by_receipt_id": "a0a0a0a0-a0a0-4a0a-8a0a-a0a0a0a0a0a0"
+    },
+    "signature": "B5BIlrm6ynIcSKEg3tGxtDacdIVGvtzzxCzMVNu7NFKODH7Gid+TRubQi14L7cX1FmK8lDGsEk+w5nbHuI6OAQ=="
+  }
+}

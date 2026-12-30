@@ -1,0 +1,43 @@
+{
+  "id": "pl-13-purchase-recorded-as-arp-0.1",
+  "description": "The same purchase recorded under arp/0.1, where no grant is needed. A verifier that accepts arp/0.2 only refuses it before anything else is looked at.",
+  "spec_ref": "policy.md §2.1; spec.md §2 item 4",
+  "profile": "local-policy",
+  "expected_outcome": "verify_pass",
+  "verifier_mode": "strict",
+  "policy": {
+    "accept_versions": [
+      "arp/0.2"
+    ],
+    "expected_categories": [
+      "purchase"
+    ]
+  },
+  "expected_policy": {
+    "outcome": "schema_fail"
+  },
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE=",
+    "other": "YXJwLXZlY3Rvci1vdGhlci1pc3N1ZXItc2VlZDMyYiE="
+  },
+  "receipt": {
+    "version": "arp/0.1",
+    "receipt_id": "13131313-1313-4131-8131-131313131313",
+    "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+    "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+    "issued_at": "2026-06-10T12:00:00Z",
+    "action": {
+      "category": "purchase",
+      "human_summary": "Bought a paperback from Harbor Books ($23.99).",
+      "outcome": "completed",
+      "counterparty_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp",
+      "counterparty_label": "Harbor Books",
+      "amount": {
+        "currency": "USD",
+        "cents": -2399
+      }
+    },
+    "signature": "cJ65mKJ+snZ7gDd13bhBETGifhzPXQjE/UFJoYDs2mQw9WEInHHbE8udQsBahaUXeA7e142M/w4Q2vSx5r2oCQ=="
+  }
+}

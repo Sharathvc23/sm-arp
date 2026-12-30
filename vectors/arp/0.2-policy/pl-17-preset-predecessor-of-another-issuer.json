@@ -1,0 +1,82 @@
+{
+  "id": "pl-17-preset-predecessor-of-another-issuer",
+  "description": "previous_receipt_hash is the link of a receipt another agent issued. The hash matches; a chain is per issuer (spec 0.1 §6.4).",
+  "spec_ref": "policy.md §3",
+  "profile": "local-policy",
+  "expected_outcome": "verify_pass",
+  "verifier_mode": "strict",
+  "policy": {
+    "preset": "relying-party",
+    "expected_categories": [
+      "purchase"
+    ],
+    "revocations_complete_as_of": "2026-06-10T12:00:00Z"
+  },
+  "expected_policy": {
+    "outcome": "hash_chain_fail"
+  },
+  "prior": {
+    "version": "arp/0.2",
+    "receipt_id": "91919191-9191-4919-8919-919191919191",
+    "issuer_did": "did:key:z6MkvubQ1Kmo5kZTBcCbpbML9dErFiTHPrkLRFk19PE3C4Sp",
+    "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+    "issued_at": "2026-06-10T12:00:00Z",
+    "action": {
+      "category": "message_sent",
+      "human_summary": "Asked for a quote.",
+      "outcome": "completed"
+    },
+    "signature": "a0RfMVGRoTpG6q7EVQMiPSYs23cEAR8fRdjOp/+iwVia0/o3PAJO8h7HhGOOESJktPuSikCUa3xFM96xosPwBA=="
+  },
+  "grants": [
+    {
+      "version": "arp/0.2",
+      "receipt_id": "a0a0a0a0-a0a0-4a0a-8a0a-a0a0a0a0a0a0",
+      "issuer_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+      "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+      "issued_at": "2026-06-01T09:00:00Z",
+      "action": {
+        "category": "authority_granted",
+        "human_summary": "Authorized my shopping agent to buy and pay on my behalf until the end of 2026.",
+        "outcome": "completed",
+        "machine_payload": {
+          "granted_to_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+          "granted_scope": [
+            "purchase",
+            "payment_sent"
+          ],
+          "grant_expires_at": "2027-01-01T00:00:00Z"
+        }
+      },
+      "signature": "42WCNGdMtDXP0htP/VsMpmnFoXvgo8wYxZ4A0ieDh++LAlASvKxbzOC1aQAj2l42xWUHKiD06Nf1Pf+ZWvs1Bg=="
+    }
+  ],
+  "revocations": [],
+  "verifier_now": "2026-06-10T12:00:30Z",
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE=",
+    "other": "YXJwLXZlY3Rvci1vdGhlci1pc3N1ZXItc2VlZDMyYiE="
+  },
+  "receipt": {
+    "version": "arp/0.2",
+    "receipt_id": "17171717-1717-4171-8171-171717171717",
+    "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+    "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+    "issued_at": "2026-06-10T12:00:00Z",
+    "action": {
+      "category": "purchase",
+      "human_summary": "Bought a paperback from Harbor Books ($23.99).",
+      "outcome": "completed",
+      "counterparty_did": "did:key:z6MkkjfwJUSqmSB49ZaMWLuwPtmn9X4ZnZ4B6yPnfDE5cXKp",
+      "counterparty_label": "Harbor Books",
+      "amount": {
+        "currency": "USD",
+        "cents": -2399
+      },
+      "granted_by_receipt_id": "a0a0a0a0-a0a0-4a0a-8a0a-a0a0a0a0a0a0"
+    },
+    "previous_receipt_hash": "sha256:c1d2f153bb26788727edbf57bb4eef194e4826ab40a60d37dcf1fa15e58d4a0b",
+    "signature": "MLOxZf382NGe1czM4V9trtz0fczhmq4a4MyPER/yz3NWDgHS0wEmtpifYQOUqHElbg0GGa/MRhLAInCfJcAvAw=="
+  }
+}

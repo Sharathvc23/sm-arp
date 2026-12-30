@@ -1,0 +1,45 @@
+{
+  "id": "pl-12-spending-recorded-as-other",
+  "description": "The agent holds no grant and records its purchase under the category other, which arp/0.2 accepts without one.",
+  "spec_ref": "policy.md §2.1; spec.md §2 item 4",
+  "profile": "local-policy",
+  "expected_outcome": "verify_pass",
+  "verifier_mode": "strict",
+  "policy": {
+    "accept_versions": [
+      "arp/0.2"
+    ],
+    "expected_categories": [
+      "purchase"
+    ]
+  },
+  "expected_policy": {
+    "outcome": "policy_fail",
+    "reason": "unexpected_category"
+  },
+  "private_keys": {
+    "issuer": "YXJwLXZlY3Rvci1pc3N1ZXItc2VlZC0zMmJ5dGVzISE=",
+    "principal": "YXJwLXZlY3Rvci1wcmluY2lwYWwtc2VlZC0zMmJ5ISE=",
+    "other": "YXJwLXZlY3Rvci1vdGhlci1pc3N1ZXItc2VlZDMyYiE="
+  },
+  "receipt": {
+    "version": "arp/0.2",
+    "receipt_id": "12121212-1212-4121-8121-121212121212",
+    "issuer_did": "did:key:z6MknLMN7r9U5Fqz948FjanHTZNWAeKitKXig1dbC2Le3hn3",
+    "principal_did": "did:key:z6MkhmkanDrL2wpF7VmmcRZC3nWWtJwtT8BboZU4HaZ3cXuX",
+    "issued_at": "2026-06-10T12:00:00Z",
+    "action": {
+      "category": "other",
+      "human_summary": "Bought a paperback from Harbor Books ($23.99).",
+      "outcome": "completed",
+      "amount": {
+        "currency": "USD",
+        "cents": -2399
+      },
+      "machine_payload": {
+        "action_type_label": "book_order"
+      }
+    },
+    "signature": "ZCUvjUWQpneDSdVqd39T2miu7U5sihmlAGASMXeSbtyaRLpkzsiCdLs3rgVpTtUyRmxyrqfMllB6UIG7f+a/Cg=="
+  }
+}
