@@ -53,6 +53,8 @@ below).
   Spec 0.2 §9.1 suggests an amount limit for a later version; it is not normative.
 - README and docs: a receipt with post-quantum signatures never goes in an HTTP header. Send
   a reference.
+- `docs/middleware-scope.md`: scope of an Authority & Receipt middleware. Nothing is implemented.
+- Two broken links in the `arp/0.1` README and `governance.md` work again.
 
 ## 0.9.1 — one reading of a receipt's numbers, currencies and signatures
 
