@@ -43,5 +43,5 @@ an unknown option name included. The options and the reasons of a refusal at sta
 - **Replays, amounts.** Nothing here detects a receipt you have seen before or limits an
   amount.
 
-Version `0.9.1`; npm publication is a separate step from the PyPI release. See
+Version `0.9.2`; npm publication is a separate step from the PyPI release. See
 [PUBLISHING.md](../../PUBLISHING.md).
