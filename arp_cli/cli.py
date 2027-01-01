@@ -1112,7 +1112,7 @@ def grant(
     expires: str = typer.Option(
         ...,
         "--expires",
-        help="grant_expires_at — RFC 3339 UTC second-precision (e.g. 2026-12-31T23:59:59Z).",
+        help="grant_expires_at — RFC 3339 UTC second-precision (e.g. 2099-12-31T23:59:59Z).",
     ),
     summary: str | None = typer.Option(
         None, "--summary", "-s", help="Override the auto-generated human_summary."

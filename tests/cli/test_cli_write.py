@@ -211,7 +211,7 @@ def test_grant_emits_authority_granted_with_required_machine_payload(runner, tmp
             "--scope",
             "data_shared,message_sent",
             "--expires",
-            "2026-12-31T23:59:59Z",
+            "2099-12-31T23:59:59Z",
             "--out",
             str(out),
         ],
@@ -223,7 +223,7 @@ def test_grant_emits_authority_granted_with_required_machine_payload(runner, tmp
     mp = body["action"]["machine_payload"]
     assert mp["granted_scope"] == ["data_shared", "message_sent"]
     assert mp["granted_to_did"] == a
-    assert mp["grant_expires_at"] == "2026-12-31T23:59:59Z"
+    assert mp["grant_expires_at"] == "2099-12-31T23:59:59Z"
 
     # The grant itself should verify.
     verify_result = runner.invoke(app, ["verify", str(out)])
@@ -250,7 +250,7 @@ def test_grant_subdelegation_with_granted_by(runner, tmp_path):
             "--scope",
             "data_shared,authority_granted",
             "--expires",
-            "2026-12-31T23:59:59Z",
+            "2099-12-31T23:59:59Z",
             "--out",
             str(g1),
         ],
@@ -272,7 +272,7 @@ def test_grant_subdelegation_with_granted_by(runner, tmp_path):
             "--scope",
             "data_shared",
             "--expires",
-            "2026-12-31T23:59:59Z",
+            "2099-12-31T23:59:59Z",
             "--granted-by",
             g1_id,
             "--out",
@@ -299,7 +299,7 @@ def test_grant_empty_scope_errors(runner):
             "--scope",
             ",,,",
             "--expires",
-            "2026-12-31T23:59:59Z",
+            "2099-12-31T23:59:59Z",
         ],
     )
     assert result.exit_code == 2

@@ -69,6 +69,8 @@ in the published package. Entries about them apply to a checkout.
 - `docs/middleware-scope.md`: scope of an Authority & Receipt middleware. Nothing is implemented.
 - The README no longer says `pip install 'sm-arp[cli]'` installs `arp`. The tool is
   not in the published package. It runs from a checkout as `python -m arp_cli`.
+- The README's `arp/0.2` example used a grant that expired on 2027-01-01. Seven tests had the
+  same kind of fixed date and failed from that day. The library was right to refuse them.
 - Two broken links in the `arp/0.1` README and `governance.md` work again.
 
 ## 0.9.1 — one reading of a receipt's numbers, currencies and signatures

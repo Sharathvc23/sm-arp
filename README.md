@@ -142,7 +142,7 @@ grant = issue_receipt(
     action=build_action(
         category="authority_granted", human_summary="My agent may buy books for me.",
         machine_payload={"granted_to_did": agent.did, "granted_scope": ["purchase"],
-                         "grant_expires_at": "2027-01-01T00:00:00Z"}))
+                         "grant_expires_at": "2099-01-01T00:00:00Z"}))
 
 # The agent acts, and names the grant.
 purchase = issue_receipt(
