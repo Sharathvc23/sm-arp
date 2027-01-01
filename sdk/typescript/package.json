@@ -1,6 +1,6 @@
 {
   "name": "@stellarminds/sm-arp",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "description": "Signed, hash-chained Agency Receipt Protocol receipts for Node.js",
   "type": "module",
   "engines": {

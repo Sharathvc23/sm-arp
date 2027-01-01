@@ -31,7 +31,7 @@ def fake_dat() -> dict[str, Any]:
         "grant_id": "dat:demo:movies",
         "grantor_did": HUMAN.did,
         "grantee_did": AGENT.did,
-        "not_after": "2026-12-31T23:59:59Z",
+        "not_after": "2099-12-31T23:59:59Z",
         "scope": {"action_categories": ["purchase"]},
         "signature": "AA==",
     }

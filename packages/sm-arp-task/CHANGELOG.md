@@ -12,7 +12,7 @@ bundles, vectors and schemas are byte-for-byte unchanged.
   contains the task-acceptance, evaluator and task-status code, the foreign-receipt
   adapter, the bounded JSON parser, their schemas and capability metadata, the
   `arp-task` and `arp-status` commands, and their tests. It depends on
-  `sm-arp>=0.9.1,<0.10`; `sm-arp` does not depend on it. Import task names from
+  `sm-arp>=0.9.2,<0.10`; `sm-arp` does not depend on it. Import task names from
   `sm_arp_task` instead of `sm_arp`.
 - `rfc3339` refuses hour 24 on every Python. Python 3.14 reads `T24:00:00` as the next
   midnight.
@@ -20,7 +20,7 @@ bundles, vectors and schemas are byte-for-byte unchanged.
   `code_text`) move here, to `sm_arp_task.task_support`.
 - Node `@stellarminds/sm-arp-task 0.1.0-rc.1` (`sdk/typescript-task`) contains the
   task, status, evaluator and foreign-receipt code and the profile schemas. It depends
-  on `@stellarminds/sm-arp >=0.9.1 <0.10.0`.
+  on `@stellarminds/sm-arp >=0.9.2 <0.10.0`.
 - A test requires this package to use only public `sm_arp` names. Its install checks
   install it with `sm-arp` and verify the Python-signed task, evaluator and status
   vectors.
@@ -34,8 +34,7 @@ bundles, vectors and schemas are byte-for-byte unchanged.
   them: the key and R are points not of small order and S < L, before the equation.
   Python checked the equation alone, so an evaluator result, checkpoint or monitor
   statement signed with a zero nonce (R the identity point) was accepted in Python
-  and refused in Node. The package requires sm-arp 0.9.1, the first release with
-  that check. The shared vectors add `zero-nonce-signature`,
+  and refused in Node. The check is in sm-arp since 0.9.1. The shared vectors add `zero-nonce-signature`,
   `zero-nonce-checkpoint-signature` and `zero-nonce-monitor-signature`.
 
 ## Before the split: sm-arp 0.9.0rc1 — task receipts and Node SDK candidate

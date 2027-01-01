@@ -1,10 +1,14 @@
 # Changelog — sm-arp
 
-## Unreleased
+## 0.9.2 — opt-in checks for a relying party, in Python and Node
 
-No default changes: `arp/0.1` and `arp/0.2` receipts get the verdicts they got, and every
-existing vector keeps its outcome. One exception is a correction on Python 3.14 (hour 24,
-below).
+Everything merged since 0.9.1. No default changes: `arp/0.1` and `arp/0.2` receipts get the
+verdicts they got, and every existing vector keeps its outcome. One exception is a correction
+on Python 3.14 (hour 24, below). Code written for 0.9.1 needs no change: every new argument is
+optional. `sm-arp-task 0.1.0rc1`, not yet published, requires this release (`sm-arp>=0.9.2,<0.10`).
+
+The conformance harness, the vectors and the `arp` command-line tool are in the repository, not
+in the published package. Entries about them apply to a checkout.
 
 ### Added
 - **Local policy, opt-in** (`spec/arp/0.2/policy.md`, informative). New arguments of
@@ -65,6 +69,8 @@ below).
 - `docs/middleware-scope.md`: scope of an Authority & Receipt middleware. Nothing is implemented.
 - The README no longer says `pip install 'sm-arp[cli]'` installs `arp`. The tool is
   not in the published package. It runs from a checkout as `python -m arp_cli`.
+- The README's `arp/0.2` example used a grant that expired on 2027-01-01. Seven tests had the
+  same kind of fixed date and failed from that day. The library was right to refuse them.
 - Two broken links in the `arp/0.1` README and `governance.md` work again.
 
 ## 0.9.1 — one reading of a receipt's numbers, currencies and signatures
